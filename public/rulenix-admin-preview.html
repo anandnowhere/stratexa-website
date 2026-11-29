@@ -256,12 +256,12 @@
       <div class="brand-icon">R</div>
       <div>
         <div class="brand-title">RULENIX ADMIN DESK</div>
-        <div class="brand-sub">Multi-User Strategy &amp; Egress Control</div>
+        <div class="brand-sub">Multi-User Strategy &amp; Risk Control</div>
       </div>
     </div>
     <div class="topbar-right">
-      <span class="pill"><span class="dot"></span> WebSocket Feed: Connected (12ms)</span>
-      <span class="pill cyan"><span class="dot"></span> 08:55 Auto-Login: 3 / 3 Ready</span>
+      <span class="pill"><span class="dot"></span> Market Session: Active</span>
+      <span class="pill cyan"><span class="dot"></span> Execution Engine: Ready</span>
       <button class="btn btn-danger" onclick="notify('Emergency Square-Off triggered for all LIVE accounts (Sample)')">Kill Switch (Exit All)</button>
     </div>
   </header>
@@ -272,7 +272,7 @@
       <div class="card">
         <div class="kpi-label">Active Desk Accounts</div>
         <div class="kpi-val">3 / 3</div>
-        <div class="kpi-sub pos">All Angel One sessions connected</div>
+        <div class="kpi-sub pos">All broker sessions connected</div>
       </div>
       <div class="card">
         <div class="kpi-label">Combined Day MTM (Sample)</div>
@@ -280,25 +280,25 @@
         <div class="kpi-sub">Realized: +₹12,900 • Unrealized: +₹5,550</div>
       </div>
       <div class="card">
-        <div class="kpi-label">Dedicated Static IPs</div>
-        <div class="kpi-val cyan-txt">3 / 3 Verified</div>
-        <div class="kpi-sub">100% isolated outbound routing</div>
-      </div>
-      <div class="card">
         <div class="kpi-label">Active Strategies</div>
         <div class="kpi-val">3 Running</div>
         <div class="kpi-sub">Futures Breakout • SuperTrend • Opponent</div>
       </div>
+      <div class="card">
+        <div class="kpi-label">Day Trade Summary</div>
+        <div class="kpi-val cyan-txt">3 Trades</div>
+        <div class="kpi-sub pos">1 Open • 2 Closed in Profit</div>
+      </div>
     </section>
 
-    <!-- User Accounts & Static IP Matrix -->
+    <!-- User Accounts & Execution Mode -->
     <section class="card">
       <div class="section-header">
         <div>
-          <div class="section-title">1. User Accounts, Static IPs &amp; Execution Mode</div>
-          <div class="section-sub">Monitor broker connection, dedicated static IP health, margin, and toggle Demo / Live per user.</div>
+          <div class="section-title">1. User Accounts &amp; Execution Mode</div>
+          <div class="section-sub">Monitor broker connection, available margin, day PnL, and toggle Demo / Live per user.</div>
         </div>
-        <button class="btn btn-emerald" onclick="notify('All 3 accounts refreshed & verified')">Verify All Connections</button>
+        <button class="btn btn-emerald" onclick="notify('All 3 accounts refreshed & verified')">Refresh Accounts</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -306,8 +306,7 @@
             <tr>
               <th>User</th>
               <th>Client ID</th>
-              <th>Dedicated Static IP</th>
-              <th>08:55 Auto-Login</th>
+              <th>Broker Status</th>
               <th>Mode</th>
               <th>Available Margin</th>
               <th>Day PnL</th>
@@ -421,9 +420,9 @@
 
   <script>
     const users = [
-      { id: "User 1 (RUL-01)", cid: "A1001", ip: "51.161.xxx.101", mode: "LIVE", margin: "₹2,45,000", pnl: "+₹9,375" },
-      { id: "User 2 (RUL-02)", cid: "A1002", ip: "139.99.xxx.102", mode: "LIVE", margin: "₹1,80,000", pnl: "+₹5,550" },
-      { id: "User 3 (RUL-03)", cid: "A1003", ip: "51.161.xxx.103", mode: "DEMO", margin: "₹1,25,000", pnl: "+₹3,525" },
+      { id: "User 1 (RUL-01)", cid: "A1001", mode: "LIVE", margin: "₹2,45,000", pnl: "+₹9,375" },
+      { id: "User 2 (RUL-02)", cid: "A1002", mode: "LIVE", margin: "₹1,80,000", pnl: "+₹5,550" },
+      { id: "User 3 (RUL-03)", cid: "A1003", mode: "DEMO", margin: "₹1,25,000", pnl: "+₹3,525" },
     ];
 
     const strategiesByUser = {
@@ -466,7 +465,6 @@
         <tr>
           <td><strong>${u.id}</strong></td>
           <td>${u.cid}</td>
-          <td><code>${u.ip}</code> <span class="badge b-ok">VERIFIED</span></td>
           <td><span class="badge b-ok">CONNECTED</span></td>
           <td>
             <button class="btn" style="padding:3px 9px" onclick="toggleMode(${idx})">
