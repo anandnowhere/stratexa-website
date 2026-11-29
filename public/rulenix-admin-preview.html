@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rulenix | Multi-User Admin Control Desk (Sample UI)</title>
+  <style>
+    :root {
+      --bg: #070b16;
+      --surface: #0d1426;
+      --surface-2: #121c33;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --cyan: #00e5ff;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.45;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--emerald), var(--cyan));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #06101f;
+      font-size: 16px;
+    }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 11px; color: var(--emerald); letter-spacing: 1px; text-transform: uppercase; }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .pill.cyan {
+      background: rgba(0, 229, 255, 0.1);
+      color: var(--cyan);
+      border-color: rgba(0, 229, 255, 0.3);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: rgba(255, 255, 255, 0.25); }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+    .btn-emerald {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-val { font-size: 24px; font-weight: 800; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .pos { color: var(--emerald); }
+    .neg { color: var(--red); }
+    .cyan-txt { color: var(--cyan); }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .section-title { font-size: 15px; font-weight: 700; }
+    .section-sub { font-size: 12px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .b-ok { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+    .b-live { background: rgba(0, 229, 255, 0.14); color: var(--cyan); }
+    .b-demo { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+    .b-warn { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #27324a;
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .toggle input:checked + .slider { background: var(--emerald); }
+    .toggle input:checked + .slider::before { transform: translateX(18px); }
+    input.lot-input {
+      width: 62px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .tab.active {
+      color: var(--text);
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.1);
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #111c33;
+      border: 1px solid var(--emerald);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      z-index: 50;
+    }
+    .note-banner {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      padding-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">R</div>
+      <div>
+        <div class="brand-title">RULENIX ADMIN DESK</div>
+        <div class="brand-sub">Multi-User Strategy &amp; Egress Control</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill"><span class="dot"></span> WebSocket Feed: Connected (12ms)</span>
+      <span class="pill cyan"><span class="dot"></span> 08:55 Auto-Login: 3 / 3 Ready</span>
+      <button class="btn btn-danger" onclick="notify('Emergency Square-Off triggered for all LIVE accounts (Sample)')">Kill Switch (Exit All)</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Row -->
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Active Desk Accounts</div>
+        <div class="kpi-val">3 / 3</div>
+        <div class="kpi-sub pos">All Angel One sessions connected</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Combined Day MTM (Sample)</div>
+        <div class="kpi-val pos">+₹18,450.00</div>
+        <div class="kpi-sub">Realized: +₹12,900 • Unrealized: +₹5,550</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Dedicated Static IPs</div>
+        <div class="kpi-val cyan-txt">3 / 3 Verified</div>
+        <div class="kpi-sub">100% isolated outbound routing</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Active Strategies</div>
+        <div class="kpi-val">3 Running</div>
+        <div class="kpi-sub">Futures Breakout • SuperTrend • Opponent</div>
+      </div>
+    </section>
+
+    <!-- User Accounts & Static IP Matrix -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <div class="section-title">1. User Accounts, Static IPs &amp; Execution Mode</div>
+          <div class="section-sub">Monitor broker connection, dedicated static IP health, margin, and toggle Demo / Live per user.</div>
+        </div>
+        <button class="btn btn-emerald" onclick="notify('All 3 accounts refreshed & verified')">Verify All Connections</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Client ID</th>
+              <th>Dedicated Static IP</th>
+              <th>08:55 Auto-Login</th>
+              <th>Mode</th>
+              <th>Available Margin</th>
+              <th>Day PnL</th>
+              <th>Quick Action</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Per-User Strategy & Lot Editor -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <div class="section-title">2. Per-User Strategy Toggles &amp; Lot Configuration</div>
+          <div class="section-sub">Enable/disable strategies or edit lot sizes per user without touching server files.</div>
+        </div>
+        <div class="tabs" id="user-tabs"></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Strategy</th>
+              <th>Instrument</th>
+              <th>Session</th>
+              <th>Enabled</th>
+              <th>Lots</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="strategy-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Live Positions & Daily Trade Log -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <div class="section-title">3. Live Positions &amp; Daily Trade Audit (All Users)</div>
+          <div class="section-sub">Real-time entry monitoring, trailing SL stage, and exit reasons across all 3 accounts.</div>
+        </div>
+        <button class="btn" onclick="notify('Daily CSV report exported (Sample)')">Export CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time (IST)</th>
+              <th>User</th>
+              <th>Strategy</th>
+              <th>Contract</th>
+              <th>Side</th>
+              <th>Lots</th>
+              <th>Entry</th>
+              <th>LTP / Exit</th>
+              <th>PnL</th>
+              <th>Stage / Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>09:20:03</td>
+              <td>User 1 (RUL-01)</td>
+              <td>SuperTrend Options</td>
+              <td>NIFTY 24600 CE</td>
+              <td>BUY</td>
+              <td>5</td>
+              <td>₹142.50</td>
+              <td>₹167.50</td>
+              <td class="pos">+₹9,375</td>
+              <td><span class="badge b-ok">TARGET HIT</span></td>
+            </tr>
+            <tr>
+              <td>09:39:05</td>
+              <td>User 2 (RUL-02)</td>
+              <td>Nifty Opponent</td>
+              <td>NIFTY 24550 PE</td>
+              <td>BUY</td>
+              <td>10</td>
+              <td>₹118.00</td>
+              <td>₹149.20</td>
+              <td class="pos">+₹5,550</td>
+              <td><span class="badge b-live">OPEN • T1_HIT</span></td>
+            </tr>
+            <tr>
+              <td>09:16:02</td>
+              <td>User 3 (RUL-03)</td>
+              <td>Futures Breakout</td>
+              <td>GOLDTEN FUT</td>
+              <td>SELL</td>
+              <td>2</td>
+              <td>₹76,420</td>
+              <td>₹76,180</td>
+              <td class="pos">+₹3,525</td>
+              <td><span class="badge b-ok">CLOSED • EOD</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="note-banner">
+      Sample Interactive Preview • All figures and identifiers shown above are illustrative sample data.
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const users = [
+      { id: "User 1 (RUL-01)", cid: "A1001", ip: "51.161.xxx.101", mode: "LIVE", margin: "₹2,45,000", pnl: "+₹9,375" },
+      { id: "User 2 (RUL-02)", cid: "A1002", ip: "139.99.xxx.102", mode: "LIVE", margin: "₹1,80,000", pnl: "+₹5,550" },
+      { id: "User 3 (RUL-03)", cid: "A1003", ip: "51.161.xxx.103", mode: "DEMO", margin: "₹1,25,000", pnl: "+₹3,525" },
+    ];
+
+    const strategiesByUser = {
+      "User 1 (RUL-01)": [
+        { name: "Futures Breakout v3", inst: "GOLDTEN / SILVERM", session: "Day + Evening", on: true, lots: 2, status: "Armed" },
+        { name: "SuperTrend Index Options", inst: "NIFTY / SENSEX", session: "09:15 - 15:10", on: true, lots: 5, status: "Active" },
+        { name: "Nifty Opponent v1", inst: "NIFTY 3m Options", session: "09:30 - 15:00", on: true, lots: 5, status: "Active" },
+      ],
+      "User 2 (RUL-02)": [
+        { name: "Futures Breakout v3", inst: "GOLDTEN / SILVERMIC", session: "Day + Evening", on: true, lots: 2, status: "Armed" },
+        { name: "SuperTrend Index Options", inst: "NIFTY / SENSEX", session: "09:15 - 15:10", on: true, lots: 1, status: "Active" },
+        { name: "Nifty Opponent v1", inst: "NIFTY 3m Options", session: "09:30 - 15:00", on: true, lots: 10, status: "In Position" },
+      ],
+      "User 3 (RUL-03)": [
+        { name: "Futures Breakout v3", inst: "GOLDTEN / SILVERMIC", session: "Day + Evening", on: true, lots: 2, status: "Demo Active" },
+        { name: "SuperTrend Index Options", inst: "NIFTY / SENSEX", session: "09:15 - 15:10", on: true, lots: 2, status: "Demo Active" },
+        { name: "Nifty Opponent v1", inst: "NIFTY 3m Options", session: "09:30 - 15:00", on: false, lots: 2, status: "Paused" },
+      ],
+    };
+
+    let selectedUser = users[0].id;
+
+    function notify(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function toggleMode(idx) {
+      users[idx].mode = users[idx].mode === "LIVE" ? "DEMO" : "LIVE";
+      renderUsers();
+      notify(`${users[idx].id} switched to ${users[idx].mode} mode (Sample)`);
+    }
+
+    function renderUsers() {
+      const tbody = document.getElementById("users-tbody");
+      tbody.innerHTML = users.map((u, idx) => `
+        <tr>
+          <td><strong>${u.id}</strong></td>
+          <td>${u.cid}</td>
+          <td><code>${u.ip}</code> <span class="badge b-ok">VERIFIED</span></td>
+          <td><span class="badge b-ok">CONNECTED</span></td>
+          <td>
+            <button class="btn" style="padding:3px 9px" onclick="toggleMode(${idx})">
+              <span class="badge ${u.mode === 'LIVE' ? 'b-live' : 'b-demo'}">${u.mode}</span>
+            </button>
+          </td>
+          <td>${u.margin}</td>
+          <td class="pos"><strong>${u.pnl}</strong></td>
+          <td><button class="btn btn-danger" style="padding:4px 9px" onclick="notify('Square-off sent for ${u.id} (Sample)')">Exit All</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderTabs() {
+      const el = document.getElementById("user-tabs");
+      el.innerHTML = users.map(u => `
+        <button class="tab ${u.id === selectedUser ? 'active' : ''}" onclick="selectUser('${u.id}')">${u.id}</button>
+      `).join("");
+    }
+
+    function selectUser(uid) {
+      selectedUser = uid;
+      renderTabs();
+      renderStrategies();
+    }
+
+    function renderStrategies() {
+      const rows = strategiesByUser[selectedUser];
+      const tbody = document.getElementById("strategy-tbody");
+      tbody.innerHTML = rows.map((s, idx) => `
+        <tr>
+          <td><strong>${s.name}</strong></td>
+          <td>${s.inst}</td>
+          <td>${s.session}</td>
+          <td>
+            <label class="toggle">
+              <input type="checkbox" ${s.on ? "checked" : ""} onchange="toggleStrat(${idx}, this.checked)" />
+              <span class="slider"></span>
+            </label>
+          </td>
+          <td>
+            <input class="lot-input" type="number" min="1" value="${s.lots}" onchange="updateLots(${idx}, this.value)" />
+          </td>
+          <td><span class="badge ${s.on ? 'b-ok' : 'b-warn'}">${s.on ? s.status : 'Paused'}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function toggleStrat(idx, val) {
+      strategiesByUser[selectedUser][idx].on = val;
+      renderStrategies();
+      notify(`${selectedUser}: ${strategiesByUser[selectedUser][idx].name} ${val ? 'enabled' : 'paused'} (Sample)`);
+    }
+
+    function updateLots(idx, val) {
+      strategiesByUser[selectedUser][idx].lots = val;
+      notify(`${selectedUser}: ${strategiesByUser[selectedUser][idx].name} lots updated to ${val} (Sample)`);
+    }
+
+    renderUsers();
+    renderTabs();
+    renderStrategies();
+  </script>
+</body>
+</html>
