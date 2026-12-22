@@ -150,6 +150,27 @@
       font-size: 12px;
     }
 
+    /* Unified performance and membership pathway */
+    .offer-strip {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1fr;
+      gap: 12px;
+      margin: 20px 0 24px;
+    }
+    .offer-card {
+      border: 1px solid var(--sx-rule);
+      border-radius: 8px;
+      background: linear-gradient(145deg, #111b2e, #0e1422);
+      padding: 17px 18px;
+    }
+    .offer-card.featured { border-color: rgba(0,229,255,.32); }
+    .offer-label { color: var(--sx-muted); font: 10px var(--sx-mono); letter-spacing: .08em; text-transform: uppercase; }
+    .offer-card h2 { color: var(--sx-ink); font-size: 16px; margin: 8px 0 5px; }
+    .offer-card p { color: var(--sx-muted); font-size: 12px; line-height: 1.55; margin: 0 0 12px; }
+    .offer-link { color: var(--sx-teal-bright); font-size: 12px; font-weight: 700; text-decoration: none; }
+    .offer-link:hover { color: #fff; }
+    @media (max-width: 760px) { .offer-strip { grid-template-columns: 1fr; } }
+
     /* 4 Strategy Selection Cards (ChatGPT exact 12px gap & 25px 0 22px margin) */
     .cards {
       display: grid;
@@ -811,8 +832,8 @@
     <div class="mast">
       <div>
         <div class="eyebrow">Strategy Desk · Live Feed</div>
-        <h1>Strategy Performance</h1>
-        <p>Follow the live intraday session, explore past verified trades and deploy your selected strategy.</p>
+        <h1>Strategy Desk</h1>
+        <p>Track live strategy performance, review historical research and choose the right level of ongoing support.</p>
       </div>
       <div class="stamp" id="stampBox">
         <strong>Trading session</strong>
@@ -822,6 +843,27 @@
 
     <!-- 4 Strategy Cards -->
     <nav class="cards" id="strategyCardsRow" aria-label="Strategy Performance"></nav>
+
+    <section class="offer-strip" aria-label="STRATEXA services">
+      <article class="offer-card featured">
+        <span class="offer-label">01 · Live performance</span>
+        <h2>One view across the strategy suite</h2>
+        <p>Intraday results and session positions update from the STRATEXA Proprietary Tick Lakehouse when the live feed is connected.</p>
+        <a class="offer-link" href="#desk">View live desk &nbsp;→</a>
+      </article>
+      <article class="offer-card">
+        <span class="offer-label">02 · One-time research</span>
+        <h2>Backtest report access · ₹99</h2>
+        <p>Request a strategy report card and historical trade ledger. Delivery is confirmed after payment.</p>
+        <a class="offer-link" href="https://wa.me/919150087233?text=Hi%20STRATEXA%2C%20I%20would%20like%20to%20purchase%20the%20%E2%82%B999%20one-time%20backtest%20report%20for%20the%20strategy%20currently%20selected%20in%20the%20Strategy%20Desk.%20Please%20share%20the%20corporate%20payment%20checkout." target="_blank" rel="noopener noreferrer">Request report checkout &nbsp;→</a>
+      </article>
+      <article class="offer-card">
+        <span class="offer-label">03 · Ongoing service</span>
+        <h2>Managed strategy care · ₹1,499 / month</h2>
+        <p>Hosting, monitoring and maintenance for a deployed strategy, with an optional one-time setup and onboarding.</p>
+        <a class="offer-link" href="#deployment">Explore deployment &amp; care &nbsp;→</a>
+      </article>
+    </section>
 
     <!-- Strategy Desk Section (Layout & Ledger) -->
     <div id="content">
@@ -937,14 +979,14 @@
           <div class="unlocked-banner" id="unlockedBanner">
             <div class="unlocked-status">
               <i class="fa-solid fa-circle-check"></i>
-              Historical archive unlocked · ₹99 credited to deployment
+              Historical archive available · report access is requested separately
             </div>
             <div class="unlocked-downloads">
-              <a href="/reports/Stratexa_Strategy2_920_Straddle_Report_Card.pdf" download class="btn" id="btnHistoryPdf" style="padding:5px 10px;font-size:11px;">
-                <i class="fa-regular fa-file-pdf"></i> Report Card (2.3 MB)
+              <a href="/reports/Stratexa_Strategy2_920_Straddle_Report_Card.pdf" target="_blank" rel="noopener" class="btn" id="btnHistoryPdf" style="padding:5px 10px;font-size:11px;">
+                <i class="fa-regular fa-file-pdf"></i> Preview Report Card
               </a>
-              <a href="/reports/Stratexa_Strategy2_920_Straddle_Trades.csv" download class="btn" id="btnHistoryCsv" style="padding:5px 10px;font-size:11px;">
-                <i class="fa-solid fa-file-csv"></i> Trade CSV
+              <a href="/reports/Stratexa_Strategy2_920_Straddle_Trades.csv" target="_blank" rel="noopener" class="btn" id="btnHistoryCsv" style="padding:5px 10px;font-size:11px;">
+                <i class="fa-solid fa-file-csv"></i> Preview Trade Ledger
               </a>
             </div>
           </div>
@@ -1179,11 +1221,11 @@
             </div>
 
             <div class="archive-prompt">
-              <h3>Unlock Earlier Sessions</h3>
-              <p>Your ₹99 goes toward deployment of <span id="promptStrategyName">Nifty Intraday Scalper</span>.</p>
-              <button class="btn primary" id="btnUnlockArchive">
-                Unlock historical data · ₹99
-              </button>
+              <h3>Get the full research pack</h3>
+              <p>Request the one-time report card and historical ledger for <span id="promptStrategyName">Nifty Intraday Scalper</span>.</p>
+                <a class="btn primary" id="btnUnlockArchive" href="https://wa.me/919150087233?text=Hi%20STRATEXA%2C%20I%20would%20like%20to%20purchase%20the%20%E2%82%B999%20one-time%20backtest%20report.%20Please%20share%20the%20corporate%20payment%20checkout." target="_blank" rel="noopener noreferrer">
+                Request one-time report · ₹99
+              </a>
             </div>
           </div>
         </div>
@@ -1230,14 +1272,10 @@
                 <input type="email" id="deployEmail" class="form-control" placeholder="you@example.com" required />
               </div>
               <div class="form-group">
-                <label for="deployBroker">Target Broker Environment</label>
-                <select id="deployBroker" class="form-control" required>
-                  <option value="Shoonya">Shoonya / Finvasia (Zero Brokerage)</option>
-                  <option value="Fyers">Fyers (Prime API Execution)</option>
-                  <option value="Zerodha">Zerodha (Kite Connect API)</option>
-                  <option value="AngelOne">Angel One (SmartAPI)</option>
-                  <option value="Breeze">ICICI Breeze API</option>
-                  <option value="Other">Other Broker / BYOS Custom</option>
+              <label for="deployBroker">Execution environment</label>
+              <select id="deployBroker" class="form-control" required>
+                  <option value="Existing compatible API account">I have an existing compatible API account</option>
+                  <option value="Need an onboarding consultation">I need an onboarding consultation</option>
                 </select>
               </div>
               <button type="submit" class="btn primary" style="width:100%;margin-top:8px;">
@@ -1293,7 +1331,7 @@
       <button class="btn" id="btnCloseCheckout" aria-label="Close checkout" style="padding:2px 8px;font-size:18px;border:none;">×</button>
     </div>
     <h2 id="checkoutTitle">Historical Data Access</h2>
-    <p id="checkoutDesc">Historical data access. Simulated payment for local review. 100% credited to deployment.</p>
+    <p id="checkoutDesc">Contact STRATEXA to arrange the official corporate checkout and delivery.</p>
     
     <div class="line total">
       <span>Total</span>
@@ -1312,14 +1350,14 @@
     const strategies = {
       strat_1: {
         id: "strat_1",
-        capitalNum: 350000,
-        histPnl: 618283.25,
+        capitalNum: 125000,
+        histPnl: 28340.0,
         idx: "SX/01",
         name: "Nifty Intraday Scalper",
         type: "Options selling hedged",
-        capital: "₹3,50,000",
-        pdfName: "Stratexa_Nifty_Intraday_Scalper_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy1_Dynamic_Trend_Report_Card.pdf",
+        capital: "₹1,25,000",
+        pdfName: "Stratexa_SX01_Nifty_Intraday_Scalper_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX01_Nifty_Intraday_Scalper_Report_Card.pdf",
         csvName: "Stratexa_Nifty_Intraday_Scalper_Trades.csv",
         csvUrl: "/reports/Stratexa_Nifty_Intraday_Scalper_Trades.csv"
       },
@@ -1331,8 +1369,8 @@
         name: "Bank Nifty Intraday Scalper",
         type: "Options selling hedged",
         capital: "₹5,00,000",
-        pdfName: "Stratexa_BankNifty_Intraday_Scalper_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy2_920_Straddle_Report_Card.pdf",
+        pdfName: "Stratexa_SX02_BankNifty_Intraday_Scalper_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX02_BankNifty_Intraday_Scalper_Report_Card.pdf",
         csvName: "Stratexa_BankNifty_Intraday_Scalper_Trades.csv",
         csvUrl: "/reports/Stratexa_BankNifty_Intraday_Scalper_Trades.csv"
       },
@@ -1344,8 +1382,8 @@
         name: "Nifty Range Breakout",
         type: "Trend breakout reversal",
         capital: "₹2,00,000",
-        pdfName: "Stratexa_Nifty_Range_Breakout_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy1_Dynamic_Trend_Report_Card.pdf",
+        pdfName: "Stratexa_SX03_Nifty_Range_Breakout_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX03_Nifty_Range_Breakout_Report_Card.pdf",
         csvName: "Stratexa_Nifty_Range_Breakout_Trades.csv",
         csvUrl: "/reports/Stratexa_Nifty_Range_Breakout_Trades.csv"
       },
@@ -1357,8 +1395,8 @@
         name: "Nifty Trend Momentum (Buying)",
         type: "Options buying momentum",
         capital: "₹50,000",
-        pdfName: "Stratexa_Nifty_Trend_Momentum_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy2_920_Straddle_Report_Card.pdf",
+        pdfName: "Stratexa_SX04A_Nifty_Trend_Momentum_Buying_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX04A_Nifty_Trend_Momentum_Buying_Report_Card.pdf",
         csvName: "Stratexa_Nifty_Trend_Momentum_Buying_Trades.csv",
         csvUrl: "/reports/Stratexa_Nifty_Trend_Momentum_Buying_Trades.csv"
       },
@@ -1370,8 +1408,8 @@
         name: "Nifty Trend Shield (Credit Short)",
         type: "Options selling hedged",
         capital: "₹1,50,000",
-        pdfName: "Stratexa_Nifty_Trend_Shield_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy1_Dynamic_Trend_Report_Card.pdf",
+        pdfName: "Stratexa_SX04B_Nifty_Trend_Shield_Short_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX04B_Nifty_Trend_Shield_Short_Report_Card.pdf",
         csvName: "Stratexa_Nifty_Trend_Shield_Short_Trades.csv",
         csvUrl: "/reports/Stratexa_Nifty_Trend_Shield_Short_Trades.csv"
       },
@@ -1380,11 +1418,11 @@
         capitalNum: 175000,
         histPnl: 167924.25,
         idx: "SX/05",
-        name: "9:30 AM Institutional Straddle",
+        name: "9:20 AM Institutional Straddle",
         type: "Delta-neutral straddle",
         capital: "₹1,75,000",
-        pdfName: "Stratexa_Institutional_0930_Straddle_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy2_920_Straddle_Report_Card.pdf",
+        pdfName: "Stratexa_SX05_0920_Institutional_Straddle_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX05_0920_Institutional_Straddle_Report_Card.pdf",
         csvName: "Stratexa_Institutional_0930_Straddle_Trades.csv",
         csvUrl: "/reports/Stratexa_Institutional_0930_Straddle_Trades.csv"
       },
@@ -1396,8 +1434,8 @@
         name: "10:00 AM Low-Vol Straddle",
         type: "Delta-neutral straddle",
         capital: "₹1,75,000",
-        pdfName: "Stratexa_Low_Vol_1000_Straddle_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy2_920_Straddle_Report_Card.pdf",
+        pdfName: "Stratexa_SX06_1000_LowVol_Straddle_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX06_1000_LowVol_Straddle_Report_Card.pdf",
         csvName: "Stratexa_Low_Vol_1000_Straddle_Trades.csv",
         csvUrl: "/reports/Stratexa_Low_Vol_1000_Straddle_Trades.csv"
       },
@@ -1409,8 +1447,8 @@
         name: "Sensex Intraday Scalper",
         type: "Options selling hedged",
         capital: "₹3,50,000",
-        pdfName: "Stratexa_Sensex_Intraday_Scalper_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy1_Dynamic_Trend_Report_Card.pdf",
+        pdfName: "Stratexa_SX07_Sensex_Intraday_Scalper_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX07_Sensex_Intraday_Scalper_Report_Card.pdf",
         csvName: "Stratexa_Sensex_Intraday_Scalper_Trades.csv",
         csvUrl: "/reports/Stratexa_Sensex_Intraday_Scalper_Trades.csv"
       },
@@ -1422,10 +1460,10 @@
         name: "Sensex Intraday Scalper (Adaptive)",
         type: "Options selling hedged",
         capital: "₹3,50,000",
-        pdfName: "Stratexa_Sensex_Adaptive_Scalper_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy1_Dynamic_Trend_Report_Card.pdf",
-        csvName: "Stratexa_Sensex_Intraday_Scalper_Trades.csv",
-        csvUrl: "/reports/Stratexa_Sensex_Intraday_Scalper_Trades.csv"
+        pdfName: "Stratexa_SX08_Sensex_Adaptive_Scalper_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX08_Sensex_Adaptive_Scalper_Report_Card.pdf",
+        csvName: "Stratexa_Sensex_Adaptive_Scalper_Trades.csv",
+        csvUrl: "/reports/Stratexa_Sensex_Adaptive_Scalper_Trades.csv"
       },
       strat_8: {
         id: "strat_8",
@@ -1435,8 +1473,8 @@
         name: "10 AM Decay Momentum",
         type: "1-Leg ITM options buying",
         capital: "₹50,000",
-        pdfName: "Stratexa_10AM_Decay_Momentum_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy2_920_Straddle_Report_Card.pdf",
+        pdfName: "Stratexa_SX09_10AM_Decay_Momentum_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX09_10AM_Decay_Momentum_Report_Card.pdf",
         csvName: "Stratexa_10AM_Decay_Momentum_Trades.csv",
         csvUrl: "/reports/Stratexa_10AM_Decay_Momentum_Trades.csv"
       },
@@ -1448,8 +1486,8 @@
         name: "Systematic Call-Only Sell",
         type: "Directional credit options selling",
         capital: "₹2,50,000",
-        pdfName: "Stratexa_Systematic_Call_Sell_Report_Card.pdf",
-        pdfUrl: "/reports/Stratexa_Strategy1_Dynamic_Trend_Report_Card.pdf",
+        pdfName: "Stratexa_SX10_Systematic_Call_Sell_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX10_Systematic_Call_Sell_Report_Card.pdf",
         csvName: "Stratexa_Systematic_Call_Sell_Trades.csv",
         csvUrl: "/reports/Stratexa_Systematic_Call_Sell_Trades.csv"
       },
@@ -1491,13 +1529,79 @@
         pdfUrl: "/reports/Stratexa_Strategy2_920_Straddle_Report_Card.pdf",
         csvName: "Stratexa_BTC_Options_Trades.csv",
         csvUrl: "/reports/Stratexa_BTC_Options_Trades.csv"
+      },
+      strat_bc: {
+        id: "strat_bc",
+        capitalNum: 150000,
+        histPnl: 0.0,
+        idx: "SX/BC",
+        name: "NIFTY Big Candle ITM1 (400pt Hedge)",
+        type: "Intraday momentum credit spread",
+        capital: "₹1,50,000",
+        pdfName: "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        pdfUrl: "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        csvName: "Stratexa_Nifty_Intraday_Scalper_Trades.csv",
+        csvUrl: "/reports/Stratexa_Nifty_Intraday_Scalper_Trades.csv"
+      },
+      strat_orb: {
+        id: "strat_orb",
+        capitalNum: 250000,
+        histPnl: 0.0,
+        idx: "SX/ORB",
+        name: "NIFTY+SENSEX ORB30 Step Trail",
+        type: "Multi-index ORB hedged credit spread",
+        capital: "₹2,50,000",
+        pdfName: "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        pdfUrl: "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        csvName: "Stratexa_Nifty_Intraday_Scalper_Trades.csv",
+        csvUrl: "/reports/Stratexa_Nifty_Intraday_Scalper_Trades.csv"
+      },
+      strat_4l: {
+        id: "strat_4l",
+        capitalNum: 300000,
+        histPnl: 0.0,
+        idx: "SX/4L",
+        name: "NIFTY Short 4-Lot (No TP Cap)",
+        type: "Scaled hedged intraday short",
+        capital: "₹3,00,000",
+        pdfName: "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        pdfUrl: "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        csvName: "Stratexa_Nifty_Intraday_Scalper_Trades.csv",
+        csvUrl: "/reports/Stratexa_Nifty_Intraday_Scalper_Trades.csv"
+      },
+      strat_hw: {
+        id: "strat_hw",
+        capitalNum: 50000,
+        histPnl: 0.0,
+        idx: "SX/HW",
+        name: "Heavyweight BUY_CE V1",
+        type: "Index basket momentum option buying",
+        capital: "₹50,000",
+        pdfName: "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        pdfUrl: "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        csvName: "Stratexa_Nifty_Intraday_Scalper_Trades.csv",
+        csvUrl: "/reports/Stratexa_Nifty_Intraday_Scalper_Trades.csv"
+      },
+      strat_dm: {
+        id: "strat_dm",
+        capitalNum: 50000,
+        histPnl: 0.0,
+        idx: "SX/DM",
+        name: "09:45 AM Decay Momentum",
+        type: "Intraday option buying momentum",
+        capital: "₹50,000",
+        pdfName: "Stratexa_SX09_10AM_Decay_Momentum_Report_Card.pdf",
+        pdfUrl: "/reports/Stratexa_SX09_10AM_Decay_Momentum_Report_Card.pdf",
+        csvName: "Stratexa_10AM_Decay_Momentum_Trades.csv",
+        csvUrl: "/reports/Stratexa_10AM_Decay_Momentum_Trades.csv"
       }
     };
 
-    const keys = ["strat_1", "strat_2", "strat_3", "strat_4a", "strat_4b", "strat_5", "strat_6", "strat_7", "strat_7b", "strat_8", "strat_9", "strat_10", "strat_11", "strat_btc"];
+    const keys = ["strat_1", "strat_2", "strat_3", "strat_4a", "strat_4b", "strat_5", "strat_6", "strat_7", "strat_7b", "strat_8", "strat_9", "strat_10", "strat_11", "strat_btc", "strat_bc", "strat_orb", "strat_4l", "strat_hw", "strat_dm"];
     let activeKey = "strat_1";
     let activeFilter = "all";
-    let hasUnlockedArchive = localStorage.getItem("stratexa_unlocked_archive") === "true";
+    // Report files are currently hosted as public static assets; browser state is not a payment entitlement.
+    let hasUnlockedArchive = false;
 
     const fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
     const money = n => "₹" + fmt.format(n);
@@ -4037,7 +4141,11 @@
 
     function renderHistory() {
       const container = document.getElementById("historyRowsContainer");
-      const stratHistory = strategyHistoryData[activeKey] || strategyHistoryData["strat_1"];
+      const stratHistory = strategyHistoryData[activeKey] || [];
+      if (!stratHistory.length) {
+        container.innerHTML = `<div style="text-align:center;padding:24px;color:var(--sx-muted);font-size:12px;border:1px dashed rgba(255,255,255,0.1);border-radius:10px;">No historical sessions recorded yet for this strategy.</div>`;
+        return;
+      }
       const visibleCount = hasUnlockedArchive ? stratHistory.length : 3;
       const visible = stratHistory.slice(0, visibleCount);
 
@@ -4112,56 +4220,12 @@
       }
     }
 
-    const checkoutModal = document.getElementById("checkout");
-    let currentCheckoutProduct = "history";
-
-    function openCheckout(product) {
-      currentCheckoutProduct = product;
-      if (product === "history") {
-        document.getElementById("checkoutEyebrow").innerText = "Historical Access Pass";
-        document.getElementById("checkoutTitle").innerText = `Unlock ${strategies[activeKey].name} Archive`;
-        document.getElementById("checkoutDesc").innerText = "Historical data access. Simulated local test payment. 100% of ₹99 is credited to your deployment.";
-        document.getElementById("checkoutAmount").innerText = "₹99";
-      } else {
-        const netAmount = hasUnlockedArchive ? "₹7,399" : "₹7,498";
-        document.getElementById("checkoutEyebrow").innerText = "Managed Deployment";
-        document.getElementById("checkoutTitle").innerText = `Deploy ${strategies[activeKey].name}`;
-        document.getElementById("checkoutDesc").innerText = "Includes Lifetime Strategy Setup (₹5,000), Onboarding (₹999), and Month 1 Server Care (₹1,499).";
-        document.getElementById("checkoutAmount").innerText = netAmount;
-      }
-      checkoutModal.showModal();
-    }
-
-    document.getElementById("btnCloseCheckout").onclick = () => checkoutModal.close();
-    document.getElementById("btnCancelCheckout").onclick = () => checkoutModal.close();
-
-    document.getElementById("btnUnlockArchive").onclick = () => openCheckout("history");
-
     document.getElementById("deploymentForm").onsubmit = (e) => {
       e.preventDefault();
-      openCheckout("deployment");
-    };
-
-    document.getElementById("btnConfirmPay").onclick = () => {
-      const btn = document.getElementById("btnConfirmPay");
-      btn.disabled = true;
-      btn.innerHTML = 'Processing...';
-
-      setTimeout(() => {
-        btn.disabled = false;
-        btn.innerHTML = 'Confirm Payment';
-        checkoutModal.close();
-
-        if (currentCheckoutProduct === "history") {
-          hasUnlockedArchive = true;
-          localStorage.setItem("stratexa_unlocked_archive", "true");
-          renderHistory();
-        } else {
-          const email = document.getElementById("deployEmail").value;
-          const broker = document.getElementById("deployBroker").value;
-          alert(`✅ Broker Deployment Order Placed!\n\nStrategy: ${strategies[activeKey].name}\nBroker: ${broker}\nEmail: ${email}\n\nOur engineering team will provision your dedicated cloud droplet and initiate the API handshake.`);
-        }
-      }, 700);
+      const email = document.getElementById("deployEmail").value;
+      const environment = document.getElementById("deployBroker").value;
+      const message = `Hi STRATEXA, I would like to discuss deployment for ${strategies[activeKey].name}. Contact: ${email}. ${environment}. Please share the scope and official corporate payment checkout.`;
+      window.open(`https://wa.me/919150087233?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
     };
 
     document.getElementById("strategyCardsRow").addEventListener("click", (e) => {
@@ -4262,6 +4326,48 @@
       renderActiveStrategy();
     }
 
+    function formatDisplayDate(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "—";
+      const [y, m, d] = isoDate.split("-");
+      const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      const mn = months[parseInt(m, 10) - 1] || m;
+      return `${d} ${mn} ${y}`;
+    }
+
+    const baseHistorySnapshot = {};
+    Object.keys(strategyHistoryData).forEach(k => {
+      baseHistorySnapshot[k] = (strategyHistoryData[k] || []).slice();
+    });
+
+    function mergeDayWiseHistory(stratKey, histClosedPositions, capitalLabel, kindLabel) {
+      const byDate = {};
+      histClosedPositions.forEach(p => {
+        const dt = String(p.exit_time || p.entry_time || "").slice(0, 10);
+        if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
+        if (!byDate[dt]) byDate[dt] = [];
+        byDate[dt].push(p);
+      });
+
+      const liveSessions = Object.keys(byDate)
+        .sort((a, b) => b.localeCompare(a))
+        .map(isoDate => {
+          const posList = byDate[isoDate];
+          const dayPnl = posList.reduce((sum, p) => sum + Number(p.pnl || 0.0), 0.0);
+          return {
+            date: formatDisplayDate(isoDate),
+            isoDate,
+            kind: kindLabel || "BROKER LIVE",
+            capital_required: capitalLabel || "₹2,00,000",
+            pnl: Math.round(dayPnl * 100) / 100,
+            positions: posList
+          };
+        });
+
+      const liveDateLabels = new Set(liveSessions.map(s => s.date));
+      const baseOlder = (baseHistorySnapshot[stratKey] || []).filter(s => !liveDateLabels.has(s.date));
+      strategyHistoryData[stratKey] = [...liveSessions, ...baseOlder];
+    }
+
     function applyLiveTelemetry(d) {
       const mapping = {
         strat_1: "strategy_1",
@@ -4280,9 +4386,22 @@
         strat_btc: "strategy_btc"
       };
 
-      const nowTimeStr = (d.last_update || "").slice(11, 16) || "LIVE";
+      const standaloneMap = {
+        big_candle_itm1_h400: "strat_bc",
+        opt_orb30_step2010: "strat_orb",
+        short_4lot_r2_notp: "strat_4l",
+        hw_buy_ce: "strat_hw",
+        decay_momentum: "strat_dm"
+      };
 
-      keys.forEach(k => {
+      const nowTimeStr = (d.last_update || "").slice(11, 16) || "LIVE";
+      const todayDateStr = /^\d{4}-\d{2}-\d{2}$/.test((d.last_update || "").slice(0, 10))
+        ? (d.last_update || "").slice(0, 10)
+        : new Date().toISOString().slice(0, 10);
+
+      let combinedTodayTotal = 0.0;
+
+      Object.keys(mapping).forEach(k => {
         const serverKey = mapping[k];
         const sData = d[serverKey];
         if (!sData) return;
@@ -4291,25 +4410,9 @@
           dataState[k] = { realized: 0, unrealized: 0, total: 0, series: [], positions: [] };
         }
 
-        const real = Number(sData.realized_pnl || 0.0);
         const unrl = Number(sData.pnl || 0.0);
-        const tot = real + unrl;
 
-        dataState[k].realized = real;
-        dataState[k].unrealized = unrl;
-        dataState[k].total = tot;
-
-        // Append to intraday series
-        if (!dataState[k].series || dataState[k].series.length < 5) {
-          dataState[k].series = [
-            ["09:15", 0], ["09:30", 0], ["10:00", Math.round(tot * 0.4)], [nowTimeStr, Math.round(tot)]
-          ];
-        } else {
-          dataState[k].series.push([nowTimeStr, Math.round(tot)]);
-          if (dataState[k].series.length > 50) dataState[k].series.shift();
-        }
-
-        // Live Positions Mapping (Open + Closed from recorded trades)
+        // Open Positions
         const openPos = (sData.positions && Array.isArray(sData.positions)) ? sData.positions.map(p => ({
           entry_time: p.entry_time || p.timestamp || d.last_update,
           exit_time: "—",
@@ -4329,7 +4432,8 @@
             : (((p.current_price || p.entry_price) - p.entry_price) * (p.qty || 1))
         })) : [];
 
-        const closedPos = (sData.closed_positions && Array.isArray(sData.closed_positions)) ? sData.closed_positions.map(p => ({
+        // All Closed Positions from server CSV -> Split STRICTLY into TODAY vs HISTORICAL DAY-WISE
+        const allClosedPos = (sData.closed_positions && Array.isArray(sData.closed_positions)) ? sData.closed_positions.map(p => ({
           entry_time: p.entry_time || p.timestamp || d.last_update,
           exit_time: p.exit_time || d.last_update,
           timestamp: p.entry_time || p.timestamp || d.last_update,
@@ -4346,14 +4450,110 @@
           pnl: Number(p.pnl || 0.0)
         })) : [];
 
-        dataState[k].positions = [...openPos, ...closedPos];
+        const todayClosedPos = allClosedPos.filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayDateStr);
+        const histClosedPos = allClosedPos.filter(p => {
+          const dt = String(p.exit_time || p.entry_time || "").slice(0, 10);
+          return dt && dt < todayDateStr;
+        });
 
-        // Realized PnL is STRICTLY the sum of closed positions in this strategy's ledger!
-        const closedRealized = closedPos.reduce((sum, p) => sum + Number(p.pnl || 0.0), 0.0);
-        dataState[k].realized = closedRealized;
+        dataState[k].positions = [...openPos, ...todayClosedPos];
+
+        // Today's Realized PnL = ONLY today's closed positions
+        const todayRealized = todayClosedPos.reduce((sum, p) => sum + Number(p.pnl || 0.0), 0.0);
+        const tot = todayRealized + unrl;
+        dataState[k].realized = todayRealized;
         dataState[k].unrealized = unrl;
-        dataState[k].total = closedRealized + unrl;
+        dataState[k].total = tot;
+        combinedTodayTotal += tot;
+
+        // Populate Historical Day-Wise P&L accordion automatically from prior dates
+        const stratMeta = strategies[k] || {};
+        mergeDayWiseHistory(k, histClosedPos, stratMeta.capital || "₹2,00,000", "BROKER LIVE");
+
+        // Append to intraday series (today only)
+        if (!dataState[k].series || dataState[k].series.length < 5) {
+          dataState[k].series = [
+            ["09:15", 0], ["09:30", 0], ["10:00", Math.round(tot * 0.4)], [nowTimeStr, Math.round(tot)]
+          ];
+        } else {
+          dataState[k].series.push([nowTimeStr, Math.round(tot)]);
+          if (dataState[k].series.length > 50) dataState[k].series.shift();
+        }
       });
+
+      // Hydrate the 5 standalone strategy daemons (Dec 2026 Paper Trade additions)
+      if (Array.isArray(d.standalone_bots)) {
+        d.standalone_bots.forEach(bot => {
+          const k = standaloneMap[bot.id];
+          if (!k) return;
+          if (!dataState[k]) {
+            dataState[k] = { realized: 0, unrealized: 0, total: 0, series: [], positions: [] };
+          }
+
+          const openPos = (bot.open_legs || []).map(l => ({
+            entry_time: bot.updated_at || d.last_update,
+            exit_time: "—",
+            timestamp: bot.updated_at || d.last_update,
+            instrument: l.symbol || bot.name,
+            expiry: "--",
+            order_type: l.side || "SELL",
+            status: "open",
+            qty: l.qty || 1,
+            entry_price: Number(l.entry || 0),
+            spot_at_entry: Number(d.spots?.NIFTY || 0),
+            ltp: Number(l.ltp || l.entry || 0),
+            exit_price: null,
+            spot_at_exit: null,
+            pnl: l.side === "SELL"
+              ? ((Number(l.entry || 0) - Number(l.ltp || l.entry || 0)) * Number(l.qty || 1))
+              : ((Number(l.ltp || l.entry || 0) - Number(l.entry || 0)) * Number(l.qty || 1))
+          }));
+
+          const allClosedPos = (bot.closed_positions || []).map(p => ({
+            entry_time: p.entry_time || todayDateStr,
+            exit_time: p.exit_time || todayDateStr,
+            timestamp: p.entry_time || todayDateStr,
+            instrument: p.instrument || bot.name,
+            expiry: p.expiry || "--",
+            order_type: p.order_type || "SELL",
+            status: "closed",
+            qty: p.qty || 1,
+            entry_price: Number(p.entry_price || 0),
+            spot_at_entry: Number(p.spot_at_entry || 0),
+            ltp: Number(p.exit_price || 0),
+            exit_price: Number(p.exit_price || 0),
+            spot_at_exit: Number(p.spot_at_exit || 0),
+            pnl: Number(p.pnl || 0)
+          }));
+
+          const todayClosedPos = allClosedPos.filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayDateStr);
+          const histClosedPos = allClosedPos.filter(p => {
+            const dt = String(p.exit_time || p.entry_time || "").slice(0, 10);
+            return dt && dt < todayDateStr;
+          });
+
+          dataState[k].positions = [...openPos, ...todayClosedPos];
+          const todayRealized = Number(bot.realized_today != null ? bot.realized_today : todayClosedPos.reduce((s, p) => s + Number(p.pnl || 0), 0));
+          const unrl = Number(bot.unrealized || 0);
+          const tot = todayRealized + unrl;
+          dataState[k].realized = todayRealized;
+          dataState[k].unrealized = unrl;
+          dataState[k].total = tot;
+          combinedTodayTotal += tot;
+
+          const stratMeta = strategies[k] || {};
+          mergeDayWiseHistory(k, histClosedPos, stratMeta.capital || "₹1,50,000", "PAPER LIVE");
+
+          if (!dataState[k].series || dataState[k].series.length < 5) {
+            dataState[k].series = [
+              ["09:15", 0], ["09:30", 0], ["10:00", Math.round(tot * 0.4)], [nowTimeStr, Math.round(tot)]
+            ];
+          } else {
+            dataState[k].series.push([nowTimeStr, Math.round(tot)]);
+            if (dataState[k].series.length > 50) dataState[k].series.shift();
+          }
+        });
+      }
 
       // Update stamp badge
       const stampEl = document.getElementById("stampDate");
@@ -4361,12 +4561,11 @@
         stampEl.innerHTML = `<span style="color:var(--sx-teal-bright);">● LIVE</span> · ${d.last_update} · IST`;
       }
 
-      // Update navbar ticker
+      // Update navbar ticker with TRUE today's PnL (not cumulative all-time closed rows)
       const navTicker = document.getElementById("navLiveTickerPnl");
       if (navTicker) {
-        const ovr = Number(d.overall_pnl || 0.0);
-        navTicker.innerText = `${signed(ovr)} TODAY`;
-        navTicker.className = `ticker-pnl ${tone(ovr)}`;
+        navTicker.innerText = `${signed(combinedTodayTotal)} TODAY`;
+        navTicker.className = `ticker-pnl ${tone(combinedTodayTotal)}`;
       }
 
       renderCards();
