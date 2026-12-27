@@ -208,6 +208,46 @@
     .mtab .cnt { font: 600 10px var(--f-mono); padding: 1px 6px; border-radius: 99px; background: var(--d-surface-3); color: var(--d-tx2); }
     .mtab[aria-selected="true"] .cnt { background: var(--d-em-soft); color: var(--d-em-hi); }
 
+    .style-tabs {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px;
+      background: var(--d-surface); border: 1px solid var(--d-line); border-radius: 10px;
+    }
+    .stab {
+      height: 36px; padding: 0 13px; border: 1px solid transparent; border-radius: 7px; background: transparent;
+      color: var(--d-tx2); font: 600 12px var(--font-heading); display: inline-flex; align-items: center; gap: 6px;
+      transition: all 150ms var(--ease); white-space: nowrap; cursor: pointer;
+    }
+    .stab:hover { color: var(--d-tx1); }
+    .stab[aria-selected="true"] { background: var(--d-surface-2); border-color: var(--d-line-hi); color: var(--d-tx1); }
+    .stab[data-style="short"][aria-selected="true"] { border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
+    .stab[data-style="buy"][aria-selected="true"] { border-color: rgba(6, 182, 212, 0.45); color: #22d3ee; }
+    :root[data-theme="light"] .stab[data-style="short"][aria-selected="true"] { color: #b45309; }
+    :root[data-theme="light"] .stab[data-style="buy"][aria-selected="true"] { color: #0e7490; }
+    .stab .cnt { font: 600 10px var(--f-mono); padding: 1px 6px; border-radius: 99px; background: var(--d-surface-3); color: var(--d-tx2); }
+
+    .mp-group-hdr {
+      grid-column: 1 / -1;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 2px 8px;
+      margin-top: 8px;
+      border-bottom: 1px solid var(--d-line);
+    }
+    .mp-group-hdr:first-child { margin-top: 0; }
+    .mp-group-title {
+      display: inline-flex; align-items: center; gap: 10px;
+      font: 700 15px/1.2 var(--font-heading); color: var(--d-tx1);
+    }
+    .mp-group-dot { width: 9px; height: 9px; border-radius: 99px; flex-shrink: 0; }
+    .mp-group-dot.short { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.5); }
+    .mp-group-dot.buy { background: #06b6d4; box-shadow: 0 0 10px rgba(6, 182, 212, 0.5); }
+    .mp-group-sub { font: 500 12px var(--font-body); color: var(--d-tx3); }
+    .mp-group-cnt { font: 600 10.5px var(--f-mono); padding: 3px 9px; border-radius: 99px; background: var(--d-surface-2); border: 1px solid var(--d-line-hi); color: var(--d-tx2); }
+
+    .chip.style-short { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.34); color: #fbbf24; }
+    .chip.style-buy { background: rgba(6, 182, 212, 0.12); border-color: rgba(6, 182, 212, 0.34); color: #22d3ee; }
+    :root[data-theme="light"] .chip.style-short { background: rgba(245, 158, 11, 0.12); color: #b45309; }
+    :root[data-theme="light"] .chip.style-buy { background: rgba(6, 182, 212, 0.12); color: #0e7490; }
+
     .mp-controls { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
     .search-box { position: relative; flex-shrink: 0; }
     .search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--d-tx3); font-size: 11px; pointer-events: none; }
@@ -528,6 +568,8 @@
       .search-box, .mp-search, .mp-sort { width: 100%; flex: 1; }
       .market-tabs { width: 100%; grid-template-columns: 1fr 1fr; }
       .mtab { justify-content: center; padding: 0 10px; font-size: 11.5px; }
+      .style-tabs { width: 100%; justify-content: space-between; }
+      .stab { flex: 1; justify-content: center; padding: 0 8px; font-size: 11.5px; }
       .mp-wrap section.panel.panel-pad,
       .detail-wrap section.panel.panel-pad,
       .panel.panel-pad,
@@ -655,6 +697,11 @@
         <button class="mtab" role="tab" aria-selected="true" data-mkt="india">Indian Market <span class="cnt" id="cntIndia">18</span></button>
         <button class="mtab" role="tab" aria-selected="false" data-mkt="crypto">Crypto Market <span class="cnt" id="cntCrypto">1</span></button>
       </div>
+      <div class="style-tabs" id="styleTabs" role="tablist" aria-label="Strategy style">
+        <button class="stab" role="tab" aria-selected="true" data-style="all">All <span class="cnt" id="cntAll">18</span></button>
+        <button class="stab" role="tab" aria-selected="false" data-style="short">Shorting <span class="cnt" id="cntShort">13</span></button>
+        <button class="stab" role="tab" aria-selected="false" data-style="buy">Buying <span class="cnt" id="cntBuy">5</span></button>
+      </div>
       <div class="mp-controls">
         <div class="search-box">
           <i class="fa-solid fa-magnifying-glass"></i>
@@ -691,6 +738,7 @@
           <div class="hero-badges">
             <span class="chip code" id="heroCode">APEX</span>
             <span class="chip" id="heroMarketChip">Indian Market</span>
+            <span class="chip style-short" id="heroStyleChip">Shorting</span>
             <span class="chip" id="heroType">Non-Directional Credit</span>
             <span class="chip" id="heroUnderlying">BANKNIFTY · Monthly</span>
             <span class="chip live" id="heroFeedBadge"><span class="dot live"></span>VERIFIED</span>
@@ -993,6 +1041,7 @@
       byId: {},
       view: "grid",        // "grid" | "detail"
       activeMarket: "india",
+      activeStyle: "all",
       sort: "default",
       search: "",
       activeId: "strat_2",
@@ -1144,25 +1193,41 @@
     function renderMarketplaceGrid() {
       renderMarketChip();
       const q = state.search.trim().toLowerCase();
-      let list = state.strategies.filter(s => ((state.activeMarket === "india") === isIndia(s)) && (!q || `${s.code} ${s.name} ${s.underlying} ${s.type}`.toLowerCase().includes(q)));
+      const isBuy = (s) => s.style === "buy";
 
-      if (state.sort === "pnl_desc") list.sort((a, b) => (b.stats.gross_pnl || -1e9) - (a.stats.gross_pnl || -1e9));
-      else if (state.sort === "dd_asc") list.sort((a, b) => (a.has_csv ? a.stats.max_dd_pct : 999) - (b.has_csv ? b.stats.max_dd_pct : 999));
-      else if (state.sort === "wr_desc") list.sort((a, b) => (b.stats.win_rate_pct || 0) - (a.stats.win_rate_pct || 0));
-      else if (state.sort === "fee_asc") list.sort((a, b) => a.monthly_license - b.monthly_license);
+      const mktList = state.strategies.filter(s => ((state.activeMarket === "india") === isIndia(s)) && (!q || `${s.code} ${s.name} ${s.underlying} ${s.type} ${isBuy(s) ? "buying buy" : "shorting short sell credit"}`.toLowerCase().includes(q)));
+      const shortList = mktList.filter(s => !isBuy(s));
+      const buyList = mktList.filter(isBuy);
+
+      document.getElementById("cntAll").textContent = mktList.length;
+      document.getElementById("cntShort").textContent = shortList.length;
+      document.getElementById("cntBuy").textContent = buyList.length;
+
+      const sortList = (arr) => {
+        const copy = arr.slice();
+        if (state.sort === "pnl_desc") copy.sort((a, b) => (b.stats.gross_pnl || -1e9) - (a.stats.gross_pnl || -1e9));
+        else if (state.sort === "dd_asc") copy.sort((a, b) => (a.has_csv ? a.stats.max_dd_pct : 999) - (b.has_csv ? b.stats.max_dd_pct : 999));
+        else if (state.sort === "wr_desc") copy.sort((a, b) => (b.stats.win_rate_pct || 0) - (a.stats.win_rate_pct || 0));
+        else if (state.sort === "fee_asc") copy.sort((a, b) => a.monthly_license - b.monthly_license);
+        return copy;
+      };
 
       const grid = document.getElementById("mpGrid");
-      if (!list.length) {
-        grid.innerHTML = `<div class="panel panel-pad" style="grid-column:1/-1;text-align:center;color:var(--d-tx3);">No strategies match "${esc(state.search)}".</div>`;
+      const activeList = state.activeStyle === "short" ? sortList(shortList) : (state.activeStyle === "buy" ? sortList(buyList) : sortList(mktList));
+      if (!activeList.length) {
+        grid.innerHTML = `<div class="panel panel-pad" style="grid-column:1/-1;text-align:center;color:var(--d-tx3);">No strategies match "${esc(state.search || state.activeStyle)}".</div>`;
         return;
       }
 
       const market = getMarketStatus();
-      grid.innerHTML = list.map(s => {
+      const renderCard = (s) => {
         const lv = state.liveState[s.id];
         const hasLive = state.liveConnected && lv && (lv.positions.length > 0 || Math.abs(lv.total) > 0);
         const isUnl = !!state.unlocked[s.id];
         const latest = s.recent_sessions && s.recent_sessions[0];
+        const styleChip = isBuy(s)
+          ? `<span class="chip style-buy">Buying</span>`
+          : `<span class="chip style-short">Shorting</span>`;
 
         let badgeHtml = !isIndia(s)
           ? `<span class="chip cy"><span class="dot crypto"></span>24×7</span>`
@@ -1184,7 +1249,7 @@
         return `
           <button type="button" class="mcard" data-open="${s.id}">
             <div class="mc-top">
-              <div class="mc-badges"><span class="chip code">${esc(s.code)}</span>${badgeHtml}</div>
+              <div class="mc-badges"><span class="chip code">${esc(s.code)}</span>${styleChip}${badgeHtml}</div>
               <span class="mc-fee">₹${s.monthly_license.toLocaleString("en-IN")}<small>/mo</small></span>
             </div>
             <div>
@@ -1210,7 +1275,28 @@
               <span>View Metrics &amp; Trades →</span>
             </div>
           </button>`;
-      }).join("");
+      };
+
+      if (state.activeStyle === "all") {
+        const sSorted = sortList(shortList);
+        const bSorted = sortList(buyList);
+        let html = "";
+        if (sSorted.length) {
+          html += `<div class="mp-group-hdr">
+            <div class="mp-group-title"><span class="mp-group-dot short"></span>Shorting Strategies <span class="mp-group-sub">· Option selling &amp; hedged credit</span></div>
+            <span class="mp-group-cnt">${sSorted.length} ${sSorted.length === 1 ? "strategy" : "strategies"}</span>
+          </div>` + sSorted.map(renderCard).join("");
+        }
+        if (bSorted.length) {
+          html += `<div class="mp-group-hdr">
+            <div class="mp-group-title"><span class="mp-group-dot buy"></span>Buying Strategies <span class="mp-group-sub">· Directional momentum &amp; option buying</span></div>
+            <span class="mp-group-cnt">${bSorted.length} ${bSorted.length === 1 ? "strategy" : "strategies"}</span>
+          </div>` + bSorted.map(renderCard).join("");
+        }
+        grid.innerHTML = html;
+      } else {
+        grid.innerHTML = activeList.map(renderCard).join("");
+      }
     }
 
     /* DETAIL VIEW RENDERERS (exact screenshot layout) */
@@ -1222,6 +1308,12 @@
       document.getElementById("heroCode").textContent = s.code;
       document.getElementById("heroMarketChip").textContent = isIndia(s) ? "Indian Market" : "Crypto Market";
       document.getElementById("heroMarketChip").className = isIndia(s) ? "chip" : "chip cy";
+      const hsc = document.getElementById("heroStyleChip");
+      if (hsc) {
+        const buy = s.style === "buy";
+        hsc.textContent = buy ? "Buying" : "Shorting";
+        hsc.className = buy ? "chip style-buy" : "chip style-short";
+      }
       document.getElementById("heroType").textContent = s.type;
       document.getElementById("heroUnderlying").textContent = `${s.underlying} · ${s.expiry_type}`;
       document.getElementById("heroName").textContent = s.name;
@@ -1693,6 +1785,11 @@
     document.querySelectorAll(".mtab").forEach(b => b.addEventListener("click", () => {
       state.activeMarket = b.dataset.mkt;
       document.querySelectorAll(".mtab").forEach(t => t.setAttribute("aria-selected", String(t === b)));
+      renderMarketplaceGrid();
+    }));
+    document.querySelectorAll("#styleTabs .stab").forEach(b => b.addEventListener("click", () => {
+      state.activeStyle = b.dataset.style;
+      document.querySelectorAll("#styleTabs .stab").forEach(t => t.setAttribute("aria-selected", String(t === b)));
       renderMarketplaceGrid();
     }));
     document.getElementById("mpSearch").addEventListener("input", e => { state.search = e.target.value; renderMarketplaceGrid(); });
