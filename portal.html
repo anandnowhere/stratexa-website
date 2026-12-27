@@ -30,6 +30,7 @@
        Brand-native (#0a0e1a / #111726 / #10b981 / Outfit + Inter + JetBrains Mono)
        ========================================================================= */
     :root {
+      color-scheme: dark;
       --d-canvas: #0a0e1a;
       --d-surface: #0f1626;
       --d-surface-2: #141c2f;
@@ -68,6 +69,7 @@
     }
 
     :root[data-theme="light"] {
+      color-scheme: light;
       --d-canvas: #faf8f2;
       --d-surface: #ffffff;
       --d-surface-2: #f8f6f0;
@@ -209,8 +211,19 @@
     .mp-search:focus { border-color: var(--d-em-ring); }
     .mp-sort {
       height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--d-line-hi);
-      background: var(--d-surface); color: var(--d-tx1); font: 600 12px var(--font-heading); outline: none; cursor: pointer;
+      background-color: var(--d-surface); color: var(--d-tx1); font: 600 12px var(--font-heading); outline: none; cursor: pointer;
     }
+    .mp-sort option, .detail-select option {
+      background-color: var(--d-surface);
+      color: var(--d-tx1);
+    }
+    .mc-daily-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-radius: 8px;
+      background: var(--d-surface-2); border: 1px solid var(--d-line);
+      font: 600 11px var(--f-mono); font-variant-numeric: tabular-nums;
+    }
+    .mc-daily-strip span { color: var(--d-tx3); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; }
 
     .mp-grid {
       display: grid;
@@ -280,23 +293,25 @@
     .detail-nav {
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
-    .detail-nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .detail-nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
     .detail-select {
-      height: 36px; max-width: 280px; padding: 0 11px; border-radius: 8px;
-      border: 1px solid var(--d-line-hi); background: var(--d-surface); color: var(--d-tx1);
+      height: 36px; min-width: 210px; max-width: 290px; padding: 0 11px; border-radius: 8px;
+      border: 1px solid var(--d-line-hi); background-color: var(--d-surface); color: var(--d-tx1);
       font: 600 12px var(--font-heading); outline: none; cursor: pointer;
     }
+    .detail-nav-right .act-sm { height: 36px; width: 36px; padding: 0; flex-shrink: 0; }
 
-    .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-    .hero-top > div:first-child { min-width: 0; flex: 1 1 320px; }
+    .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+    .hero-top > div:first-child { min-width: 0; flex: 1 1 340px; }
     .hero-badges { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
-    .hero-title { font-size: clamp(1.4rem, 2.3vw, 1.95rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
+    .hero-title { font-size: clamp(1.45rem, 2.3vw, 1.95rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
     .hero-sub { margin-top: 6px; font-size: 0.92rem; color: var(--d-tx2); max-width: 64ch; line-height: 1.5; }
-    .hero-cta-cluster { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-    .lic-badge { padding: 8px 14px; border-radius: 10px; background: var(--d-surface-2); border: 1px solid var(--d-line-hi); text-align: right; }
+    .hero-cta-cluster { display: flex; align-items: stretch; gap: 12px; flex-shrink: 0; }
+    .lic-badge { padding: 8px 16px; border-radius: 10px; background: var(--d-surface-2); border: 1px solid var(--d-line-hi); text-align: right; display: flex; flex-direction: column; justify-content: center; min-height: 52px; }
     .lic-badge span { display: block; font: 600 9px var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--d-tx3); }
-    .lic-badge strong { font: 700 18px/1.15 var(--f-mono); color: var(--d-tx1); }
+    .lic-badge strong { font: 700 18px/1.15 var(--f-mono); color: var(--d-tx1); margin-top: 2px; }
     .lic-badge strong small { font: 400 11px var(--font-body); color: var(--d-tx3); }
+    #heroDeployBtn { height: auto; min-height: 52px; padding: 0 22px; }
 
     .kpi-strip { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--d-line); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     .kpi { padding: 13px 15px; border-radius: 11px; background: var(--d-canvas); border: 1px solid var(--d-line); }
@@ -375,7 +390,7 @@
 
     .day { border-bottom: 1px solid var(--d-line); }
     .day:last-child { border-bottom: 0; }
-    .day-head { width: 100%; border: 0; background: transparent; color: var(--d-tx1); display: grid; grid-template-columns: 98px 72px minmax(0, 1fr) 152px 42px 104px 16px; gap: 8px; align-items: center; min-height: 49px; padding: 0 16px; text-align: left; transition: background 140ms; }
+    .day-head { width: 100%; border: 0; background: transparent; color: var(--d-tx1); display: grid; grid-template-columns: 98px 80px minmax(0, 1fr) 152px 62px 104px 16px; gap: 8px; align-items: center; min-height: 49px; padding: 0 16px; text-align: left; transition: background 140ms; }
     .day-head:hover { background: rgba(148, 163, 184, 0.04); }
     .day-date { font: 700 12px var(--f-mono); }
     .day-kind { font: 600 9px var(--f-mono); letter-spacing: 0.05em; color: var(--d-cy); background: var(--d-cy-soft); padding: 2px 6px; border-radius: 4px; width: fit-content; }
@@ -390,12 +405,13 @@
     .day-body-pad { background: var(--d-canvas); border-top: 1px solid var(--d-line); padding: 6px 8px 10px; }
     .pager { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; border-top: 1px solid var(--d-line); font: 11px var(--f-mono); color: var(--d-tx3); }
 
-    .lock-zone { position: relative; min-height: 330px; border-top: 1px solid var(--d-line); overflow: hidden; }
-    .blur-rows { filter: blur(6px); opacity: 0.42; pointer-events: none; user-select: none; }
-    .blur-row { display: grid; grid-template-columns: 96px 90px 1fr 112px 92px; gap: 10px; align-items: center; height: 54px; padding: 0 18px; border-bottom: 1px solid var(--d-line); font: 600 12px var(--f-mono); color: var(--d-tx2); }
+    .lock-zone { position: relative; border-top: 1px solid var(--d-line); overflow: hidden; }
+    .blur-rows { position: absolute; inset: 0; filter: blur(7.5px); opacity: 0.55; pointer-events: none; user-select: none; -webkit-user-select: none; display: flex; flex-direction: column; justify-content: flex-start; }
+    .blur-row { display: grid; grid-template-columns: 96px 86px 1fr 112px 102px; gap: 10px; align-items: center; height: 56px; padding: 0 18px; border-bottom: 1px solid var(--d-line); font: 600 12px var(--f-mono); color: var(--d-tx2); flex-shrink: 0; }
     .bbar { height: 9px; border-radius: 99px; background: var(--d-line-hi); }
-    .lock-glass { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--d-blur); backdrop-filter: blur(8px) saturate(135%); }
-    .lock-card { width: min(460px, 100%); padding: 24px 26px; background: var(--d-surface); border: 1px solid var(--d-line-hi); border-top: 2px solid var(--d-em); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+    .bpnl { filter: blur(6px); font-weight: 700; text-align: right; display: inline-block; }
+    .lock-glass { position: relative; z-index: 2; display: grid; place-items: center; padding: 36px 24px; background: var(--d-blur); backdrop-filter: blur(8px) saturate(135%); }
+    .lock-card { width: min(470px, 100%); padding: 26px 28px; background: var(--d-surface); border: 1px solid var(--d-line-hi); border-top: 3px solid var(--d-em); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
     .lock-card h3 { margin: 9px 0 6px; font-size: 1.18rem; font-weight: 800; }
     .lock-card p { font-size: 12.5px; color: var(--d-tx2); line-height: 1.55; margin-bottom: 13px; }
     .perks { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 7px; font-size: 12px; color: var(--d-tx2); }
@@ -518,13 +534,12 @@
       <nav class="nav-menu" id="nav-menu">
         <a href="/#services" class="nav-link">Solutions</a>
         <a href="/strategies.html" class="nav-link">Strategies</a>
-        <a href="/portal.html" class="nav-link active">Marketplace</a>
         <a href="/pricing.html" class="nav-link">Pricing</a>
         <a href="/faq.html" class="nav-link">FAQ</a>
         <a href="/about.html" class="nav-link">About</a>
         <a href="/blogs.html" class="nav-link">Blogs</a>
         <a href="https://razorpay.me/@stratexa" target="_blank" rel="noopener noreferrer" class="nav-link" style="color: #10b981; font-weight: 600;"><i class="fa-solid fa-bolt" style="margin-right: 4px;"></i> Quick Pay</a>
-        <a href="/portal.html" class="btn btn-primary btn-nav">Explore Live Desk</a>
+        <a href="/portal.html" class="btn btn-primary btn-nav" aria-current="page"><i class="fa-solid fa-store" style="margin-right: 6px;"></i> Marketplace</a>
       </nav>
 
       <div class="nav-actions">
@@ -710,9 +725,10 @@
         </div>
         <div class="unl-bar" id="unlockedRibbon">
           <span id="unlockedRibbonText"><i class="fa-solid fa-circle-check"></i> Unlocked</span>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <a class="act act-sm" id="btnDlPdf" href="#" target="_blank" rel="noopener"><i class="fa-regular fa-file-pdf"></i> PDF Report</a>
             <a class="act act-sm" id="btnDlCsv" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-csv"></i> Full CSV</a>
+            <a class="act act-sm" id="btnUnlockWaDeliver" href="#" target="_blank" rel="noopener noreferrer" style="color:#16a34a;border-color:rgba(34,197,94,0.4);"><i class="fa-brands fa-whatsapp"></i> Get on WhatsApp</a>
           </div>
         </div>
         <div id="freeDaysContainer"></div>
@@ -753,7 +769,6 @@
               <div class="mrow"><span class="mk">Base Lot Size</span><span class="segs" id="segLots" data-l="1"><i></i><i></i><i></i></span><span class="mv" id="valLots">1 Lot</span></div>
               <div class="mrow"><span class="mk">Max Drawdown</span><span class="segs" id="segDD" data-l="3" data-tone="up"><i></i><i></i><i></i></span><span class="mv" id="valDD">4.0%</span></div>
             </div>
-            <div class="meter-cap">Set between <strong>₹1,000–₹2,500/mo</strong> from strategy complexity, lot size, and drawdown stability.</div>
           </div>
           <div>
             <span class="clbl">Execution Mode</span>
@@ -828,10 +843,11 @@
         <button type="button" class="act act-primary" id="btnPayUnlock" style="width:100%;"><i class="fa-solid fa-bolt"></i> Pay ₹99 on Razorpay →</button>
       </div>
       <div class="mstep">
-        <span class="st">Step 2 · Unlock Immediately After Payment</span>
+        <span class="st">Step 2 · Unlock &amp; Trigger Auto-Delivery on WhatsApp</span>
         <input type="text" class="minput" id="unlockRefInput" placeholder="Paste Razorpay Payment ID (e.g. pay_Px8k...)" autocomplete="off" />
         <span class="merr" id="unlockErr">Enter your Razorpay Payment ID (at least 6 characters).</span>
-        <button type="button" class="act act-primary" id="btnConfirmUnlock" style="width:100%;">Unlock Full History Now</button>
+        <button type="button" class="act act-primary" id="btnConfirmUnlock" style="width:100%;"><i class="fa-brands fa-whatsapp"></i> Unlock &amp; Send WhatsApp Request</button>
+        <p style="font-size:10.5px;color:var(--d-tx3);text-align:center;">Opens a standardized WhatsApp message for automated CSV &amp; PDF delivery while unlocking the full archive immediately.</p>
       </div>
     </div>
   </dialog>
@@ -976,6 +992,17 @@
       ].join("\n"))}`;
     }
 
+    function buildUnlockWaUrl(s, ref) {
+      return `https://wa.me/${WA_PHONE}?text=${encodeURIComponent([
+        "STRATEXA-REPORT-PAID",
+        `Strategy: ${s.code}`,
+        `Name: ${s.name}`,
+        "Amount: ₹99",
+        `Payment Ref: ${ref || "PENDING"}`,
+        "Request: Deliver CSV & PDF Report Card",
+      ].join("\n"))}`;
+    }
+
     /* VIEW SWITCHING (Marketplace Grid <-> Full Metric Detail View) */
     function showGridView(pushUrl = true) {
       state.view = "grid";
@@ -1059,23 +1086,16 @@
               ? `<span class="chip paper"><span class="dot paper"></span>Paper</span>`
               : `<span class="chip ${hasLive ? "live" : ""}"><span class="dot ${hasLive ? "live" : (market.isOpen ? "live" : "idle")}"></span>${hasLive ? "Live" : "Verified"}</span>`);
 
-        let pnlLbl, pnlVal, pnlCls, pnlSub;
-        if (hasLive) {
-          pnlLbl = `<span class="dot live"></span>Real-Time Session P&amp;L`;
-          pnlVal = fmtSigned(lv.total, s.currency, 0);
-          pnlCls = tone(lv.total);
-          pnlSub = s.has_csv ? `3Y Gross ${fmtCompact(s.stats.gross_pnl, s.currency)}` : "Active live paper session";
-        } else if (s.has_csv) {
-          pnlLbl = `Verified Gross P&amp;L`;
-          pnlVal = fmtSigned(s.stats.gross_pnl, s.currency, 0);
-          pnlCls = tone(s.stats.gross_pnl);
-          pnlSub = latest ? `Last session: ${fmtSigned(latest.pnl, s.currency)} (${esc(latest.date)})` : `${s.stats.sessions} sessions`;
-        } else {
-          pnlLbl = `<span class="dot paper"></span>Paper Incubation`;
-          pnlVal = `Live Desk`;
-          pnlCls = "amber";
-          pnlSub = `Standby · Tracking active setups`;
-        }
+        let pnlLbl = s.has_csv ? "3Y Verified Gross" : `<span class="dot paper"></span>Paper Incubation`;
+        let pnlVal = s.has_csv ? fmtSigned(s.stats.gross_pnl, s.currency, 0) : "Live Desk";
+        let pnlCls = s.has_csv ? tone(s.stats.gross_pnl) : "amber";
+        let pnlSub = s.has_csv ? `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions` : "Forward tracking active setups";
+
+        const dailyStripHtml = hasLive
+          ? `<div class="mc-daily-strip"><span><i class="dot live" style="margin-right:5px;"></i>Today Live P&amp;L</span><strong class="${tone(lv.total)}">${fmtSigned(lv.total, s.currency, 2)}</strong></div>`
+          : (latest
+              ? `<div class="mc-daily-strip"><span>Daily P&amp;L · ${esc(latest.date)}</span><strong class="${tone(latest.pnl)}">${fmtSigned(latest.pnl, s.currency, 2)}</strong></div>`
+              : `<div class="mc-daily-strip"><span>Today Live P&amp;L</span><strong class="flat">Standby · ₹0.00</strong></div>`);
 
         return `
           <button type="button" class="mcard" data-open="${s.id}">
@@ -1087,6 +1107,7 @@
               <div class="mc-title">${esc(s.name)}</div>
               <div class="mc-sub">${esc(s.type)} · ${esc(s.underlying)} · ${esc(s.expiry_type)}</div>
             </div>
+            ${dailyStripHtml}
             <div class="mc-pnl-band">
               <div style="min-width:0;">
                 <div class="mc-pnl-lbl">${pnlLbl}</div>
@@ -1280,7 +1301,7 @@
 
     function renderDayRow(sess, openDef, cur) {
       const legs = (sess.positions || []).map(p => { const buy = String(p.order_type || "SELL").toUpperCase() === "BUY"; return `<tr><td class="inst">${esc(p.instrument)}</td><td><span class="stag ${buy ? "buy" : "sell"}">${buy ? "BUY" : "SELL"}</span></td><td class="r num">${esc(p.qty)}</td><td class="r num">${fmtMoney(p.entry_price, cur, 2)}</td><td class="r num">${fmtMoney(p.exit_price, cur, 2)}</td><td class="r num ${tone(p.pnl)}"><strong>${fmtSigned(p.pnl, cur, 2)}</strong></td><td>${renderExitPill(p.exit_reason)}</td></tr>`; }).join("");
-      return `<div class="day ${openDef ? "open" : ""}"><button type="button" class="day-head" aria-expanded="${openDef}"><span class="day-date">${esc(sess.date)}</span><span class="day-kind">CSV</span><span class="day-cap">Cap ${esc(sess.capital_required)}</span><span>${renderExitPill(sess.exit_reason)}</span><span class="day-legs">${sess.leg_count}L</span><span class="day-pnl ${tone(sess.pnl)}">${fmtSigned(sess.pnl, cur, 2)}</span><span class="day-chev">›</span></button><div class="day-body"><div class="day-body-in"><div class="day-body-pad"><div class="twrap"><table class="tbl"><thead><tr><th>Instrument</th><th>Side</th><th class="r">Qty</th><th class="r">Entry Px</th><th class="r">Exit Px</th><th class="r">Gross P&amp;L</th><th>Exit Reason</th></tr></thead><tbody>${legs}</tbody></table></div></div></div></div></div>`;
+      return `<div class="day ${openDef ? "open" : ""}"><button type="button" class="day-head" aria-expanded="${openDef}"><span class="day-date">${esc(sess.date)}</span><span class="day-kind">VERIFIED</span><span class="day-cap">Cap ${esc(sess.capital_required)}</span><span>${renderExitPill(sess.exit_reason)}</span><span class="day-legs">${sess.leg_count} leg${sess.leg_count === 1 ? "" : "s"}</span><span class="day-pnl ${tone(sess.pnl)}">${fmtSigned(sess.pnl, cur, 2)}</span><span class="day-chev">›</span></button><div class="day-body"><div class="day-body-in"><div class="day-body-pad"><div class="twrap"><table class="tbl"><thead><tr><th>Instrument</th><th>Side</th><th class="r">Qty</th><th class="r">Entry Px</th><th class="r">Exit Px</th><th class="r">Gross P&amp;L</th><th>Exit Reason</th></tr></thead><tbody>${legs}</tbody></table></div></div></div></div></div>`;
     }
 
     async function ensureHistoryLoaded(id) {
@@ -1300,8 +1321,10 @@
         const full = state.historyCache[s.id];
         if (!full) { older.innerHTML = `<div style="padding:20px;text-align:center;color:var(--d-em-hi);font:12px var(--f-mono);">Loading full verified ledger…</div>`; pager.style.display = "none"; ensureHistoryLoaded(s.id); return; }
         const pdfB = document.getElementById("btnDlPdf"), csvB = document.getElementById("btnDlCsv");
+        const waB = document.getElementById("btnUnlockWaDeliver");
         pdfB.style.display = full.pdf_url ? "inline-flex" : "none"; if (full.pdf_url) pdfB.href = full.pdf_url;
         csvB.style.display = full.csv_url ? "inline-flex" : "none"; if (full.csv_url) csvB.href = full.csv_url;
+        if (waB) waB.href = buildUnlockWaUrl(s, state.unlocked[s.id]?.ref || "");
         const q = state.ledgerSearch.trim().toLowerCase();
         const all = (full.sessions || []).slice(3).filter(x => (state.ledgerFilter !== "win" || x.pnl > 0) && (state.ledgerFilter !== "loss" || x.pnl < 0) && (!q || `${x.iso_date} ${x.date} ${x.exit_reason}`.toLowerCase().includes(q)));
         const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE)); state.ledgerPage = Math.max(1, Math.min(state.ledgerPage, pages));
@@ -1311,7 +1334,11 @@
         document.getElementById("pagerPrev").disabled = state.ledgerPage <= 1; document.getElementById("pagerNext").disabled = state.ledgerPage >= pages;
       } else {
         rib.classList.remove("show"); tools.style.display = "none"; older.innerHTML = ""; pager.style.display = "none"; lock.style.display = "block";
-        document.getElementById("blurRows").innerHTML = (s.locked_preview || []).map((p, i) => `<div class="blur-row"><span>•• Nov 20••</span><span class="bbar" style="width:${52 + (i * 7) % 30}%;"></span><span class="bbar" style="width:${40 + (i * 11) % 44}%;"></span><span class="bbar" style="width:74px;"></span><span style="text-align:right;" class="${p.outcome === "PROFIT" ? "pos" : (p.outcome === "LOSS" ? "neg" : "flat")}">${esc(p.masked_pnl)}</span></div>`).join("");
+        document.getElementById("blurRows").innerHTML = Array.from({ length: 8 }).map((_, i) => {
+          const p = (s.locked_preview || [])[i % Math.max(1, (s.locked_preview || []).length)] || { outcome: i % 3 === 0 ? "LOSS" : "PROFIT" };
+          const fakeAmt = p.outcome === "LOSS" ? "−₹8,420.00" : "+₹11,240.00";
+          return `<div class="blur-row"><span>•• ••• 20••</span><span class="bbar" style="width:62%;"></span><span class="bbar" style="width:${46 + (i * 13) % 42}%;"></span><span class="bbar" style="width:82px;"></span><span class="bpnl ${p.outcome === "LOSS" ? "neg" : "pos"}">${fakeAmt}</span></div>`;
+        }).join("");
         document.getElementById("lockTitle").textContent = `Unlock ${s.code} ${s.name} · ₹99`;
         document.getElementById("lockBody").innerHTML = `Last <strong>3 sessions free</strong>. Unlock all <strong>${s.stats.sessions} verified sessions</strong> (${esc(s.stats.date_from)} → ${esc(s.stats.date_to)}) for <strong>${esc(s.code)}</strong> only.`;
         document.getElementById("btnOpenUnlock").textContent = `Unlock ${s.code} · ₹99 →`;
@@ -1383,7 +1410,11 @@
           notes: { strategy_id: s.id, strategy_code: s.code, purpose }, theme: { color: "#10b981" },
           handler: async r => {
             const pid = r.razorpay_payment_id || "";
-            if (isU) { document.getElementById("unlockDialog").close(); await unlockStrategyNow(s.id, pid); }
+            if (isU) {
+              document.getElementById("unlockDialog").close();
+              await unlockStrategyNow(s.id, pid);
+              window.open(buildUnlockWaUrl(s, pid), "_blank", "noopener,noreferrer");
+            }
             else { document.getElementById("deployRefInput").value = pid; const wa = buildDeployWaUrl(s, pid); document.getElementById("btnSendDeployWa").href = wa; window.open(wa, "_blank", "noopener,noreferrer"); }
           },
         }).open();
@@ -1532,7 +1563,9 @@
       const ref = document.getElementById("unlockRefInput").value.trim(), err = document.getElementById("unlockErr");
       if (ref.length < 6) { err.style.display = "block"; return; }
       err.style.display = "none"; document.getElementById("unlockDialog").close();
+      const s = state.byId[state.activeId];
       await unlockStrategyNow(state.activeId, ref);
+      if (s) window.open(buildUnlockWaUrl(s, ref), "_blank", "noopener,noreferrer");
     });
     document.getElementById("btnStartDeployPay").addEventListener("click", () => openDeployModal());
     document.getElementById("btnLaunchDeployPay").addEventListener("click", () => launchPayment("deploy"));
