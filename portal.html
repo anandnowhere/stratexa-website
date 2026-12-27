@@ -7,31 +7,27 @@
   <meta name="theme-color" content="#0a0e1a" />
   <link rel="canonical" href="https://www.stratexa.in/portal.html" />
 
-  <title>Strategy Desk | STRATEXA.IN</title>
-  <meta name="description" content="STRATEXA Strategy Desk — Institutional algorithmic strategies for Indian & Crypto markets with live timestamp-free blotters, day-wise exit reasons, and transparent cloud deployment." />
+  <title>Strategy Marketplace | STRATEXA.IN</title>
+  <meta name="description" content="STRATEXA Strategy Marketplace — Clean real-time P&L cards for Indian & Crypto algorithmic strategies. Click any card for verified equity curves, timestamp-free blotters, day-wise exit reasons, and deployment." />
 
-  <!-- Matching stratexa.in fonts + JetBrains Mono strictly for tabular numbers -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-
-  <!-- Shared Official Stratexa Design System -->
   <link rel="stylesheet" href="/src/style.css" />
 
-  <!-- Anti-flash theme script (identical to index.html) -->
   <script>
     (function() {
       const theme = localStorage.getItem('theme') || 'dark';
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
+  <script defer src="/live-ticker.js"></script>
 
   <style>
     /* =========================================================================
-       STRATEXA STRATEGY DESK — INSTITUTIONAL BRAND EDITION
-       Matches stratexa.in navbar, footer, Outfit/Inter, #0a0e1a/#111726/#10b981
-       Elevated with Linear/Stripe-grade hairline surfaces, depth & restraint.
+       STRATEXA STRATEGY MARKETPLACE & METRIC DETAIL VIEW
+       Brand-native (#0a0e1a / #111726 / #10b981 / Outfit + Inter + JetBrains Mono)
        ========================================================================= */
     :root {
       --d-canvas: #0a0e1a;
@@ -41,14 +37,14 @@
       --d-line: rgba(148, 163, 184, 0.11);
       --d-line-hi: rgba(148, 163, 184, 0.22);
       --d-spec: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-      --d-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+      --d-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.58);
       --d-tx1: #f1f5f9;
       --d-tx2: #94a3b8;
       --d-tx3: #64748b;
       --d-em: #10b981;
       --d-em-hi: #34d399;
       --d-em-soft: rgba(16, 185, 129, 0.12);
-      --d-em-ring: rgba(16, 185, 129, 0.34);
+      --d-em-ring: rgba(16, 185, 129, 0.36);
       --d-cy: #06b6d4;
       --d-cy-soft: rgba(6, 182, 212, 0.12);
       --d-rd: #fb7185;
@@ -58,34 +54,18 @@
       --d-grid: rgba(148, 163, 184, 0.06);
       --d-zero: rgba(148, 163, 184, 0.32);
       --d-tip: rgba(15, 22, 38, 0.98);
-      --d-blur: linear-gradient(180deg, rgba(10, 14, 26, 0.15) 0%, rgba(10, 14, 26, 0.86) 44%, rgba(10, 14, 26, 0.97) 100%);
+      --d-blur: linear-gradient(180deg, rgba(10, 14, 26, 0.16) 0%, rgba(10, 14, 26, 0.87) 45%, rgba(10, 14, 26, 0.97) 100%);
       --d-hero-bg:
-        radial-gradient(880px 360px at 14% -20%, rgba(16, 185, 129, 0.13), transparent 68%),
-        radial-gradient(620px 300px at 88% -10%, rgba(6, 182, 212, 0.09), transparent 65%),
-        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px) 0 0 / 44px 44px,
-        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px) 0 0 / 44px 44px,
+        radial-gradient(900px 360px at 14% -20%, rgba(16, 185, 129, 0.13), transparent 68%),
+        radial-gradient(640px 300px at 88% -10%, rgba(6, 182, 212, 0.09), transparent 65%),
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px) 0 0 / 44px 44px,
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px) 0 0 / 44px 44px,
         #0a0e1a;
       --f-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      --rail-w: 318px;
       --nav-h: 82px;
+      --ticker-h: 32px;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
-
-    /* Universal mobile anti-overflow safety */
-    .desk-top, .desk-root, .workspace, .panel, .mid-grid, .lower, .hero-top, .intro-inner {
-      min-width: 0;
-      max-width: 100%;
-    }
-    .desk-top { overflow-x: clip; width: 100%; }
-    .desk-root { overflow-x: clip; width: 100%; }
-    .workspace { width: 100%; }
-    .hero-title-group { min-width: 0; width: 100%; flex: 1 1 280px; }
-    .hero-sub, .intro-inner p { overflow-wrap: break-word; word-break: normal; }
-    .intro-inner > div { min-width: 0; max-width: 100%; }
-    .intro-eyebrow { flex-wrap: wrap; line-height: 1.35; }
-    .hero-top > div:first-child { min-width: 0; flex: 1 1 300px; }
-    .desk-root .rail-list { -webkit-overflow-scrolling: touch; }
-    .rail-swipe-hint { display: none; font: 500 9.5px var(--f-mono); color: var(--d-tx3); letter-spacing: 0.04em; }
 
     :root[data-theme="light"] {
       --d-canvas: #faf8f2;
@@ -102,7 +82,7 @@
       --d-em: #059669;
       --d-em-hi: #059669;
       --d-em-soft: rgba(16, 185, 129, 0.11);
-      --d-em-ring: rgba(16, 185, 129, 0.36);
+      --d-em-ring: rgba(16, 185, 129, 0.38);
       --d-cy: #0891b2;
       --d-cy-soft: rgba(6, 182, 212, 0.11);
       --d-rd: #e11d48;
@@ -112,20 +92,25 @@
       --d-grid: rgba(15, 23, 42, 0.07);
       --d-zero: rgba(71, 85, 105, 0.38);
       --d-tip: rgba(255, 255, 255, 0.98);
-      --d-blur: linear-gradient(180deg, rgba(250, 248, 242, 0.25) 0%, rgba(250, 248, 242, 0.88) 44%, rgba(250, 248, 242, 0.98) 100%);
+      --d-blur: linear-gradient(180deg, rgba(250, 248, 242, 0.25) 0%, rgba(250, 248, 242, 0.88) 45%, rgba(250, 248, 242, 0.98) 100%);
       --d-hero-bg:
-        radial-gradient(880px 340px at 14% -20%, rgba(16, 185, 129, 0.10), transparent 68%),
-        radial-gradient(620px 280px at 88% -10%, rgba(6, 182, 212, 0.08), transparent 65%),
+        radial-gradient(900px 340px at 14% -20%, rgba(16, 185, 129, 0.10), transparent 68%),
+        radial-gradient(640px 280px at 88% -10%, rgba(6, 182, 212, 0.08), transparent 65%),
         #faf8f2;
     }
 
     /* Reset global style.css section padding strictly inside portal */
-    .desk-root section { padding: 0; margin: 0; scroll-margin-top: 108px; }
-    .desk-root h1, .desk-root h2, .desk-root h3, .desk-root h4 { font-family: var(--font-heading); margin: 0; color: var(--d-tx1); }
-    .desk-root p { margin: 0; }
-    .desk-root button { font-family: inherit; cursor: pointer; }
-    .desk-root a { text-decoration: none; }
+    .mp-wrap section, .detail-wrap section { padding: 0; margin: 0; scroll-margin-top: 132px; }
+    .mp-wrap h1, .mp-wrap h2, .mp-wrap h3,
+    .detail-wrap h1, .detail-wrap h2, .detail-wrap h3 { font-family: var(--font-heading); margin: 0; color: var(--d-tx1); }
+    .mp-wrap p, .detail-wrap p { margin: 0; }
+    .mp-wrap button, .detail-wrap button { font-family: inherit; cursor: pointer; }
+    .mp-wrap a, .detail-wrap a { text-decoration: none; }
     .nav-link.active { color: var(--accent-green-bright) !important; font-weight: 600; }
+
+    /* Universal mobile anti-overflow */
+    .desk-top, .mp-wrap, .detail-wrap, .panel, .mcard, .mid-grid, .lower, .hero-top { min-width: 0; max-width: 100%; }
+    .desk-top, .mp-wrap, .detail-wrap { overflow-x: clip; width: 100%; }
 
     .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
     .pos { color: var(--d-em-hi); }
@@ -134,113 +119,22 @@
     .cyan { color: var(--d-cy); }
     .amber { color: var(--d-am); }
 
-    /* =========================================================================
-       TOP AREA: TICKER + ATMOSPHERIC INTRO
-       ========================================================================= */
+    /* Hero Band (sits cleanly beneath fixed navbar; ticker offset handled by live-ticker.js) */
     .desk-top { padding-top: var(--nav-h); background: var(--d-hero-bg); border-bottom: 1px solid var(--d-line); }
-
-    .ticker {
-      height: 34px;
-      display: flex;
-      align-items: center;
-      background: rgba(15, 22, 38, 0.65);
-      border-top: 1px solid var(--d-line);
-      border-bottom: 1px solid var(--d-line);
-      overflow: hidden;
-      backdrop-filter: blur(8px);
-    }
-    :root[data-theme="light"] .ticker { background: rgba(255, 255, 255, 0.8); }
-    .ticker-cap {
-      flex-shrink: 0;
-      height: 100%;
-      padding: 0 15px;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: var(--d-surface-2);
-      border-right: 1px solid var(--d-line);
-      color: var(--d-em-hi);
-      font: 700 10px var(--f-mono);
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-    }
-    .ticker-vp { flex: 1; overflow: hidden; display: flex; align-items: center; height: 100%; }
-    .ticker-track { display: flex; align-items: center; white-space: nowrap; will-change: transform; animation: marquee 68s linear infinite; }
-    .ticker:hover .ticker-track { animation-play-state: paused; }
-    @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-    .titem {
-      height: 34px;
-      padding: 0 18px;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      border: 0;
-      border-right: 1px solid var(--d-line);
-      background: transparent;
-      color: var(--d-tx2);
-      font: 500 11px var(--f-mono);
-      font-variant-numeric: tabular-nums;
-      transition: background 140ms, color 140ms;
-    }
-    .titem:hover { background: var(--d-em-soft); color: var(--d-tx1); }
-    .titem b { color: var(--d-tx1); font-weight: 600; }
-    .titem .tbadge { font-size: 9px; color: var(--d-tx3); letter-spacing: 0.06em; text-transform: uppercase; }
-
     .intro-inner {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 26px 24px 24px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 24px;
-      flex-wrap: wrap;
+      max-width: 1380px; margin: 0 auto; padding: 30px 24px 26px;
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; flex-wrap: wrap;
     }
-    .intro-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font: 600 10.5px var(--f-mono);
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--d-em-hi);
-      margin-bottom: 8px;
-    }
-    .intro-inner h1 {
-      font-size: clamp(1.85rem, 3vw, 2.55rem);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.08;
-      color: var(--d-tx1);
-    }
-    .intro-inner h1 span {
-      background: linear-gradient(120deg, var(--d-em-hi), var(--d-cy));
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    .intro-inner p {
-      margin-top: 8px;
-      font-size: 0.94rem;
-      color: var(--d-tx2);
-      max-width: 60ch;
-      line-height: 1.55;
-    }
+    .intro-inner > div { min-width: 0; max-width: 100%; }
+    .intro-eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 600 10.5px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--d-em-hi); margin-bottom: 9px; flex-wrap: wrap; }
+    .intro-inner h1 { font-size: clamp(1.85rem, 3.2vw, 2.65rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; }
+    .intro-inner h1 span { background: linear-gradient(120deg, var(--d-em-hi), var(--d-cy)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .intro-inner p { margin-top: 8px; font-size: 0.95rem; color: var(--d-tx2); max-width: 62ch; line-height: 1.55; }
     .intro-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .ipill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      height: 28px;
-      padding: 0 12px;
-      border-radius: 999px;
-      border: 1px solid var(--d-line-hi);
-      background: var(--d-surface);
-      font: 600 10.5px var(--f-mono);
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--d-tx2);
-      box-shadow: var(--d-spec);
+      display: inline-flex; align-items: center; gap: 7px; height: 29px; padding: 0 12px; border-radius: 999px;
+      border: 1px solid var(--d-line-hi); background: var(--d-surface); font: 600 10.5px var(--f-mono);
+      letter-spacing: 0.05em; text-transform: uppercase; color: var(--d-tx2); box-shadow: var(--d-spec);
     }
     .ipill.live { border-color: var(--d-em-ring); color: var(--d-em-hi); background: var(--d-em-soft); }
     .ipill.amber { border-color: rgba(245, 158, 11, 0.3); color: var(--d-am); background: var(--d-am-soft); }
@@ -253,318 +147,192 @@
     @keyframes pulse-em { 0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5); } 60% { box-shadow: 0 0 0 5px rgba(52, 211, 153, 0); } }
     @keyframes pulse-cy { 0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.5); } 60% { box-shadow: 0 0 0 5px rgba(6, 182, 212, 0); } }
 
-    /* =========================================================================
-       SHELL: STICKY RAIL (2 CLEAN TABS) + FLUID WORKSPACE
-       ========================================================================= */
-    .desk-root {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 22px 24px 56px;
-      display: grid;
-      grid-template-columns: var(--rail-w) minmax(0, 1fr);
-      gap: 20px;
-      align-items: start;
-    }
-
-    .panel {
-      background: var(--d-surface);
-      border: 1px solid var(--d-line);
-      border-radius: 14px;
-      box-shadow: var(--d-spec), var(--d-shadow);
-      overflow: hidden;
-    }
+    .panel { background: var(--d-surface); border: 1px solid var(--d-line); border-radius: 14px; box-shadow: var(--d-spec), var(--d-shadow); overflow: hidden; }
     .panel-pad { padding: 20px 22px; }
-
-    /* Left Strategy Rail */
-    .rail {
-      position: sticky;
-      top: calc(var(--nav-h) + 14px);
-      max-height: calc(100vh - var(--nav-h) - 28px);
-      display: flex;
-      flex-direction: column;
-    }
-    .rail-top { padding: 14px 14px 12px; border-bottom: 1px solid var(--d-line); display: flex; flex-direction: column; gap: 11px; }
-    .rail-meta { display: flex; justify-content: space-between; align-items: center; font: 600 10px var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--d-tx3); }
-    .rail-meta b { color: var(--d-tx1); }
-
-    /* Crisp 2-Tab Market Switcher (Indian Market / Crypto Market) */
-    .market-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      padding: 3px;
-      background: var(--d-canvas);
-      border: 1px solid var(--d-line);
-      border-radius: 9px;
-    }
-    .mtab {
-      height: 34px;
-      border: 1px solid transparent;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--d-tx2);
-      font: 600 11.5px var(--font-heading);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: all 150ms var(--ease);
-      white-space: nowrap;
-    }
-    .mtab:hover { color: var(--d-tx1); }
-    .mtab[aria-selected="true"] {
-      background: var(--d-surface-2);
-      border-color: var(--d-em-ring);
-      color: var(--d-tx1);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-    }
-    .mtab .cnt {
-      font: 600 9.5px var(--f-mono);
-      padding: 1px 5px;
-      border-radius: 99px;
-      background: var(--d-surface-3);
-      color: var(--d-tx2);
-    }
-    .mtab[aria-selected="true"] .cnt { background: var(--d-em-soft); color: var(--d-em-hi); }
-
-    .rail-search {
-      width: 100%;
-      height: 34px;
-      padding: 0 11px 0 32px;
-      border-radius: 8px;
-      border: 1px solid var(--d-line);
-      background: var(--d-canvas);
-      color: var(--d-tx1);
-      font: 12px var(--font-body);
-      outline: none;
-      transition: border-color 140ms;
-    }
-    .rail-search:focus { border-color: var(--d-em-ring); }
-    .search-box { position: relative; }
-    .search-box i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--d-tx3); font-size: 11px; pointer-events: none; }
-
-    .rail-list { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--d-line-hi) transparent; }
-    .srow {
-      width: 100%;
-      border: 0;
-      border-bottom: 1px solid var(--d-line);
-      border-left: 2px solid transparent;
-      background: transparent;
-      display: grid;
-      grid-template-columns: 8px minmax(0, 1fr) 62px;
-      gap: 10px;
-      align-items: center;
-      padding: 12px 13px 12px 11px;
-      text-align: left;
-      color: var(--d-tx1);
-      transition: background 140ms, border-color 140ms;
-    }
-    .srow:last-child { border-bottom: 0; }
-    .srow:hover { background: rgba(148, 163, 184, 0.045); }
-    .srow.is-active {
-      background: linear-gradient(90deg, var(--d-em-soft) 0%, transparent 90%);
-      border-left-color: var(--d-em);
-    }
-    .srow-mid { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-    .srow-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
-    .srow .code { font: 700 10.5px var(--f-mono); color: var(--d-em-hi); flex-shrink: 0; }
-    .srow .sname { font: 600 12px/1.2 var(--font-body); color: var(--d-tx1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .srow-meta { display: flex; align-items: center; gap: 6px; font: 500 10px var(--f-mono); color: var(--d-tx3); flex-wrap: wrap; }
-    .mini-tag {
-      font: 600 9px var(--f-mono);
-      letter-spacing: 0.04em;
-      padding: 1px 5px;
-      border-radius: 4px;
-      border: 1px solid var(--d-line);
-      color: var(--d-tx2);
-      background: var(--d-surface-2);
-    }
-    .mini-tag.paper { border-color: rgba(245, 158, 11, 0.28); color: var(--d-am); background: var(--d-am-soft); }
-    .mini-tag.open { border-color: var(--d-em-ring); color: var(--d-em-hi); background: var(--d-em-soft); }
-    .srow-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-    .srow-spark { width: 58px; height: 20px; display: block; }
-    .srow-pnl { font: 600 10px var(--f-mono); }
-
-    /* =========================================================================
-       WORKSPACE CARDS & KPI STRIP
-       ========================================================================= */
-    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .eyebrow { font: 600 10px/1 var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--d-em-hi); display: inline-flex; align-items: center; gap: 6px; }
     .eyebrow.muted { color: var(--d-tx3); }
     .eyebrow.amber { color: var(--d-am); }
 
-    .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-    .hero-badges { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
     .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      height: 22px;
-      padding: 0 9px;
-      border-radius: 6px;
-      font: 600 10px var(--f-mono);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      border: 1px solid var(--d-line-hi);
-      background: var(--d-surface-2);
-      color: var(--d-tx2);
+      display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 6px;
+      font: 600 10px var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase;
+      border: 1px solid var(--d-line-hi); background: var(--d-surface-2); color: var(--d-tx2); white-space: nowrap;
     }
     .chip.code { border-color: var(--d-em-ring); color: var(--d-em-hi); background: var(--d-em-soft); }
     .chip.live { border-color: var(--d-em-ring); color: var(--d-em-hi); background: var(--d-em-soft); }
     .chip.paper { border-color: rgba(245, 158, 11, 0.3); color: var(--d-am); background: var(--d-am-soft); }
     .chip.cy { border-color: rgba(6, 182, 212, 0.3); color: var(--d-cy); background: var(--d-cy-soft); }
 
-    .hero-title { font-size: clamp(1.4rem, 2.3vw, 1.9rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
-    .hero-sub { margin-top: 6px; font-size: 0.9rem; color: var(--d-tx2); max-width: 62ch; line-height: 1.5; }
-
-    .hero-cta-cluster { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-    .lic-badge {
-      padding: 8px 14px;
-      border-radius: 10px;
-      background: var(--d-surface-2);
-      border: 1px solid var(--d-line-hi);
-      text-align: right;
-    }
-    .lic-badge span { display: block; font: 600 9px var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--d-tx3); }
-    .lic-badge strong { font: 700 18px/1.15 var(--f-mono); color: var(--d-tx1); }
-    .lic-badge strong small { font: 400 11px var(--font-body); color: var(--d-tx3); }
-
-    /* Unified 4-KPI Strip inside Hero Card */
-    .kpi-strip {
-      margin-top: 18px;
-      padding-top: 16px;
-      border-top: 1px solid var(--d-line);
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .kpi {
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: var(--d-canvas);
-      border: 1px solid var(--d-line);
-    }
-    .kpi-lbl { font: 600 9.5px var(--f-mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--d-tx3); }
-    .kpi-val { margin-top: 5px; font: 700 18px/1.15 var(--f-mono); color: var(--d-tx1); font-variant-numeric: tabular-nums; }
-    .kpi-sub { margin-top: 3px; font: 500 10.5px var(--font-body); color: var(--d-tx3); }
-
-    /* Refined Buttons (Only primary CTA gets solid emerald!) */
     .act {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      height: 39px;
-      padding: 0 17px;
-      border-radius: 9px;
-      border: 1px solid var(--d-line-hi);
-      background: var(--d-surface-2);
-      color: var(--d-tx1);
-      font: 600 12.5px var(--font-heading);
-      transition: all 150ms var(--ease);
-      white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 39px; padding: 0 17px;
+      border-radius: 9px; border: 1px solid var(--d-line-hi); background: var(--d-surface-2); color: var(--d-tx1);
+      font: 600 12.5px var(--font-heading); transition: all 150ms var(--ease); white-space: nowrap;
     }
     .act:hover { border-color: var(--d-em-ring); background: var(--d-surface-3); }
     .act-primary {
       background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-      border-color: rgba(52, 211, 153, 0.45);
-      color: #ffffff !important;
+      border-color: rgba(52, 211, 153, 0.45); color: #ffffff !important;
       box-shadow: 0 8px 22px -6px rgba(16, 185, 129, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
-    .act-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 26px -6px rgba(16, 185, 129, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+    .act-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 26px -6px rgba(16, 185, 129, 0.58); }
     .act-sm { height: 29px; padding: 0 11px; font-size: 11px; border-radius: 7px; }
 
-    /* Asymmetric 8/4 Live Session Grid */
-    .mid-grid { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(272px, 1fr); gap: 16px; align-items: stretch; }
+    /* =========================================================================
+       VIEW 1: CLEAN MARKETPLACE CARDS GRID (DEFAULT)
+       ========================================================================= */
+    .mp-wrap { max-width: 1380px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 22px; }
+
+    .mp-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .market-tabs {
+      display: inline-grid; grid-template-columns: auto auto; gap: 4px; padding: 3px;
+      background: var(--d-surface); border: 1px solid var(--d-line); border-radius: 10px;
+    }
+    .mtab {
+      height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 7px; background: transparent;
+      color: var(--d-tx2); font: 600 12.5px var(--font-heading); display: inline-flex; align-items: center; gap: 7px;
+      transition: all 150ms var(--ease); white-space: nowrap;
+    }
+    .mtab:hover { color: var(--d-tx1); }
+    .mtab[aria-selected="true"] { background: var(--d-surface-2); border-color: var(--d-em-ring); color: var(--d-tx1); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); }
+    .mtab .cnt { font: 600 10px var(--f-mono); padding: 1px 6px; border-radius: 99px; background: var(--d-surface-3); color: var(--d-tx2); }
+    .mtab[aria-selected="true"] .cnt { background: var(--d-em-soft); color: var(--d-em-hi); }
+
+    .mp-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .search-box { position: relative; }
+    .search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--d-tx3); font-size: 11px; pointer-events: none; }
+    .mp-search {
+      height: 38px; width: 240px; max-width: 100%; padding: 0 12px 0 33px; border-radius: 9px;
+      border: 1px solid var(--d-line-hi); background: var(--d-surface); color: var(--d-tx1); font: 12.5px var(--font-body); outline: none;
+    }
+    .mp-search:focus { border-color: var(--d-em-ring); }
+    .mp-sort {
+      height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--d-line-hi);
+      background: var(--d-surface); color: var(--d-tx1); font: 600 12px var(--font-heading); outline: none; cursor: pointer;
+    }
+
+    .mp-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .mcard {
+      position: relative;
+      text-align: left;
+      background: var(--d-surface);
+      border: 1px solid var(--d-line);
+      border-radius: 15px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      box-shadow: var(--d-spec), var(--d-shadow);
+      transition: transform 180ms var(--ease), border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+      color: var(--d-tx1);
+      overflow: hidden;
+    }
+    .mcard::before {
+      content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; opacity: 0;
+      background: linear-gradient(90deg, var(--d-em), var(--d-cy));
+      transition: opacity 180ms var(--ease);
+    }
+    .mcard:hover {
+      transform: translateY(-3px);
+      border-color: var(--d-em-ring);
+      box-shadow: var(--d-spec), 0 18px 40px -16px rgba(16, 185, 129, 0.25);
+    }
+    .mcard:hover::before { opacity: 1; }
+
+    .mc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mc-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .mc-fee { font: 700 11.5px var(--f-mono); color: var(--d-tx1); padding: 3px 9px; border-radius: 99px; background: var(--d-surface-2); border: 1px solid var(--d-line-hi); white-space: nowrap; }
+    .mc-fee small { font-weight: 400; color: var(--d-tx3); font-size: 10px; }
+
+    .mc-title { font: 700 1.08rem/1.25 var(--font-heading); color: var(--d-tx1); letter-spacing: -0.015em; }
+    .mc-sub { margin-top: 3px; font: 500 11.5px var(--font-body); color: var(--d-tx3); }
+
+    .mc-pnl-band {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+      padding: 13px 14px; border-radius: 11px; background: var(--d-canvas); border: 1px solid var(--d-line);
+    }
+    .mc-pnl-lbl { font: 600 9px var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--d-tx3); display: flex; align-items: center; gap: 5px; }
+    .mc-pnl-val { margin-top: 4px; font: 700 22px/1.05 var(--f-mono); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+    .mc-pnl-sub { margin-top: 4px; font: 500 10.5px var(--f-mono); color: var(--d-tx3); }
+    .mc-spark { width: 96px; height: 38px; flex-shrink: 0; }
+
+    .mc-stats {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+      padding-top: 12px; border-top: 1px solid var(--d-line);
+    }
+    .mc-stat span { display: block; font: 600 9px var(--f-mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--d-tx3); }
+    .mc-stat b { display: block; margin-top: 3px; font: 700 12.5px var(--f-mono); color: var(--d-tx1); }
+
+    .mc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 600 12px var(--font-heading); color: var(--d-em-hi); margin-top: auto; }
+    .mc-foot .unl-tag { font: 600 10px var(--f-mono); color: var(--d-em-hi); display: inline-flex; align-items: center; gap: 5px; }
+    .mc-foot .lck-tag { font: 500 10px var(--f-mono); color: var(--d-tx3); }
+
+    /* =========================================================================
+       VIEW 2: STRATEGY METRIC DETAIL VIEW (OPENED ON CARD CLICK)
+       ========================================================================= */
+    .detail-wrap { max-width: 1380px; margin: 0 auto; padding: 18px 24px 64px; display: flex; flex-direction: column; gap: 18px; }
+
+    .detail-nav {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .detail-nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .detail-select {
+      height: 36px; max-width: 280px; padding: 0 11px; border-radius: 8px;
+      border: 1px solid var(--d-line-hi); background: var(--d-surface); color: var(--d-tx1);
+      font: 600 12px var(--font-heading); outline: none; cursor: pointer;
+    }
+
+    .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+    .hero-top > div:first-child { min-width: 0; flex: 1 1 320px; }
+    .hero-badges { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
+    .hero-title { font-size: clamp(1.4rem, 2.3vw, 1.95rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
+    .hero-sub { margin-top: 6px; font-size: 0.92rem; color: var(--d-tx2); max-width: 64ch; line-height: 1.5; }
+    .hero-cta-cluster { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .lic-badge { padding: 8px 14px; border-radius: 10px; background: var(--d-surface-2); border: 1px solid var(--d-line-hi); text-align: right; }
+    .lic-badge span { display: block; font: 600 9px var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--d-tx3); }
+    .lic-badge strong { font: 700 18px/1.15 var(--f-mono); color: var(--d-tx1); }
+    .lic-badge strong small { font: 400 11px var(--font-body); color: var(--d-tx3); }
+
+    .kpi-strip { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--d-line); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi { padding: 13px 15px; border-radius: 11px; background: var(--d-canvas); border: 1px solid var(--d-line); }
+    .kpi-lbl { font: 600 9.5px var(--f-mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--d-tx3); }
+    .kpi-val { margin-top: 5px; font: 700 18px/1.15 var(--f-mono); color: var(--d-tx1); font-variant-numeric: tabular-nums; }
+    .kpi-sub { margin-top: 3px; font: 500 10.5px var(--font-body); color: var(--d-tx3); }
+
+    .mid-grid { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(280px, 1fr); gap: 16px; align-items: stretch; }
     .phead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 17px 20px 8px; }
-    .phead h2 { margin-top: 5px; font-size: 1.02rem; font-weight: 700; }
-    .big-mtm { padding: 0 20px 8px; font: 700 clamp(1.55rem, 2.6vw, 2.1rem)/1.05 var(--f-mono); letter-spacing: -0.025em; }
+    .phead h2 { margin-top: 5px; font-size: 1.04rem; font-weight: 700; }
+    .big-mtm { padding: 0 20px 8px; font: 700 clamp(1.55rem, 2.6vw, 2.15rem)/1.05 var(--f-mono); letter-spacing: -0.025em; }
     .big-mtm small { font: 500 10.5px var(--f-mono); color: var(--d-tx3); margin-left: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
     .chart-box { position: relative; padding: 0 14px 14px; }
     .chart-box svg { width: 100%; display: block; overflow: visible; }
     .xhair { stroke: var(--d-tx3); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
-    .ctip {
-      position: absolute;
-      top: 8px;
-      left: 0;
-      pointer-events: none;
-      padding: 8px 11px;
-      background: var(--d-tip);
-      border: 1px solid var(--d-line-hi);
-      border-radius: 8px;
-      font: 500 11px/1.45 var(--f-mono);
-      color: var(--d-tx1);
-      white-space: nowrap;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
-      opacity: 0;
-      transition: opacity 90ms;
-      z-index: 6;
-    }
+    .ctip { position: absolute; top: 8px; left: 0; pointer-events: none; padding: 8px 11px; background: var(--d-tip); border: 1px solid var(--d-line-hi); border-radius: 8px; font: 500 11px/1.45 var(--f-mono); color: var(--d-tx1); white-space: nowrap; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38); opacity: 0; transition: opacity 90ms; z-index: 6; }
     .ctip.show { opacity: 1; }
     .ctip small { display: block; font-size: 10px; color: var(--d-tx3); }
 
     .session-kv { display: flex; flex-direction: column; }
     .kv-list { display: grid; flex: 1; }
-    .kv {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 13px 18px;
-      border-top: 1px solid var(--d-line);
-      font-size: 12.5px;
-    }
+    .kv { display: flex; justify-content: space-between; align-items: center; padding: 13px 18px; border-top: 1px solid var(--d-line); font-size: 12.5px; }
     .kv span { color: var(--d-tx2); }
-    .kv b { font: 600 13px var(--f-mono); color: var(--d-tx1); font-variant-numeric: tabular-nums; }
+    .kv b { font: 600 13px var(--f-mono); color: var(--d-tx1); }
     .kv-foot { padding: 14px 18px; border-top: 1px solid var(--d-line); display: flex; gap: 8px; }
 
-    /* Subdued Institutional Filter Pills (NOT clunky solid green!) */
     .sbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 20px; border-bottom: 1px solid var(--d-line); flex-wrap: wrap; }
     .sbar h2 { margin-top: 4px; font-size: 1.02rem; font-weight: 700; }
-    .seg {
-      display: inline-flex;
-      padding: 2px;
-      gap: 2px;
-      background: var(--d-canvas);
-      border: 1px solid var(--d-line);
-      border-radius: 8px;
-    }
-    .seg button {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--d-tx3);
-      font: 600 11px var(--font-heading);
-      padding: 5px 11px;
-      border-radius: 6px;
-      transition: all 140ms;
-    }
-    .seg button:hover { color: var(--d-tx2); }
-    .seg button.active {
-      background: var(--d-surface-2);
-      border-color: var(--d-em-ring);
-      color: var(--d-em-hi);
-    }
+    .seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--d-canvas); border: 1px solid var(--d-line); border-radius: 8px; }
+    .seg button { border: 1px solid transparent; background: transparent; color: var(--d-tx3); font: 600 11px var(--font-heading); padding: 5px 11px; border-radius: 6px; transition: all 140ms; }
+    .seg button.active { background: var(--d-surface-2); border-color: var(--d-em-ring); color: var(--d-em-hi); }
 
-    /* Tables & White-Labeled Exit Reason Pills */
     .twrap { overflow-x: auto; }
     table.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
-    table.tbl th {
-      text-align: left;
-      padding: 10px 16px;
-      font: 600 9.5px var(--f-mono);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--d-tx3);
-      background: rgba(148, 163, 184, 0.03);
-      border-bottom: 1px solid var(--d-line);
-      white-space: nowrap;
-    }
-    table.tbl td {
-      padding: 11px 16px;
-      border-bottom: 1px solid var(--d-line);
-      color: var(--d-tx2);
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-    }
+    table.tbl th { text-align: left; padding: 10px 16px; font: 600 9.5px var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--d-tx3); background: rgba(148, 163, 184, 0.03); border-bottom: 1px solid var(--d-line); white-space: nowrap; }
+    table.tbl td { padding: 11px 16px; border-bottom: 1px solid var(--d-line); color: var(--d-tx2); white-space: nowrap; font-variant-numeric: tabular-nums; }
     table.tbl tr:last-child td { border-bottom: 0; }
     table.tbl tbody tr:hover td { background: rgba(148, 163, 184, 0.035); color: var(--d-tx1); }
     table.tbl td.inst { font: 600 11.5px var(--f-mono); color: var(--d-tx1); }
@@ -573,19 +341,7 @@
     .stag { font: 700 9.5px var(--f-mono); letter-spacing: 0.06em; padding: 2px 7px; border-radius: 4px; }
     .stag.sell { color: var(--d-am); background: var(--d-am-soft); }
     .stag.buy { color: var(--d-cy); background: var(--d-cy-soft); }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 22px;
-      padding: 0 9px;
-      border-radius: 99px;
-      font: 600 10.5px/1 var(--font-body);
-      white-space: nowrap;
-      cursor: help;
-      border: 1px solid transparent;
-    }
+    .pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 99px; font: 600 10.5px/1 var(--font-body); white-space: nowrap; cursor: help; border: 1px solid transparent; }
     .pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
     .pill--target, .pill--profit { color: var(--d-em-hi); background: var(--d-em-soft); border-color: rgba(16, 185, 129, 0.2); }
     .pill--trail { color: var(--d-cy); background: var(--d-cy-soft); border-color: rgba(6, 182, 212, 0.2); }
@@ -594,80 +350,32 @@
     .pill--eod, .pill--expiry, .pill--flat { color: var(--d-tx2); background: rgba(148, 163, 184, 0.11); border-color: var(--d-line); }
     .pill--open { color: var(--d-cy); background: transparent; border: 1px dashed rgba(6, 182, 212, 0.5); }
 
-    .tfoot {
-      padding: 10px 18px;
-      border-top: 1px solid var(--d-line);
-      font-size: 11px;
-      color: var(--d-tx3);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
+    .tfoot { padding: 10px 18px; border-top: 1px solid var(--d-line); font-size: 11px; color: var(--d-tx3); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-    /* Dual Charts + Heatmap */
     .clegend { display: flex; align-items: center; gap: 16px; padding: 12px 20px 0; font: 500 10.5px var(--f-mono); color: var(--d-tx3); flex-wrap: wrap; }
     .clegend span { display: inline-flex; align-items: center; gap: 6px; }
     .clegend i { width: 12px; height: 2.5px; border-radius: 99px; display: inline-block; }
     .dual { position: relative; padding: 10px 16px 6px; }
     .dual svg { width: 100%; display: block; }
     .heat-wrap { padding: 15px 20px 20px; border-top: 1px solid var(--d-line); overflow-x: auto; }
-    .heat-head { display: flex; justify-content: space-between; font: 600 10px var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--d-tx3); margin-bottom: 10px; }
+    .heat-head { display: flex; justify-content: space-between; font: 600 10px var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--d-tx3); margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
     .heat { display: grid; grid-template-columns: 46px repeat(12, minmax(46px, 1fr)) 74px; gap: 3px; min-width: 680px; }
     .heat .hc { font: 600 9.5px var(--f-mono); color: var(--d-tx3); text-align: center; padding-bottom: 4px; text-transform: uppercase; }
     .heat .hy { font: 700 10.5px var(--f-mono); color: var(--d-tx2); display: flex; align-items: center; }
-    .heat .cell {
-      height: 30px;
-      border-radius: 5px;
-      display: grid;
-      place-items: center;
-      font: 600 10px var(--f-mono);
-      color: var(--d-tx1);
-      background: var(--d-surface-2);
-      border: 1px solid var(--d-line);
-    }
+    .heat .cell { height: 30px; border-radius: 5px; display: grid; place-items: center; font: 600 10px var(--f-mono); color: var(--d-tx1); background: var(--d-surface-2); border: 1px solid var(--d-line); }
     .heat .cell.empty { opacity: 0.35; }
     .heat .cell:not(.empty):hover { outline: 1.5px solid var(--d-em-hi); outline-offset: 1px; }
     .heat .cell.fy { background: var(--d-surface-3); border-color: var(--d-line-hi); font-weight: 700; }
 
-    /* Lower 7/5 Grid: Day-Wise Ledger + Deployment Card */
     .lower { display: grid; grid-template-columns: minmax(0, 1.48fr) minmax(344px, 1fr); gap: 18px; align-items: start; }
-
     .ltools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .lsearch { height: 30px; width: 146px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--d-line); background: var(--d-canvas); color: var(--d-tx1); font: 11px var(--f-mono); outline: none; }
-    .lsearch:focus { border-color: var(--d-em-ring); }
-
-    .unl-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 18px;
-      background: var(--d-em-soft);
-      border-bottom: 1px solid var(--d-em-ring);
-      font: 600 12px var(--font-body);
-      color: var(--d-em-hi);
-      flex-wrap: wrap;
-    }
+    .unl-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 18px; background: var(--d-em-soft); border-bottom: 1px solid var(--d-em-ring); font: 600 12px var(--font-body); color: var(--d-em-hi); flex-wrap: wrap; }
     .unl-bar.show { display: flex; }
 
     .day { border-bottom: 1px solid var(--d-line); }
     .day:last-child { border-bottom: 0; }
-    .day-head {
-      width: 100%;
-      border: 0;
-      background: transparent;
-      color: var(--d-tx1);
-      display: grid;
-      grid-template-columns: 98px 72px minmax(0, 1fr) 152px 42px 104px 16px;
-      gap: 8px;
-      align-items: center;
-      min-height: 49px;
-      padding: 0 16px;
-      text-align: left;
-      transition: background 140ms;
-    }
+    .day-head { width: 100%; border: 0; background: transparent; color: var(--d-tx1); display: grid; grid-template-columns: 98px 72px minmax(0, 1fr) 152px 42px 104px 16px; gap: 8px; align-items: center; min-height: 49px; padding: 0 16px; text-align: left; transition: background 140ms; }
     .day-head:hover { background: rgba(148, 163, 184, 0.04); }
     .day-date { font: 700 12px var(--f-mono); }
     .day-kind { font: 600 9px var(--f-mono); letter-spacing: 0.05em; color: var(--d-cy); background: var(--d-cy-soft); padding: 2px 6px; border-radius: 4px; width: fit-content; }
@@ -680,24 +388,14 @@
     .day.open .day-body { grid-template-rows: 1fr; }
     .day-body-in { overflow: hidden; }
     .day-body-pad { background: var(--d-canvas); border-top: 1px solid var(--d-line); padding: 6px 8px 10px; }
-
     .pager { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; border-top: 1px solid var(--d-line); font: 11px var(--f-mono); color: var(--d-tx3); }
 
-    /* Refined Frosted Paywall */
     .lock-zone { position: relative; min-height: 330px; border-top: 1px solid var(--d-line); overflow: hidden; }
     .blur-rows { filter: blur(6px); opacity: 0.42; pointer-events: none; user-select: none; }
     .blur-row { display: grid; grid-template-columns: 96px 90px 1fr 112px 92px; gap: 10px; align-items: center; height: 54px; padding: 0 18px; border-bottom: 1px solid var(--d-line); font: 600 12px var(--f-mono); color: var(--d-tx2); }
     .bbar { height: 9px; border-radius: 99px; background: var(--d-line-hi); }
     .lock-glass { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--d-blur); backdrop-filter: blur(8px) saturate(135%); }
-    .lock-card {
-      width: min(460px, 100%);
-      padding: 24px 26px;
-      background: var(--d-surface);
-      border: 1px solid var(--d-line-hi);
-      border-top: 2px solid var(--d-em);
-      border-radius: 14px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-    }
+    .lock-card { width: min(460px, 100%); padding: 24px 26px; background: var(--d-surface); border: 1px solid var(--d-line-hi); border-top: 2px solid var(--d-em); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
     .lock-card h3 { margin: 9px 0 6px; font-size: 1.18rem; font-weight: 800; }
     .lock-card p { font-size: 12.5px; color: var(--d-tx2); line-height: 1.55; margin-bottom: 13px; }
     .perks { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 7px; font-size: 12px; color: var(--d-tx2); }
@@ -705,8 +403,7 @@
     .perks i { color: var(--d-em-hi); font-size: 11px; }
     .lock-fine { margin-top: 9px; font-size: 10.5px; color: var(--d-tx3); text-align: center; }
 
-    /* Sticky Deployment Configurator */
-    .cfg { position: sticky; top: calc(var(--nav-h) + 14px); }
+    .cfg { position: sticky; top: calc(var(--nav-h) + var(--ticker-h) + 14px); }
     .cfg-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 15px; }
     .meter-box { padding: 14px 15px; border-radius: 11px; background: var(--d-canvas); border: 1px solid var(--d-line); }
     .meter-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
@@ -718,9 +415,7 @@
     .mrow .mv { text-align: right; font: 600 10.5px var(--f-mono); color: var(--d-tx1); }
     .segs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
     .segs i { height: 5px; border-radius: 99px; background: var(--d-surface-3); display: block; }
-    .segs[data-l="1"] i:nth-child(-n+1),
-    .segs[data-l="2"] i:nth-child(-n+2),
-    .segs[data-l="3"] i:nth-child(-n+3) { background: var(--d-cy); }
+    .segs[data-l="1"] i:nth-child(-n+1), .segs[data-l="2"] i:nth-child(-n+2), .segs[data-l="3"] i:nth-child(-n+3) { background: var(--d-cy); }
     .segs[data-tone="amber"][data-l="3"] i:nth-child(3) { background: var(--d-am); }
     .segs[data-tone="up"][data-l="3"] i { background: var(--d-em-hi); }
     .meter-cap { margin-top: 9px; font-size: 10.5px; color: var(--d-tx3); line-height: 1.45; }
@@ -729,7 +424,6 @@
     .mode-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; background: var(--d-canvas); border: 1px solid var(--d-line); border-radius: 9px; }
     .mode-sw button { height: 35px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--d-tx2); font: 600 11.5px var(--font-heading); transition: all 140ms; }
     .mode-sw button.active { background: var(--d-surface-2); border-color: var(--d-em-ring); color: var(--d-tx1); }
-
     .lot-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; background: var(--d-canvas); border: 1px solid var(--d-line); border-radius: 9px; }
     .lstep { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--d-line-hi); background: var(--d-surface-2); color: var(--d-tx1); font: 700 15px var(--f-mono); display: grid; place-items: center; }
     .lstep:hover:not(:disabled) { border-color: var(--d-em-ring); color: var(--d-em-hi); }
@@ -745,24 +439,13 @@
     .inv-l.tot b { font: 800 22px var(--f-mono); color: var(--d-em-hi); }
     .inv-note { font-size: 10.5px; color: var(--d-tx3); text-align: center; line-height: 1.45; }
 
-    /* Payment Modals (Unlock ₹99 + Deployment Pay & WhatsApp Confirmation) */
-    dialog.pmodal {
-      background: var(--d-surface);
-      color: var(--d-tx1);
-      border: 1px solid var(--d-line-hi);
-      border-top: 2px solid var(--d-em);
-      border-radius: 16px;
-      padding: 0;
-      width: min(490px, 94vw);
-      margin: auto;
-      box-shadow: 0 36px 100px rgba(0, 0, 0, 0.65);
-    }
+    /* Payment Modals */
+    dialog.pmodal { background: var(--d-surface); color: var(--d-tx1); border: 1px solid var(--d-line-hi); border-top: 2px solid var(--d-em); border-radius: 16px; padding: 0; width: min(490px, 94vw); margin: auto; box-shadow: 0 36px 100px rgba(0, 0, 0, 0.65); }
     dialog.pmodal::backdrop { background: rgba(6, 10, 20, 0.76); backdrop-filter: blur(8px); }
     .mhead { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid var(--d-line); }
     .mclose { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--d-line-hi); background: transparent; color: var(--d-tx2); font-size: 16px; display: grid; place-items: center; cursor: pointer; }
-    .mclose:hover { color: var(--d-tx1); }
     .mbody { padding: 20px 22px 22px; display: grid; gap: 14px; }
-    .mbody h3 { font-family: var(--font-heading); font-size: 1.22rem; font-weight: 800; color: var(--d-tx1); margin: 0; }
+    .mbody h3 { font-family: var(--font-heading); font-size: 1.22rem; font-weight: 800; margin: 0; }
     .mbody p { font-size: 12.5px; color: var(--d-tx2); line-height: 1.5; margin: 0; }
     .mstep { padding: 13px 15px; border-radius: 11px; background: var(--d-canvas); border: 1px solid var(--d-line); display: grid; gap: 9px; }
     .mstep .st { font: 700 9.5px var(--f-mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--d-em-hi); }
@@ -770,75 +453,44 @@
     .minput { width: 100%; height: 39px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--d-line-hi); background: var(--d-surface-2); color: var(--d-tx1); font: 500 12.5px var(--f-mono); outline: none; }
     .minput:focus { border-color: var(--d-em); }
     .merr { font-size: 11px; color: var(--d-rd); display: none; }
-    .wa-btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 41px; border-radius: 9px;
-      background: #25d366; color: #052e16 !important; font: 700 12.5px var(--font-heading); border: 0;
-      box-shadow: 0 8px 20px -6px rgba(37, 211, 102, 0.45);
-    }
+    .wa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 41px; border-radius: 9px; background: #25d366; color: #052e16 !important; font: 700 12.5px var(--font-heading); border: 0; box-shadow: 0 8px 20px -6px rgba(37, 211, 102, 0.45); }
     .wa-btn:hover { background: #34df74; }
 
-    .toast {
-      position: fixed; right: 22px; bottom: 22px; z-index: 1200; padding: 12px 17px; border-radius: 10px;
-      background: var(--d-surface-2); border: 1px solid var(--d-em-ring); color: var(--d-tx1);
-      font: 600 12.5px var(--font-body); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-      opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 240ms var(--ease);
-    }
+    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 1200; padding: 12px 17px; border-radius: 10px; background: var(--d-surface-2); border: 1px solid var(--d-em-ring); color: var(--d-tx1); font: 600 12.5px var(--font-body); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 240ms var(--ease); }
     .toast.show { opacity: 1; transform: translateY(0); }
 
     :root[data-theme="light"] .footer-logo-stroke { stroke: var(--d-tx1); }
+    .is-hidden { display: none !important; }
 
-    @media (max-width: 1220px) {
-      .desk-root { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 40px; gap: 16px; }
-      .rail { position: relative; top: 0; max-height: none; width: 100%; }
-      .search-box { display: none; }
-      .rail-swipe-hint { display: inline-flex; align-items: center; gap: 4px; }
-      .rail-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; width: 100%; scrollbar-width: none; }
-      .rail-list::-webkit-scrollbar { display: none; }
-      .srow { width: 82%; min-width: 256px; max-width: 310px; flex-shrink: 0; scroll-snap-align: start; border-left: 0; border-right: 1px solid var(--d-line); border-bottom: 2px solid transparent; }
-      .srow.is-active { border-left-color: transparent; border-bottom-color: var(--d-em); }
+    /* Responsive Breakpoints */
+    @media (max-width: 1140px) {
+      .mp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .mid-grid, .lower { grid-template-columns: minmax(0, 1fr); }
       .cfg { position: static; }
     }
-    @media (max-width: 860px) {
-      .desk-root { padding: 12px 12px 36px; gap: 12px; }
+    @media (max-width: 780px) {
+      .mp-grid { grid-template-columns: minmax(0, 1fr); }
+      .mp-wrap, .detail-wrap { padding: 16px 14px 44px; gap: 14px; }
+      .intro-inner { padding: 20px 14px 18px; }
+      .mp-controls { width: 100%; }
+      .search-box, .mp-search, .mp-sort { width: 100%; flex: 1; }
+      .market-tabs { width: 100%; grid-template-columns: 1fr 1fr; }
+      .mtab { justify-content: center; padding: 0 10px; font-size: 11.5px; }
       .panel-pad { padding: 16px 15px; }
-      .intro-inner { padding: 18px 14px 16px; gap: 14px; }
-      .intro-inner h1 { font-size: 1.9rem; }
-      .intro-inner p { font-size: 0.88rem; }
       .hero-top { flex-direction: column; align-items: stretch; gap: 14px; }
       .hero-top > div:first-child { flex: 0 0 auto; width: 100%; }
-      .hero-badges { gap: 6px; }
-      .chip { height: auto; min-height: 22px; padding: 3px 8px; white-space: nowrap; }
-      .hero-title { font-size: 1.38rem; }
       .hero-cta-cluster { width: 100%; gap: 10px; }
-      .lic-badge { flex: 0 0 auto; text-align: left; padding: 7px 12px; }
-      .lic-badge strong { font-size: 16px; }
+      .lic-badge { text-align: left; }
       #heroDeployBtn { flex: 1; }
-      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding-top: 14px; }
-      .kpi { padding: 10px 11px; }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
       .kpi-val { font-size: 15px; }
-      .phead { padding: 14px 15px 6px; flex-wrap: wrap; }
-      .big-mtm { padding: 0 15px 8px; font-size: 1.45rem; }
       .big-mtm small { display: block; margin-left: 0; margin-top: 4px; }
-      .chart-box { padding: 0 8px 12px; }
-      .sbar { padding: 13px 15px; }
-      .clegend { padding: 10px 15px 0; gap: 10px; }
-      .clegend #exitDistMini { margin-left: 0 !important; width: 100%; }
-      .dual { padding: 10px 8px 6px; }
-      .heat-wrap { padding: 12px 14px 16px; }
       .day-head { grid-template-columns: minmax(0, 92px) minmax(0, 1fr) auto 14px; padding: 0 12px; gap: 6px; }
       .day-kind, .day-cap, .day-legs { display: none; }
       .blur-row { grid-template-columns: 78px 1fr 78px; padding: 0 12px; }
       .blur-row .bbar:nth-of-type(2), .blur-row .bbar:nth-of-type(3) { display: none; }
-      .lock-card { padding: 18px 16px; }
-      .cfg-body { padding: 14px 15px 16px; }
-      .mode-sw button { font-size: 11px; padding: 0 6px; }
-      .mrow { grid-template-columns: 88px 1fr 62px; }
-      .ticker-cap { padding: 0 10px; font-size: 9px; }
-      .titem { padding: 0 12px; font-size: 10.5px; }
-      .tfoot { padding: 10px 14px; }
-      .kv { padding: 11px 15px; }
-      .kv-foot { padding: 12px 15px; }
+      .detail-select { max-width: 100%; flex: 1; }
+      .clegend #exitDistMini { margin-left: 0 !important; width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -847,7 +499,7 @@
 </head>
 <body>
 
-  <!-- Official STRATEXA.IN Header -->
+  <!-- Official STRATEXA.IN Header (global live P&L ticker mounts cleanly above via /live-ticker.js) -->
   <header class="navbar" id="main-header">
     <div class="nav-container">
       <a href="/" class="nav-logo" id="nav-logo-link">
@@ -866,13 +518,13 @@
       <nav class="nav-menu" id="nav-menu">
         <a href="/#services" class="nav-link">Solutions</a>
         <a href="/strategies.html" class="nav-link">Strategies</a>
-        <a href="/portal.html" class="nav-link active">Strategy Desk</a>
+        <a href="/portal.html" class="nav-link active">Marketplace</a>
         <a href="/pricing.html" class="nav-link">Pricing</a>
         <a href="/faq.html" class="nav-link">FAQ</a>
         <a href="/about.html" class="nav-link">About</a>
         <a href="/blogs.html" class="nav-link">Blogs</a>
         <a href="https://razorpay.me/@stratexa" target="_blank" rel="noopener noreferrer" class="nav-link" style="color: #10b981; font-weight: 600;"><i class="fa-solid fa-bolt" style="margin-right: 4px;"></i> Quick Pay</a>
-        <a href="#deploy" class="btn btn-primary btn-nav">Deploy Strategy</a>
+        <a href="/portal.html" class="btn btn-primary btn-nav">Explore Live Desk</a>
       </nav>
 
       <div class="nav-actions">
@@ -884,18 +536,13 @@
     </div>
   </header>
 
-  <!-- Sub-header Ticker + Refined Hero -->
+  <!-- Hero Intro Band -->
   <div class="desk-top">
-    <div class="ticker" role="region" aria-label="Market Strategy Pulse">
-      <div class="ticker-cap"><span class="dot live"></span>Desk Pulse</div>
-      <div class="ticker-vp"><div class="ticker-track" id="tickerTrack"></div></div>
-    </div>
-
     <div class="intro-inner">
       <div>
         <div class="intro-eyebrow"><i class="fa-solid fa-database"></i> STRATEXA Proprietary Tick Lakehouse</div>
-        <h1>Strategy <span>Desk</span></h1>
-        <p>Live session blotters without timestamps, verified CSV exit reasons day by day, per-strategy ₹99 archive unlock, and transparent monthly cloud licensing.</p>
+        <h1>Strategy <span>Marketplace</span></h1>
+        <p>Click any strategy card to inspect real-time P&amp;L, verified equity &amp; drawdown curves, timestamp-free trade blotters with day-wise exit reasons, and deployment pricing.</p>
       </div>
       <div class="intro-pills">
         <span class="ipill" id="marketChip"><span class="dot idle"></span>Checking Feed</span>
@@ -904,291 +551,229 @@
     </div>
   </div>
 
-  <!-- Main Workspace -->
-  <div class="desk-root">
-
-    <!-- Left Rail: ONLY 2 Clean Market Tabs (Indian Market / Crypto Market) -->
-    <aside class="rail panel" aria-label="Strategy Navigator">
-      <div class="rail-top">
-        <div class="rail-meta">
-          <span><b>19</b> Active Engines</span>
-          <span style="display:inline-flex;align-items:center;gap:8px;"><span class="rail-swipe-hint">Swipe <i class="fa-solid fa-arrow-right"></i></span><span id="railUnlockedCount">0 Unlocked</span></span>
-        </div>
-        <div class="market-tabs" role="tablist" aria-label="Market segments">
-          <button class="mtab" role="tab" aria-selected="true" data-mkt="india">Indian Market <span class="cnt" id="cntIndia">18</span></button>
-          <button class="mtab" role="tab" aria-selected="false" data-mkt="crypto">Crypto Market <span class="cnt" id="cntCrypto">1</span></button>
-        </div>
+  <!-- VIEW 1: CLEAN MARKETPLACE CARD GRID (DEFAULT) -->
+  <main class="mp-wrap" id="mpView">
+    <div class="mp-toolbar">
+      <div class="market-tabs" role="tablist" aria-label="Market segments">
+        <button class="mtab" role="tab" aria-selected="true" data-mkt="india">Indian Market <span class="cnt" id="cntIndia">18</span></button>
+        <button class="mtab" role="tab" aria-selected="false" data-mkt="crypto">Crypto Market <span class="cnt" id="cntCrypto">1</span></button>
+      </div>
+      <div class="mp-controls">
         <div class="search-box">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <input class="rail-search" id="railSearch" type="search" placeholder="Search code, index, name…" aria-label="Search strategies" />
+          <input class="mp-search" id="mpSearch" type="search" placeholder="Search code, index, strategy…" aria-label="Search strategies" />
+        </div>
+        <select class="mp-sort" id="mpSort" aria-label="Sort strategies">
+          <option value="default">Sort: Featured</option>
+          <option value="pnl_desc">Sort: Highest Gross P&amp;L</option>
+          <option value="dd_asc">Sort: Lowest Drawdown</option>
+          <option value="wr_desc">Sort: Highest Win Rate</option>
+          <option value="fee_asc">Sort: Lowest License Fee</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="mp-grid" id="mpGrid" aria-live="polite"></div>
+  </main>
+
+  <!-- VIEW 2: FULL STRATEGY METRIC DETAIL VIEW (OPENS ON CARD CLICK) -->
+  <main class="detail-wrap is-hidden" id="detailView">
+    <div class="detail-nav">
+      <button type="button" class="act" id="btnBackToMarket"><i class="fa-solid fa-arrow-left"></i> Back to Marketplace</button>
+      <div class="detail-nav-right">
+        <select class="detail-select" id="quickSelect" aria-label="Switch strategy"></select>
+        <button type="button" class="act act-sm" id="btnPrevStrat" aria-label="Previous strategy"><i class="fa-solid fa-chevron-left"></i></button>
+        <button type="button" class="act act-sm" id="btnNextStrat" aria-label="Next strategy"><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+    </div>
+
+    <!-- Executive Strategy Card + Unified 4-KPI Strip -->
+    <section class="panel panel-pad">
+      <div class="hero-top">
+        <div>
+          <div class="hero-badges">
+            <span class="chip code" id="heroCode">SX-02</span>
+            <span class="chip" id="heroMarketChip">Indian Market</span>
+            <span class="chip" id="heroType">Non-Directional Credit</span>
+            <span class="chip" id="heroUnderlying">BANKNIFTY · Monthly</span>
+            <span class="chip live" id="heroFeedBadge"><span class="dot live"></span>VERIFIED</span>
+            <span class="chip paper" id="heroAccessBadge">FREE · LAST 3 DAYS</span>
+          </div>
+          <h2 class="hero-title" id="heroName">Bank Nifty Intraday Scalper</h2>
+          <p class="hero-sub" id="heroTagline"></p>
+        </div>
+        <div class="hero-cta-cluster">
+          <div class="lic-badge">
+            <span>Monthly License</span>
+            <strong id="heroLicense">₹2,500<small>/mo</small></strong>
+          </div>
+          <a href="#deploy" class="act act-primary" id="heroDeployBtn">Deploy SX-02 →</a>
         </div>
       </div>
-      <div class="rail-list" id="railList" role="listbox" aria-label="Strategies"></div>
-    </aside>
 
-    <!-- Main Column -->
-    <main class="workspace">
+      <div class="kpi-strip">
+        <div class="kpi"><div class="kpi-lbl">Capital Required</div><div class="kpi-val cyan" id="kCapital">—</div><div class="kpi-sub" id="kLotInfo">—</div></div>
+        <div class="kpi"><div class="kpi-lbl">Verified Gross Return</div><div class="kpi-val" id="kGross">—</div><div class="kpi-sub" id="kRange">—</div></div>
+        <div class="kpi"><div class="kpi-lbl">Max Drawdown</div><div class="kpi-val" id="kMaxDD">—</div><div class="kpi-sub" id="kDDAmt">—</div></div>
+        <div class="kpi"><div class="kpi-lbl">Win Rate · Profit Factor</div><div class="kpi-val" id="kWR">—</div><div class="kpi-sub" id="kPF">—</div></div>
+      </div>
+    </section>
 
-      <!-- Executive Strategy Card + Unified 4-KPI Strip -->
-      <section class="panel panel-pad">
-        <div class="hero-top">
-          <div style="min-width:0;flex:1;">
-            <div class="hero-badges">
-              <span class="chip code" id="heroCode">SX-02</span>
-              <span class="chip" id="heroMarketChip">Indian Market</span>
-              <span class="chip" id="heroType">Non-Directional Credit</span>
-              <span class="chip" id="heroUnderlying">BANKNIFTY · Monthly</span>
-              <span class="chip live" id="heroFeedBadge"><span class="dot live"></span>VERIFIED</span>
-              <span class="chip paper" id="heroAccessBadge">FREE · LAST 3 DAYS</span>
-            </div>
-            <h2 class="hero-title" id="heroName">Bank Nifty Intraday Scalper</h2>
-            <p class="hero-sub" id="heroTagline">Loading verified record from STRATEXA Proprietary Tick Lakehouse…</p>
-          </div>
-          <div class="hero-cta-cluster">
-            <div class="lic-badge">
-              <span>Monthly License</span>
-              <strong id="heroLicense">₹2,500<small>/mo</small></strong>
-            </div>
-            <a href="#deploy" class="act act-primary" id="heroDeployBtn">Deploy SX-02 →</a>
-          </div>
-        </div>
-
-        <div class="kpi-strip">
-          <div class="kpi">
-            <div class="kpi-lbl">Capital Required</div>
-            <div class="kpi-val cyan" id="kCapital">—</div>
-            <div class="kpi-sub" id="kLotInfo">Standard allocation</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-lbl">Verified Gross Return</div>
-            <div class="kpi-val" id="kGross">—</div>
-            <div class="kpi-sub" id="kRange">—</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-lbl">Max Drawdown</div>
-            <div class="kpi-val" id="kMaxDD">—</div>
-            <div class="kpi-sub" id="kDDAmt">—</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-lbl">Win Rate · Profit Factor</div>
-            <div class="kpi-val" id="kWR">—</div>
-            <div class="kpi-sub" id="kPF">—</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Live Intraday MTM + Today Session Metrics -->
-      <section class="mid-grid">
-        <div class="panel">
-          <div class="phead">
-            <div>
-              <span class="eyebrow"><span class="dot idle" id="mtmDot"></span>Current Session · Intraday MTM</span>
-              <h2 id="mtmHeading">Session Progression</h2>
-            </div>
-            <span class="chip" id="mtmBasis">GROSS · ZERO COST</span>
-          </div>
-          <div class="big-mtm flat" id="mtmValue">₹0.00<small>Standby</small></div>
-          <div class="chart-box" id="mtmChartWrap"></div>
-        </div>
-
-        <aside class="panel session-kv">
-          <div class="phead" style="padding-bottom:13px;">
-            <div>
-              <span class="eyebrow muted">Today Status</span>
-              <h3>Live Desk Summary</h3>
-            </div>
-          </div>
-          <div class="kv-list">
-            <div class="kv"><span>Realised P&amp;L</span><b id="sReal">₹0.00</b></div>
-            <div class="kv"><span>Unrealised MTM</span><b id="sUnrl">₹0.00</b></div>
-            <div class="kv"><span>Open / Closed Legs</span><b id="sLegs">0 / 0</b></div>
-            <div class="kv"><span>Reporting Basis</span><b class="cyan">Pure Gross</b></div>
-          </div>
-          <div class="kv-foot">
-            <a href="#history" class="act" style="flex:1;">Last 3 Days ↓</a>
-            <a href="#deploy" class="act act-primary" style="flex:1;">Deploy →</a>
-          </div>
-        </aside>
-      </section>
-
-      <!-- Timestamp-Free Current Day Trades -->
-      <section class="panel">
-        <div class="sbar">
+    <!-- Current Session Intraday MTM + Summary -->
+    <section class="mid-grid">
+      <div class="panel">
+        <div class="phead">
           <div>
-            <span class="eyebrow">Current Session Blotter · Timestamp-Free</span>
-            <h2>Current Day Trades</h2>
+            <span class="eyebrow"><span class="dot idle" id="mtmDot"></span>Current Session · Intraday MTM</span>
+            <h2 id="mtmHeading">Session Progression</h2>
           </div>
-          <div class="seg" id="todayFilters">
-            <button class="active" data-f="all">All</button>
-            <button data-f="open">Open</button>
-            <button data-f="closed">Closed</button>
-          </div>
+          <span class="chip" id="mtmBasis">GROSS · ZERO COST</span>
         </div>
-        <div class="twrap">
-          <table class="tbl">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Instrument</th>
-                <th>Expiry</th>
-                <th>Side</th>
-                <th class="r">Qty</th>
-                <th class="r">Entry Px</th>
-                <th class="r">Exit Px / LTP</th>
-                <th class="r">Spot In / Out</th>
-                <th class="r">Gross P&amp;L</th>
-                <th>Exit Reason</th>
-              </tr>
-            </thead>
-            <tbody id="todayBody"></tbody>
-          </table>
-        </div>
-        <div class="tfoot">
-          <span><i class="fa-regular fa-eye-slash" style="margin-right:5px;"></i>Execution timestamps are intentionally omitted. Hover any <strong>Exit Reason</strong> chip for description.</span>
-          <span class="num" id="todayMeta">STRATEXA Proprietary Tick Lakehouse</span>
-        </div>
-      </section>
+        <div class="big-mtm flat" id="mtmValue">₹0.00<small>Standby</small></div>
+        <div class="chart-box" id="mtmChartWrap"></div>
+      </div>
 
-      <!-- Verified Equity Curve, Underwater Drawdown & Monthly Heatmap -->
-      <section class="panel" id="analytics">
+      <aside class="panel session-kv">
+        <div class="phead" style="padding-bottom:13px;">
+          <div><span class="eyebrow muted">Today Status</span><h3>Live Desk Summary</h3></div>
+        </div>
+        <div class="kv-list">
+          <div class="kv"><span>Realised P&amp;L</span><b id="sReal">₹0.00</b></div>
+          <div class="kv"><span>Unrealised MTM</span><b id="sUnrl">₹0.00</b></div>
+          <div class="kv"><span>Open / Closed Legs</span><b id="sLegs">0 / 0</b></div>
+          <div class="kv"><span>Reporting Basis</span><b class="cyan">Pure Gross</b></div>
+        </div>
+        <div class="kv-foot">
+          <a href="#history" class="act" style="flex:1;">Last 3 Days ↓</a>
+          <a href="#deploy" class="act act-primary" style="flex:1;">Deploy →</a>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Timestamp-Free Current Day Trades -->
+    <section class="panel">
+      <div class="sbar">
+        <div><span class="eyebrow">Current Session Blotter · Timestamp-Free</span><h2>Current Day Trades</h2></div>
+        <div class="seg" id="todayFilters">
+          <button class="active" data-f="all">All</button>
+          <button data-f="open">Open</button>
+          <button data-f="closed">Closed</button>
+        </div>
+      </div>
+      <div class="twrap">
+        <table class="tbl">
+          <thead><tr><th>#</th><th>Instrument</th><th>Expiry</th><th>Side</th><th class="r">Qty</th><th class="r">Entry Px</th><th class="r">Exit Px / LTP</th><th class="r">Spot In / Out</th><th class="r">Gross P&amp;L</th><th>Exit Reason</th></tr></thead>
+          <tbody id="todayBody"></tbody>
+        </table>
+      </div>
+      <div class="tfoot">
+        <span><i class="fa-regular fa-eye-slash" style="margin-right:5px;"></i>Execution timestamps are intentionally omitted. Hover any <strong>Exit Reason</strong> chip for description.</span>
+        <span class="num" id="todayMeta">STRATEXA Proprietary Tick Lakehouse</span>
+      </div>
+    </section>
+
+    <!-- Verified Equity Curve + Underwater DD + Monthly Heatmap -->
+    <section class="panel" id="analytics">
+      <div class="sbar">
+        <div><span class="eyebrow">Backtest CSV Audit · Pure Gross Basis</span><h2 id="curveTitle">Verified Equity, Drawdown &amp; Monthly Returns</h2></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;"><span class="chip" id="curveSpanBadge">—</span><span class="chip" id="curveSessionsBadge">—</span></div>
+      </div>
+      <div class="clegend">
+        <span><i style="background:var(--d-em);"></i>Cumulative Gross Equity</span>
+        <span><i style="background:var(--d-rd);"></i>Underwater Drawdown (% of capital)</span>
+        <span id="exitDistMini" style="margin-left:auto;color:var(--d-tx2);"></span>
+      </div>
+      <div class="dual" id="equityDdWrap">
+        <div class="ctip" id="eqTip"></div>
+        <svg id="equitySvg" viewBox="0 0 960 220" preserveAspectRatio="xMidYMid meet"></svg>
+        <svg id="ddSvg" viewBox="0 0 960 76" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="heat-wrap">
+        <div class="heat-head"><span>Monthly Gross P&amp;L Matrix</span><span>Hover cell for sessions &amp; win rate</span></div>
+        <div class="heat" id="heatmapGrid"></div>
+      </div>
+    </section>
+
+    <!-- Lower 7/5: Day-Wise History + Sticky Deployment Configurator -->
+    <section class="lower" id="history">
+      <div class="panel">
         <div class="sbar">
+          <div><span class="eyebrow">Verified Record · Day by Day</span><h2>Historical Day-Wise Results</h2></div>
+          <div class="ltools" id="unlockedTools" style="display:none;">
+            <input type="search" class="lsearch" id="ledgerSearch" placeholder="YYYY-MM or exit" />
+            <div class="seg" id="ledgerFilter">
+              <button class="active" data-lf="all">All</button>
+              <button data-lf="win">Wins</button>
+              <button data-lf="loss">Losses</button>
+            </div>
+          </div>
+        </div>
+        <div class="unl-bar" id="unlockedRibbon">
+          <span id="unlockedRibbonText"><i class="fa-solid fa-circle-check"></i> Unlocked</span>
+          <div style="display:flex;gap:6px;">
+            <a class="act act-sm" id="btnDlPdf" href="#" target="_blank" rel="noopener"><i class="fa-regular fa-file-pdf"></i> PDF Report</a>
+            <a class="act act-sm" id="btnDlCsv" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-csv"></i> Full CSV</a>
+          </div>
+        </div>
+        <div id="freeDaysContainer"></div>
+        <div id="unlockedOlderContainer"></div>
+        <div class="pager" id="ledgerPager" style="display:none;">
+          <span id="pagerInfo">—</span>
+          <div style="display:flex;gap:6px;"><button class="act act-sm" id="pagerPrev">← Prev</button><button class="act act-sm" id="pagerNext">Next →</button></div>
+        </div>
+        <div class="lock-zone" id="lockedZone">
+          <div class="blur-rows" id="blurRows" aria-hidden="true"></div>
+          <div class="lock-glass">
+            <div class="lock-card">
+              <span class="eyebrow amber"><i class="fa-solid fa-lock"></i> Historical Archive · Locked</span>
+              <h3 id="lockTitle">Unlock Full History · ₹99</h3>
+              <p id="lockBody">You're viewing the latest 3 sessions free.</p>
+              <ul class="perks">
+                <li><i class="fa-solid fa-check"></i><span>Instant access to every session &amp; leg with exit reasons (no timestamps)</span></li>
+                <li><i class="fa-solid fa-check"></i><span>PDF report card &amp; full historical CSV ledger download</span></li>
+                <li><i class="fa-solid fa-check"></i><span><strong>₹99 credited 100%</strong> toward deploying this strategy</span></li>
+              </ul>
+              <button type="button" class="act act-primary" id="btnOpenUnlock" style="width:100%;">Unlock Strategy · ₹99 →</button>
+              <div class="lock-fine">Unlocks immediately after payment · razorpay.me/@stratexa</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel cfg" id="deploy">
+        <div class="sbar">
+          <div><span class="eyebrow">Managed Cloud Execution</span><h2 id="deployTitle">Deploy SX-02</h2></div>
+          <span class="chip code" id="deployCodeBadge">SX-02</span>
+        </div>
+        <div class="cfg-body">
+          <div class="meter-box">
+            <div class="meter-head"><span>Monthly Strategy License</span><strong id="meterPrice">₹2,500 / mo</strong></div>
+            <div class="meter">
+              <div class="mrow"><span class="mk">Complexity</span><span class="segs" id="segComplexity" data-l="3" data-tone="amber"><i></i><i></i><i></i></span><span class="mv" id="valComplexity">High</span></div>
+              <div class="mrow"><span class="mk">Base Lot Size</span><span class="segs" id="segLots" data-l="1"><i></i><i></i><i></i></span><span class="mv" id="valLots">1 Lot</span></div>
+              <div class="mrow"><span class="mk">Max Drawdown</span><span class="segs" id="segDD" data-l="3" data-tone="up"><i></i><i></i><i></i></span><span class="mv" id="valDD">4.0%</span></div>
+            </div>
+            <div class="meter-cap">Set between <strong>₹1,000–₹2,500/mo</strong> from strategy complexity, lot size, and drawdown stability.</div>
+          </div>
           <div>
-            <span class="eyebrow">Backtest CSV Audit · Pure Gross Basis</span>
-            <h2 id="curveTitle">Verified Equity, Drawdown &amp; Monthly Returns</h2>
+            <span class="clbl">Execution Mode</span>
+            <div class="mode-sw"><button type="button" class="active" data-mode="live">Live Execution</button><button type="button" data-mode="paper">Paper Mode · ₹1,000</button></div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <span class="chip" id="curveSpanBadge">—</span>
-            <span class="chip" id="curveSessionsBadge">—</span>
+          <div id="liveLotsBlock">
+            <span class="clbl">Deployment Lots</span>
+            <div class="lot-bar"><button type="button" class="lstep" id="lotMinus">−</button><div class="lval"><span id="lotNum">2</span> <span id="lotWord">Lots</span><small id="lotSub">Covered in base license</small></div><button type="button" class="lstep" id="lotPlus">+</button></div>
           </div>
+          <div id="liveInfraBlock">
+            <span class="clbl">Cloud VPS &amp; Monitoring Slot</span>
+            <div class="mode-sw"><button type="button" class="active" data-slot="first">1st Strategy · ₹1,500</button><button type="button" data-slot="extra">Add-On · +₹500</button></div>
+          </div>
+          <div class="inv" id="invoiceBox"></div>
+          <button type="button" class="act act-primary" id="btnStartDeployPay" style="width:100%;">Pay &amp; Request Deployment →</button>
+          <p class="inv-note">Payment opens STRATEXA's official Razorpay checkout. Once paid, send the prefilled WhatsApp confirmation to activate deployment.</p>
         </div>
-        <div class="clegend">
-          <span><i style="background:var(--d-em);"></i>Cumulative Gross Equity</span>
-          <span><i style="background:var(--d-rd);"></i>Underwater Drawdown (% of capital)</span>
-          <span id="exitDistMini" style="margin-left:auto;color:var(--d-tx2);"></span>
-        </div>
-        <div class="dual" id="equityDdWrap">
-          <div class="ctip" id="eqTip"></div>
-          <svg id="equitySvg" viewBox="0 0 960 220" preserveAspectRatio="xMidYMid meet"></svg>
-          <svg id="ddSvg" viewBox="0 0 960 76" preserveAspectRatio="xMidYMid meet"></svg>
-        </div>
-        <div class="heat-wrap">
-          <div class="heat-head"><span>Monthly Gross P&amp;L Matrix</span><span>Hover cell for sessions &amp; win rate</span></div>
-          <div class="heat" id="heatmapGrid"></div>
-        </div>
-      </section>
-
-      <!-- Lower Asymmetric 7/5 Grid: Day-Wise History + Sticky Deployment Configurator -->
-      <section class="lower" id="history">
-        <div class="panel">
-          <div class="sbar">
-            <div>
-              <span class="eyebrow">Verified Record · Day by Day</span>
-              <h2>Historical Day-Wise Results</h2>
-            </div>
-            <div class="ltools" id="unlockedTools" style="display:none;">
-              <input type="search" class="lsearch" id="ledgerSearch" placeholder="YYYY-MM or exit" />
-              <div class="seg" id="ledgerFilter">
-                <button class="active" data-lf="all">All</button>
-                <button data-lf="win">Wins</button>
-                <button data-lf="loss">Losses</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="unl-bar" id="unlockedRibbon">
-            <span id="unlockedRibbonText"><i class="fa-solid fa-circle-check"></i> Unlocked</span>
-            <div style="display:flex;gap:6px;">
-              <a class="act act-sm" id="btnDlPdf" href="#" target="_blank" rel="noopener"><i class="fa-regular fa-file-pdf"></i> PDF Report</a>
-              <a class="act act-sm" id="btnDlCsv" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-csv"></i> Full CSV</a>
-            </div>
-          </div>
-
-          <div id="freeDaysContainer"></div>
-          <div id="unlockedOlderContainer"></div>
-          <div class="pager" id="ledgerPager" style="display:none;">
-            <span id="pagerInfo">—</span>
-            <div style="display:flex;gap:6px;">
-              <button class="act act-sm" id="pagerPrev">← Prev</button>
-              <button class="act act-sm" id="pagerNext">Next →</button>
-            </div>
-          </div>
-
-          <div class="lock-zone" id="lockedZone">
-            <div class="blur-rows" id="blurRows" aria-hidden="true"></div>
-            <div class="lock-glass">
-              <div class="lock-card">
-                <span class="eyebrow amber"><i class="fa-solid fa-lock"></i> Historical Archive · Locked</span>
-                <h3 id="lockTitle">Unlock Full History · ₹99</h3>
-                <p id="lockBody">You're viewing the latest 3 sessions free.</p>
-                <ul class="perks">
-                  <li><i class="fa-solid fa-check"></i><span>Instant access to every session &amp; leg with exit reasons (no timestamps)</span></li>
-                  <li><i class="fa-solid fa-check"></i><span>PDF report card &amp; full historical CSV ledger download</span></li>
-                  <li><i class="fa-solid fa-check"></i><span><strong>₹99 credited 100%</strong> toward deploying this strategy</span></li>
-                </ul>
-                <button type="button" class="act act-primary" id="btnOpenUnlock" style="width:100%;">Unlock Strategy · ₹99 →</button>
-                <div class="lock-fine">Unlocks immediately after payment · razorpay.me/@stratexa</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Sticky Deployment Configurator -->
-        <aside class="panel cfg" id="deploy">
-          <div class="sbar">
-            <div>
-              <span class="eyebrow">Managed Cloud Execution</span>
-              <h2 id="deployTitle">Deploy SX-02</h2>
-            </div>
-            <span class="chip code" id="deployCodeBadge">SX-02</span>
-          </div>
-          <div class="cfg-body">
-            <div class="meter-box">
-              <div class="meter-head">
-                <span>Monthly Strategy License</span>
-                <strong id="meterPrice">₹2,500 / mo</strong>
-              </div>
-              <div class="meter">
-                <div class="mrow"><span class="mk">Complexity</span><span class="segs" id="segComplexity" data-l="3" data-tone="amber"><i></i><i></i><i></i></span><span class="mv" id="valComplexity">High</span></div>
-                <div class="mrow"><span class="mk">Base Lot Size</span><span class="segs" id="segLots" data-l="1"><i></i><i></i><i></i></span><span class="mv" id="valLots">1 Lot</span></div>
-                <div class="mrow"><span class="mk">Max Drawdown</span><span class="segs" id="segDD" data-l="3" data-tone="up"><i></i><i></i><i></i></span><span class="mv" id="valDD">4.0%</span></div>
-              </div>
-              <div class="meter-cap">Set between <strong>₹1,000–₹2,500/mo</strong> from strategy complexity, lot size, and drawdown stability.</div>
-            </div>
-
-            <div>
-              <span class="clbl">Execution Mode</span>
-              <div class="mode-sw">
-                <button type="button" class="active" data-mode="live">Live Execution</button>
-                <button type="button" data-mode="paper">Paper Mode · ₹1,000</button>
-              </div>
-            </div>
-
-            <div id="liveLotsBlock">
-              <span class="clbl">Deployment Lots</span>
-              <div class="lot-bar">
-                <button type="button" class="lstep" id="lotMinus" aria-label="Decrease lots">−</button>
-                <div class="lval"><span id="lotNum">2</span> <span id="lotWord">Lots</span><small id="lotSub">Covered in base license</small></div>
-                <button type="button" class="lstep" id="lotPlus" aria-label="Increase lots">+</button>
-              </div>
-            </div>
-
-            <div id="liveInfraBlock">
-              <span class="clbl">Cloud VPS &amp; Monitoring Slot</span>
-              <div class="mode-sw">
-                <button type="button" class="active" data-slot="first">1st Strategy · ₹1,500</button>
-                <button type="button" data-slot="extra">Add-On · +₹500</button>
-              </div>
-            </div>
-
-            <div class="inv" id="invoiceBox"></div>
-
-            <button type="button" class="act act-primary" id="btnStartDeployPay" style="width:100%;">Pay &amp; Request Deployment →</button>
-            <p class="inv-note">Payment opens STRATEXA's official Razorpay checkout. Once paid, send the prefilled WhatsApp confirmation to activate deployment.</p>
-          </div>
-        </aside>
-      </section>
-    </main>
-  </div>
+      </aside>
+    </section>
+  </main>
 
   <!-- Official STRATEXA.IN Footer -->
   <footer class="footer">
@@ -1205,20 +790,13 @@
       </div>
       <div class="footer-links">
         <h4>Navigation</h4>
-        <a href="/#services">Solutions</a>
-        <a href="/strategies.html">Strategies</a>
-        <a href="/portal.html">Strategy Desk</a>
-        <a href="/pricing.html">Pricing</a>
-        <a href="/faq.html">FAQ</a>
-        <a href="/about.html">About Us</a>
-        <a href="/blogs.html">Blogs</a>
+        <a href="/#services">Solutions</a><a href="/strategies.html">Strategies</a><a href="/portal.html">Marketplace</a>
+        <a href="/pricing.html">Pricing</a><a href="/faq.html">FAQ</a><a href="/about.html">About Us</a><a href="/blogs.html">Blogs</a>
       </div>
       <div class="footer-links">
         <h4>Legal &amp; Support</h4>
-        <a href="/privacy.html">Privacy Policy</a>
-        <a href="/terms.html">Terms &amp; Conditions</a>
-        <a href="/refund.html">Refund Policy</a>
-        <a href="/cookie.html">Cookie Policy</a>
+        <a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms &amp; Conditions</a>
+        <a href="/refund.html">Refund Policy</a><a href="/cookie.html">Cookie Policy</a>
         <a href="https://razorpay.me/@stratexa" target="_blank" rel="noopener noreferrer" style="color: #10b981; font-weight: 500;"><i class="fa-solid fa-bolt" style="margin-right: 4px;"></i> Quick Pay (Razorpay)</a>
       </div>
       <div class="footer-disclaimer">
@@ -1238,56 +816,41 @@
     </div>
   </footer>
 
-  <!-- MODAL 1: ₹99 Historical Unlock (Razorpay Checkout / Instant Unlock on Return) -->
+  <!-- MODAL 1: ₹99 Unlock -->
   <dialog class="pmodal" id="unlockDialog">
-    <div class="mhead">
-      <span class="eyebrow amber"><i class="fa-solid fa-unlock-keyhole"></i> Historical Archive Unlock</span>
-      <button type="button" class="mclose" data-close="unlockDialog">×</button>
-    </div>
+    <div class="mhead"><span class="eyebrow amber"><i class="fa-solid fa-unlock-keyhole"></i> Historical Archive Unlock</span><button type="button" class="mclose" data-close="unlockDialog">×</button></div>
     <div class="mbody">
       <h3 id="uTitle">Unlock SX-02 · ₹99</h3>
-      <p id="uDesc">Unlock the complete historical session ledger, exit reasons, PDF report card, and CSV for this strategy only. 100% credited on deployment.</p>
-
+      <p id="uDesc"></p>
       <div class="mstep">
         <span class="st">Step 1 · Complete ₹99 Payment</span>
         <div class="copy-row"><span>Amount: <strong>₹99</strong> &nbsp;·&nbsp; Ref: <strong id="uNote">SX-02 Archive</strong></span><button type="button" class="act act-sm" id="btnCopyUnlock">Copy Note</button></div>
         <button type="button" class="act act-primary" id="btnPayUnlock" style="width:100%;"><i class="fa-solid fa-bolt"></i> Pay ₹99 on Razorpay →</button>
       </div>
-
-      <div class="mstep" id="unlockVerifyStep">
+      <div class="mstep">
         <span class="st">Step 2 · Unlock Immediately After Payment</span>
         <input type="text" class="minput" id="unlockRefInput" placeholder="Paste Razorpay Payment ID (e.g. pay_Px8k...)" autocomplete="off" />
-        <span class="merr" id="unlockErr">Enter your Razorpay Payment ID (at least 6 characters) to unlock immediately.</span>
+        <span class="merr" id="unlockErr">Enter your Razorpay Payment ID (at least 6 characters).</span>
         <button type="button" class="act act-primary" id="btnConfirmUnlock" style="width:100%;">Unlock Full History Now</button>
       </div>
-      <p style="font-size:10.5px;color:var(--d-tx3);text-align:center;">
-        Tip: When using a Razorpay Payment Link redirect (<code>?unlock=strat_2&amp;razorpay_payment_id=...</code>) or Razorpay Standard Checkout key, this strategy unlocks automatically with zero typing.
-      </p>
     </div>
   </dialog>
 
-  <!-- MODAL 2: Strategy Deployment Payment → Instant WhatsApp Confirmation -->
+  <!-- MODAL 2: Deployment Payment → WhatsApp -->
   <dialog class="pmodal" id="deployDialog">
-    <div class="mhead">
-      <span class="eyebrow"><i class="fa-solid fa-rocket"></i> Deployment Checkout</span>
-      <button type="button" class="mclose" data-close="deployDialog">×</button>
-    </div>
+    <div class="mhead"><span class="eyebrow"><i class="fa-solid fa-rocket"></i> Deployment Checkout</span><button type="button" class="mclose" data-close="deployDialog">×</button></div>
     <div class="mbody">
       <h3 id="dTitle">Deploy SX-02</h3>
-      <p id="dSummary">Complete payment via STRATEXA's official Razorpay checkout, then tap WhatsApp to send your confirmed payment details for immediate server onboarding.</p>
-
+      <p id="dSummary"></p>
       <div class="mstep">
         <span class="st">Step 1 · Pay via Official Razorpay</span>
         <div class="copy-row"><span id="dCopyLabel">Amount: ₹4,000</span><button type="button" class="act act-sm" id="btnCopyDeployAmt">Copy Amount</button></div>
         <button type="button" class="act act-primary" id="btnLaunchDeployPay" style="width:100%;"><i class="fa-solid fa-bolt"></i> Proceed to Razorpay Payment →</button>
       </div>
-
       <div class="mstep">
         <span class="st">Step 2 · Notify STRATEXA on WhatsApp</span>
         <input type="text" class="minput" id="deployRefInput" placeholder="Payment ID / Ref (optional, e.g. pay_Px8k...)" autocomplete="off" />
-        <a class="wa-btn" id="btnSendDeployWa" href="https://wa.me/919150087233" target="_blank" rel="noopener noreferrer">
-          <i class="fa-brands fa-whatsapp" style="font-size:16px;"></i> I Have Paid — Send WhatsApp Confirmation
-        </a>
+        <a class="wa-btn" id="btnSendDeployWa" href="https://wa.me/919150087233" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" style="font-size:16px;"></i> I Have Paid — Send WhatsApp Confirmation</a>
       </div>
     </div>
   </dialog>
@@ -1297,21 +860,12 @@
   <script>
     "use strict";
 
-    /* -----------------------------------------------------------------------
-       PAYMENT GATEWAY CONFIGURATION (Single place to upgrade to auto-checkout)
-       - Drop in your Razorpay public `keyId` (`rzp_live_...`) + backend order
-         endpoint, OR per-strategy Razorpay Payment Link URLs (`unlockLinks` /
-         `deployLinks`) with redirect URL:
-           https://www.stratexa.in/portal.html?unlock=<strat_id>
-           https://www.stratexa.in/portal.html?deploy_paid=<strat_id>
-         and unlocking / WhatsApp confirmation trigger AUTOMATICALLY on return!
-       ----------------------------------------------------------------------- */
+    /* Single config block for zero-typing Razorpay automation */
     const RAZORPAY_CONFIG = {
       fallbackUrl: "https://razorpay.me/@stratexa",
-      keyId: "",            // e.g. "rzp_live_XXXXXXXXXXXXXX" (PUBLIC key only!)
-      createOrderUrl: "",   // optional server endpoint for automated signature-verified unlock
-      unlockLinks: {},      // optional map: { strat_2: "https://rzp.io/rzp/..." }
-      deployLinks: {},      // optional map: { strat_2: "https://rzp.io/rzp/..." }
+      keyId: "",          // e.g. "rzp_live_XXXXXXXXXXXXXX" (public key only!)
+      unlockLinks: {},    // optional: { strat_2: "https://rzp.io/rzp/..." }
+      deployLinks: {},    // optional: { strat_2: "https://rzp.io/rzp/..." }
     };
 
     const WA_PHONE = "919150087233";
@@ -1337,9 +891,11 @@
     const state = {
       strategies: [],
       byId: {},
-      activeMarket: "india", // ONLY 2 TABS: "india" | "crypto"
-      activeId: "strat_2",
+      view: "grid",        // "grid" | "detail"
+      activeMarket: "india",
+      sort: "default",
       search: "",
+      activeId: "strat_2",
       todayFilter: "all",
       mode: "live",
       lots: 2,
@@ -1354,28 +910,11 @@
     };
 
     function isIndia(s) { return s.category !== "crypto"; }
-    function loadUnlocked() {
-      try { const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; }
-    }
+    function loadUnlocked() { try { const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; } }
     function saveUnlocked() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.unlocked)); } catch {} }
-
-    function fmtMoney(v, cur = "INR", d = 0) {
-      const n = Number(v || 0), a = Math.abs(n);
-      if (cur === "USD") return `${n < 0 ? "−" : ""}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
-      return `${n < 0 ? "−" : ""}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
-    }
-    function fmtSigned(v, cur = "INR", d = 0) {
-      const n = Number(v || 0), sg = n > 0 ? "+" : (n < 0 ? "−" : ""), a = Math.abs(n);
-      if (cur === "USD") return `${sg}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
-      return `${sg}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
-    }
-    function fmtCompact(v, cur = "INR") {
-      const n = Number(v || 0), sg = n < 0 ? "−" : (n > 0 ? "+" : ""), a = Math.abs(n);
-      if (cur === "USD") return `${sg}$${a.toFixed(0)}`;
-      if (a >= 1e5) return `${sg}₹${(a / 1e5).toFixed(2)}L`;
-      if (a >= 1e3) return `${sg}₹${(a / 1e3).toFixed(1)}k`;
-      return `${sg}₹${a.toFixed(0)}`;
-    }
+    function fmtMoney(v, cur = "INR", d = 0) { const n = Number(v || 0), a = Math.abs(n); return cur === "USD" ? `${n < 0 ? "−" : ""}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}` : `${n < 0 ? "−" : ""}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`; }
+    function fmtSigned(v, cur = "INR", d = 0) { const n = Number(v || 0), sg = n > 0 ? "+" : (n < 0 ? "−" : ""), a = Math.abs(n); return cur === "USD" ? `${sg}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}` : `${sg}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`; }
+    function fmtCompact(v, cur = "INR") { const n = Number(v || 0), sg = n < 0 ? "−" : (n > 0 ? "+" : ""), a = Math.abs(n); if (cur === "USD") return `${sg}$${a.toFixed(0)}`; if (a >= 1e5) return `${sg}₹${(a / 1e5).toFixed(2)}L`; if (a >= 1e3) return `${sg}₹${(a / 1e3).toFixed(1)}k`; return `${sg}₹${a.toFixed(0)}`; }
     function tone(v) { return v > 0 ? "pos" : (v < 0 ? "neg" : "flat"); }
     function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
     function stripTs(s) { return String(s ?? "").replace(/\b\d{1,2}:\d{2}(:\d{2})?\s*(IST|AM|PM)?\b/gi, "").trim(); }
@@ -1402,10 +941,8 @@
 
     function showToast(msg) {
       const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.remove("show"), 4000);
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 4000);
     }
 
     function getMarketStatus() {
@@ -1418,8 +955,7 @@
     }
 
     function computeInvoice(s) {
-      const isPaper = state.mode === "paper";
-      const extraLots = Math.max(0, state.lots - 2);
+      const isPaper = state.mode === "paper", extraLots = Math.max(0, state.lots - 2);
       const lic = isPaper ? 1000 : s.monthly_license;
       const extraCost = isPaper ? 0 : extraLots * 500;
       const infra = isPaper ? 0 : (state.firstStrategy ? 1500 : 500);
@@ -1429,7 +965,7 @@
 
     function buildDeployWaUrl(s, ref) {
       const inv = computeInvoice(s);
-      const lines = [
+      return `https://wa.me/${WA_PHONE}?text=${encodeURIComponent([
         "Hi STRATEXA, I have completed payment for strategy deployment.",
         `Strategy: ${s.code} — ${s.name}`,
         `Market: ${isIndia(s) ? "Indian Market" : "Crypto Market"}`,
@@ -1437,229 +973,146 @@
         `Amount Paid: ₹${inv.total.toLocaleString("en-IN")}${inv.credit ? " (includes −₹99 archive credit)" : ""}`,
         ref ? `Payment Ref: ${ref}` : "Payment Ref: (please verify on Razorpay)",
         "Please initiate my deployment and confirm next steps.",
-      ];
-      return `https://wa.me/${WA_PHONE}?text=${encodeURIComponent(lines.join("\n"))}`;
+      ].join("\n"))}`;
     }
 
-    async function loadRazorpaySdk() {
-      if (window.Razorpay) return true;
-      return new Promise(resolve => {
-        const sc = document.createElement("script");
-        sc.src = "https://checkout.razorpay.com/v1/checkout.js";
-        sc.onload = () => resolve(true);
-        sc.onerror = () => resolve(false);
-        document.head.appendChild(sc);
-      });
+    /* VIEW SWITCHING (Marketplace Grid <-> Full Metric Detail View) */
+    function showGridView(pushUrl = true) {
+      state.view = "grid";
+      document.getElementById("mpView").classList.remove("is-hidden");
+      document.getElementById("detailView").classList.add("is-hidden");
+      if (pushUrl) window.history.pushState({ view: "grid" }, "", "/portal.html");
+      renderMarketplaceGrid();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    async function unlockStrategyNow(stratId, ref) {
-      const s = state.byId[stratId];
+    function openStrategyDetail(id, pushUrl = true) {
+      const s = state.byId[id];
       if (!s) return;
-      state.unlocked[stratId] = { ref: ref || "razorpay_callback", at: new Date().toISOString().slice(0, 10) };
-      saveUnlocked();
-      selectStrategy(stratId);
-      await ensureHistoryLoaded(stratId);
-      renderRail(); renderHero(); renderLedger(); renderConfigurator();
-      showToast(`${s.code} unlocked · ${s.stats.sessions} sessions open · ₹99 credit applied`);
-      document.getElementById("history")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      state.activeId = id;
+      state.view = "detail";
+      state.ledgerPage = 1;
+      state.ledgerFilter = "all";
+      state.ledgerSearch = "";
+      document.getElementById("ledgerSearch").value = "";
+      document.querySelectorAll("#ledgerFilter button").forEach(b => b.classList.toggle("active", b.dataset.lf === "all"));
+
+      document.getElementById("mpView").classList.add("is-hidden");
+      document.getElementById("detailView").classList.remove("is-hidden");
+      document.getElementById("quickSelect").value = id;
+
+      if (pushUrl) window.history.pushState({ view: "detail", id }, "", `/portal.html?strategy=${encodeURIComponent(id)}`);
+      if (state.unlocked[id]) ensureHistoryLoaded(id);
+      renderDetailAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
+    window.sxOpenStrategy = (id) => openStrategyDetail(id, true);
 
-    async function handlePaymentRedirectParams() {
-      const params = new URLSearchParams(window.location.search);
-      const unlockId = params.get("unlock") || params.get("unlocked");
-      const deployPaidId = params.get("deploy_paid");
-      const payId = params.get("razorpay_payment_id") || params.get("payment_id") || params.get("ref") || "";
-
-      if (unlockId && state.byId[unlockId]) {
-        await unlockStrategyNow(unlockId, payId || "razorpay_redirect");
-        window.history.replaceState({}, "", window.location.pathname);
-      } else if (deployPaidId && state.byId[deployPaidId]) {
-        selectStrategy(deployPaidId);
-        openDeployModal(payId);
-        window.history.replaceState({}, "", window.location.pathname);
+    /* MARKETPLACE CARD GRID */
+    function sparkLarge(curve, isPos, id) {
+      if (!curve || curve.length < 2) {
+        return `<svg class="mc-spark" viewBox="0 0 96 38"><line x1="2" y1="20" x2="94" y2="20" stroke="rgba(148,163,184,0.32)" stroke-width="1.4" stroke-dasharray="3 3"/></svg>`;
       }
+      const ys = curve.map(p => Number(p[1])), min = Math.min(...ys), max = Math.max(...ys), span = max - min || 1;
+      const pts = ys.map((v, i) => `${(2 + (i / (ys.length - 1)) * 92).toFixed(1)},${(34 - ((v - min) / span) * 29).toFixed(1)}`);
+      const col = isPos ? "#10b981" : "#fb7185";
+      const area = `M${pts[0]} L${pts.join(" L")} L94,36 L2,36 Z`;
+      return `<svg class="mc-spark" viewBox="0 0 96 38">
+        <defs><linearGradient id="sg-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${col}" stop-opacity="0.28"/><stop offset="100%" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+        <path d="${area}" fill="url(#sg-${id})"/>
+        <polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>`;
     }
 
-    function openUnlockModal() {
-      const s = state.byId[state.activeId];
-      if (!s) return;
-      document.getElementById("uTitle").textContent = `Unlock ${s.code} · ₹99`;
-      document.getElementById("uDesc").textContent = `Instant access to all ${s.stats.sessions} verified sessions (${s.stats.date_from} → ${s.stats.date_to}), exit reasons, PDF report card, and full CSV ledger for ${s.name}. 100% credited on deployment.`;
-      document.getElementById("uNote").textContent = `${s.code} Archive`;
-      document.getElementById("unlockRefInput").value = "";
-      document.getElementById("unlockErr").style.display = "none";
-      document.getElementById("unlockDialog").showModal();
+    function renderMarketChip() {
+      const m = getMarketStatus(), mc = document.getElementById("marketChip");
+      mc.className = m.isOpen && state.liveConnected ? "ipill live" : "ipill";
+      mc.innerHTML = `<span class="dot ${m.isOpen && state.liveConnected ? "live" : "idle"}"></span>${m.isOpen && state.liveConnected ? "LIVE FEED" : esc(m.label)}`;
     }
 
-    function openDeployModal(prefillRef = "") {
-      const s = state.byId[state.activeId];
-      if (!s) return;
-      const inv = computeInvoice(s);
-      document.getElementById("dTitle").textContent = `Deploy ${s.code} — ₹${inv.total.toLocaleString("en-IN")}`;
-      document.getElementById("dSummary").textContent = `${s.name} · ${inv.isPaper ? "Paper Mode" : `Live · ${state.lots} lot(s) · ${state.firstStrategy ? "1st Strategy VPS" : "Add-On"}`}${inv.credit ? " · Includes −₹99 archive credit" : ""}.`;
-      document.getElementById("dCopyLabel").textContent = `Amount: ₹${inv.total.toLocaleString("en-IN")} · ${s.code}`;
-      document.getElementById("deployRefInput").value = prefillRef;
-      document.getElementById("btnSendDeployWa").href = buildDeployWaUrl(s, prefillRef);
-      document.getElementById("deployDialog").showModal();
-    }
+    function renderMarketplaceGrid() {
+      renderMarketChip();
+      const q = state.search.trim().toLowerCase();
+      let list = state.strategies.filter(s => ((state.activeMarket === "india") === isIndia(s)) && (!q || `${s.code} ${s.name} ${s.underlying} ${s.type}`.toLowerCase().includes(q)));
 
-    async function launchPayment(purpose) {
-      const s = state.byId[state.activeId];
-      if (!s) return;
-      const isUnlock = purpose === "unlock";
-      const amountInr = isUnlock ? 99 : computeInvoice(s).total;
+      if (state.sort === "pnl_desc") list.sort((a, b) => (b.stats.gross_pnl || -1e9) - (a.stats.gross_pnl || -1e9));
+      else if (state.sort === "dd_asc") list.sort((a, b) => (a.has_csv ? a.stats.max_dd_pct : 999) - (b.has_csv ? b.stats.max_dd_pct : 999));
+      else if (state.sort === "wr_desc") list.sort((a, b) => (b.stats.win_rate_pct || 0) - (a.stats.win_rate_pct || 0));
+      else if (state.sort === "fee_asc") list.sort((a, b) => a.monthly_license - b.monthly_license);
 
-      // 1) If Razorpay public keyId is configured, launch embedded Razorpay Standard Checkout!
-      if (RAZORPAY_CONFIG.keyId && await loadRazorpaySdk()) {
-        const opts = {
-          key: RAZORPAY_CONFIG.keyId,
-          amount: amountInr * 100,
-          currency: "INR",
-          name: "STRATEXA",
-          description: isUnlock ? `${s.code} Full Historical Archive` : `${s.code} Deployment (${state.mode})`,
-          notes: { strategy_id: s.id, strategy_code: s.code, purpose },
-          theme: { color: "#10b981" },
-          handler: async resp => {
-            const pid = resp.razorpay_payment_id || "";
-            if (isUnlock) {
-              document.getElementById("unlockDialog").close();
-              await unlockStrategyNow(s.id, pid);
-            } else {
-              document.getElementById("deployRefInput").value = pid;
-              const waUrl = buildDeployWaUrl(s, pid);
-              document.getElementById("btnSendDeployWa").href = waUrl;
-              showToast(`Payment received (${pid}) — opening WhatsApp confirmation`);
-              window.open(waUrl, "_blank", "noopener,noreferrer");
-            }
-          },
-        };
-        new window.Razorpay(opts).open();
+      const grid = document.getElementById("mpGrid");
+      if (!list.length) {
+        grid.innerHTML = `<div class="panel panel-pad" style="grid-column:1/-1;text-align:center;color:var(--d-tx3);">No strategies match "${esc(state.search)}".</div>`;
         return;
       }
 
-      // 2) If per-strategy Razorpay Payment Link is configured, open that exact link!
-      const linkMap = isUnlock ? RAZORPAY_CONFIG.unlockLinks : RAZORPAY_CONFIG.deployLinks;
-      const targetUrl = linkMap[s.id] || RAZORPAY_CONFIG.fallbackUrl;
-      window.open(targetUrl, "_blank", "noopener,noreferrer");
-      showToast(isUnlock ? `Complete ₹99 payment, then paste Payment ID to unlock ${s.code}` : `Complete ₹${amountInr.toLocaleString("en-IN")} payment, then tap WhatsApp to notify STRATEXA`);
-    }
-
-    function initSiteChrome() {
-      const btn = document.getElementById("theme-toggle-btn");
-      const updateIcon = () => {
-        const cur = document.documentElement.getAttribute("data-theme") || "dark";
-        btn.innerHTML = cur === "dark" ? '<i class="fa-regular fa-sun"></i>' : '<i class="fa-regular fa-moon"></i>';
-      };
-      updateIcon();
-      btn.addEventListener("click", () => {
-        const next = (document.documentElement.getAttribute("data-theme") || "dark") === "dark" ? "light" : "dark";
-        document.documentElement.setAttribute("data-theme", next);
-        localStorage.setItem("theme", next);
-        updateIcon();
-        renderHero();
-        renderAnalytics();
-      });
-      const nt = document.getElementById("nav-toggle"), nm = document.getElementById("nav-menu");
-      nt?.addEventListener("click", () => { nm?.classList.toggle("active"); nt.classList.toggle("active"); });
-      const hdr = document.getElementById("main-header");
-      const syncNavH = () => {
-        if (hdr) document.documentElement.style.setProperty("--nav-h", `${hdr.offsetHeight}px`);
-      };
-      syncNavH();
-      window.addEventListener("resize", syncNavH, { passive: true });
-      window.addEventListener("load", syncNavH, { once: true });
-      window.addEventListener("scroll", () => {
-        hdr?.classList.toggle("scrolled", window.scrollY > 20);
-      }, { passive: true });
-    }
-
-    async function bootstrap() {
-      initSiteChrome();
-      try {
-        const res = await fetch("/portal_summary.json", { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        state.strategies = data.strategies || [];
-        state.strategies.forEach(s => { state.byId[s.id] = s; });
-
-        document.getElementById("cntIndia").textContent = state.strategies.filter(isIndia).length;
-        document.getElementById("cntCrypto").textContent = state.strategies.filter(s => !isIndia(s)).length;
-
-        renderAll();
-        await handlePaymentRedirectParams();
-        if (state.unlocked[state.activeId]) ensureHistoryLoaded(state.activeId);
-
-        syncLiveFeed();
-        setInterval(syncLiveFeed, 5000);
-      } catch (err) {
-        document.getElementById("heroTagline").textContent = `Could not load portal_summary.json (${err.message}).`;
-      }
-    }
-
-    function renderTicker() {
-      const items = state.strategies.map(s => {
-        const lv = state.liveState[s.id];
-        const hasLive = lv && Math.abs(lv.total) > 0;
-        const val = hasLive ? fmtSigned(lv.total, s.currency) : `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% 3Y`;
-        const arrow = hasLive ? (lv.total >= 0 ? "▲" : "▼") : (s.stats.roc_pct >= 0 ? "▲" : "▼");
-        const cls = hasLive ? tone(lv.total) : tone(s.stats.roc_pct);
-        const tag = !isIndia(s) ? "CRYPTO" : (s.has_csv ? "INDIA" : "PAPER");
-        return `<button type="button" class="titem" data-id="${s.id}"><b>${esc(s.code)}</b><span class="${cls}">${arrow} ${val}</span><span class="tbadge">${tag}</span></button>`;
-      }).join("");
-      document.getElementById("tickerTrack").innerHTML = items + items;
-    }
-
-    function spark(curve, isPos) {
-      if (!curve || curve.length < 2) return `<svg class="srow-spark" viewBox="0 0 58 20"><line x1="0" y1="10" x2="58" y2="10" stroke="rgba(148,163,184,0.3)" stroke-width="1.2" stroke-dasharray="2 2"/></svg>`;
-      const ys = curve.map(p => Number(p[1])), min = Math.min(...ys), max = Math.max(...ys), span = max - min || 1;
-      const pts = ys.map((v, i) => `${((i / (ys.length - 1)) * 58).toFixed(1)},${(18 - ((v - min) / span) * 15).toFixed(1)}`).join(" ");
-      return `<svg class="srow-spark" viewBox="0 0 58 20"><polyline points="${pts}" fill="none" stroke="${isPos ? "#10b981" : "#fb7185"}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
-    }
-
-    function renderRail() {
-      const q = state.search.trim().toLowerCase();
       const market = getMarketStatus();
-      const list = state.strategies.filter(s => {
-        if ((state.activeMarket === "india") !== isIndia(s)) return false;
-        if (!q) return true;
-        return `${s.code} ${s.name} ${s.underlying} ${s.type}`.toLowerCase().includes(q);
-      });
-      document.getElementById("railUnlockedCount").textContent = `${Object.keys(state.unlocked).filter(id => state.byId[id]).length} Unlocked`;
+      grid.innerHTML = list.map(s => {
+        const lv = state.liveState[s.id];
+        const hasLive = state.liveConnected && lv && (lv.positions.length > 0 || Math.abs(lv.total) > 0);
+        const isUnl = !!state.unlocked[s.id];
+        const latest = s.recent_sessions && s.recent_sessions[0];
 
-      const el = document.getElementById("railList");
-      if (!list.length) { el.innerHTML = `<div style="padding:26px 14px;text-align:center;color:var(--d-tx3);font-size:12px;">No matching strategies.</div>`; return; }
+        let badgeHtml = !isIndia(s)
+          ? `<span class="chip cy"><span class="dot crypto"></span>24×7</span>`
+          : (!s.has_csv
+              ? `<span class="chip paper"><span class="dot paper"></span>Paper</span>`
+              : `<span class="chip ${hasLive ? "live" : ""}"><span class="dot ${hasLive ? "live" : (market.isOpen ? "live" : "idle")}"></span>${hasLive ? "Live" : "Verified"}</span>`);
 
-      el.innerHTML = list.map(s => {
-        const isActive = s.id === state.activeId, isUnl = !!state.unlocked[s.id];
-        const dotCls = !isIndia(s) ? "crypto" : (!s.has_csv ? "paper" : (market.isOpen && state.liveConnected ? "live" : "idle"));
-        const tagHtml = isUnl
-          ? `<span class="mini-tag open">OPEN</span>`
-          : (!s.has_csv ? `<span class="mini-tag paper">PAPER</span>` : `<span class="mini-tag">DD ${s.stats.max_dd_pct.toFixed(1)}%</span>`);
+        let pnlLbl, pnlVal, pnlCls, pnlSub;
+        if (hasLive) {
+          pnlLbl = `<span class="dot live"></span>Real-Time Session P&amp;L`;
+          pnlVal = fmtSigned(lv.total, s.currency, 0);
+          pnlCls = tone(lv.total);
+          pnlSub = s.has_csv ? `3Y Gross ${fmtCompact(s.stats.gross_pnl, s.currency)}` : "Active live paper session";
+        } else if (s.has_csv) {
+          pnlLbl = `Verified Gross P&amp;L`;
+          pnlVal = fmtSigned(s.stats.gross_pnl, s.currency, 0);
+          pnlCls = tone(s.stats.gross_pnl);
+          pnlSub = latest ? `Last session: ${fmtSigned(latest.pnl, s.currency)} (${esc(latest.date)})` : `${s.stats.sessions} sessions`;
+        } else {
+          pnlLbl = `<span class="dot paper"></span>Paper Incubation`;
+          pnlVal = `Live Desk`;
+          pnlCls = "amber";
+          pnlSub = `Standby · Tracking active setups`;
+        }
+
         return `
-          <button type="button" class="srow ${isActive ? "is-active" : ""}" role="option" aria-selected="${isActive}" data-id="${s.id}">
-            <span class="dot ${dotCls}"></span>
-            <span class="srow-mid">
-              <span class="srow-top"><span class="code">${esc(s.code)}</span><span class="sname">${esc(s.name)}</span></span>
-              <span class="srow-meta">${tagHtml}<span class="mini-tag">₹${s.monthly_license.toLocaleString("en-IN")}</span></span>
-            </span>
-            <span class="srow-right">
-              ${spark(s.equity_curve, s.stats.gross_pnl >= 0)}
-              <span class="srow-pnl ${s.has_csv ? tone(s.stats.gross_pnl) : "amber"}">${s.has_csv ? fmtCompact(s.stats.gross_pnl, s.currency) : "LIVE"}</span>
-            </span>
+          <button type="button" class="mcard" data-open="${s.id}">
+            <div class="mc-top">
+              <div class="mc-badges"><span class="chip code">${esc(s.code)}</span>${badgeHtml}</div>
+              <span class="mc-fee">₹${s.monthly_license.toLocaleString("en-IN")}<small>/mo</small></span>
+            </div>
+            <div>
+              <div class="mc-title">${esc(s.name)}</div>
+              <div class="mc-sub">${esc(s.type)} · ${esc(s.underlying)} · ${esc(s.expiry_type)}</div>
+            </div>
+            <div class="mc-pnl-band">
+              <div style="min-width:0;">
+                <div class="mc-pnl-lbl">${pnlLbl}</div>
+                <div class="mc-pnl-val ${pnlCls}">${pnlVal}</div>
+                <div class="mc-pnl-sub">${pnlSub}</div>
+              </div>
+              ${sparkLarge(s.equity_curve, (s.stats.gross_pnl || 0) >= 0, s.id)}
+            </div>
+            <div class="mc-stats">
+              <div class="mc-stat"><span>Capital</span><b class="cyan">${esc(s.capital_label.replace(" (~₹85,000)", ""))}</b></div>
+              <div class="mc-stat"><span>Max DD</span><b class="${s.has_csv ? (s.stats.max_dd_pct <= 10 ? "pos" : (s.stats.max_dd_pct >= 30 ? "neg" : "amber")) : "flat"}">${s.has_csv ? `−${s.stats.max_dd_pct.toFixed(1)}%` : "—"}</b></div>
+              <div class="mc-stat"><span>Win Rate</span><b>${s.has_csv ? `${s.stats.win_rate_pct.toFixed(1)}%` : "—"}</b></div>
+            </div>
+            <div class="mc-foot">
+              <span class="${isUnl ? "unl-tag" : "lck-tag"}">${isUnl ? '<i class="fa-solid fa-lock-open"></i> Unlocked' : (s.has_csv ? "Last 3 days free" : "Live tracking")}</span>
+              <span>View Metrics &amp; Trades →</span>
+            </div>
           </button>`;
       }).join("");
     }
 
+    /* DETAIL VIEW RENDERERS (exact screenshot layout) */
     function renderHero() {
-      const s = state.byId[state.activeId];
-      if (!s) return;
-      const market = getMarketStatus();
-      const lv = state.liveState[s.id] || { realized: 0, unrealized: 0, total: 0, series: [], positions: [] };
-      const isUnl = !!state.unlocked[s.id];
-
-      const mChip = document.getElementById("marketChip");
-      mChip.className = market.isOpen && state.liveConnected ? "ipill live" : "ipill";
-      mChip.innerHTML = `<span class="dot ${market.isOpen && state.liveConnected ? "live" : "idle"}"></span>${market.isOpen && state.liveConnected ? "LIVE FEED" : esc(market.label)}`;
+      const s = state.byId[state.activeId]; if (!s) return;
+      renderMarketChip();
+      const market = getMarketStatus(), lv = state.liveState[s.id] || { realized: 0, unrealized: 0, total: 0, series: [], positions: [] }, isUnl = !!state.unlocked[s.id];
 
       document.getElementById("heroCode").textContent = s.code;
       document.getElementById("heroMarketChip").textContent = isIndia(s) ? "Indian Market" : "Crypto Market";
@@ -1681,65 +1134,28 @@
       else if (isUnl) { ab.className = "chip live"; ab.textContent = `✓ UNLOCKED · ${s.stats.sessions}D`; }
       else { ab.className = "chip paper"; ab.textContent = "FREE · LAST 3 DAYS"; }
 
-      // Unified 4-KPI Strip
       document.getElementById("kCapital").textContent = s.capital_label;
       document.getElementById("kLotInfo").textContent = `${s.base_lots} base lot${s.base_lots > 1 ? "s" : ""} · ${s.complexity} complexity`;
-
       const kG = document.getElementById("kGross");
-      if (s.has_csv) {
-        kG.className = `kpi-val ${tone(s.stats.gross_pnl)}`;
-        kG.textContent = fmtSigned(s.stats.gross_pnl, s.currency);
-        document.getElementById("kRange").textContent = `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions`;
-      } else {
-        kG.className = "kpi-val flat";
-        kG.textContent = "Incubating";
-        document.getElementById("kRange").textContent = "Forward paper testing";
-      }
-
+      if (s.has_csv) { kG.className = `kpi-val ${tone(s.stats.gross_pnl)}`; kG.textContent = fmtSigned(s.stats.gross_pnl, s.currency); document.getElementById("kRange").textContent = `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions`; }
+      else { kG.className = "kpi-val flat"; kG.textContent = "Incubating"; document.getElementById("kRange").textContent = "Forward paper testing"; }
       const kD = document.getElementById("kMaxDD");
-      if (s.has_csv) {
-        kD.className = `kpi-val ${s.stats.max_dd_pct <= 10 ? "pos" : (s.stats.max_dd_pct >= 30 ? "neg" : "amber")}`;
-        kD.textContent = `−${s.stats.max_dd_pct.toFixed(1)}%`;
-        document.getElementById("kDDAmt").textContent = fmtMoney(-s.stats.max_dd, s.currency);
-      } else {
-        kD.className = "kpi-val flat"; kD.textContent = "—"; document.getElementById("kDDAmt").textContent = "Pending audit";
-      }
-
+      if (s.has_csv) { kD.className = `kpi-val ${s.stats.max_dd_pct <= 10 ? "pos" : (s.stats.max_dd_pct >= 30 ? "neg" : "amber")}`; kD.textContent = `−${s.stats.max_dd_pct.toFixed(1)}%`; document.getElementById("kDDAmt").textContent = fmtMoney(-s.stats.max_dd, s.currency); }
+      else { kD.className = "kpi-val flat"; kD.textContent = "—"; document.getElementById("kDDAmt").textContent = "Pending audit"; }
       document.getElementById("kWR").className = `kpi-val ${s.has_csv && s.stats.win_rate_pct >= 55 ? "pos" : "flat"}`;
       document.getElementById("kWR").textContent = s.has_csv ? `${s.stats.win_rate_pct.toFixed(1)}%` : "—";
       document.getElementById("kPF").textContent = s.has_csv ? `Profit Factor ${s.stats.profit_factor.toFixed(2)}` : "Live tracking";
 
-      // Live session box
       const hasLivePos = (lv.positions && lv.positions.length > 0) || Math.abs(lv.total) > 0;
       const latestCsv = s.recent_sessions && s.recent_sessions[0];
       const mtmEl = document.getElementById("mtmValue");
-      if (hasLivePos) {
-        document.getElementById("mtmDot").className = s.has_csv ? "dot live" : "dot paper";
-        document.getElementById("mtmHeading").textContent = `${s.code} · Live Session MTM`;
-        document.getElementById("mtmBasis").textContent = s.has_csv ? "LIVE FEED · GROSS" : "PAPER FEED · GROSS";
-        mtmEl.className = `big-mtm ${tone(lv.total)}`;
-        mtmEl.innerHTML = `${fmtSigned(lv.total, s.currency, 2)}<small>Current Session</small>`;
-      } else if (latestCsv) {
-        document.getElementById("mtmDot").className = "dot idle";
-        document.getElementById("mtmHeading").textContent = `${s.code} · Latest Recorded Session`;
-        document.getElementById("mtmBasis").textContent = "CSV AUDIT · GROSS";
-        mtmEl.className = `big-mtm ${tone(latestCsv.pnl)}`;
-        mtmEl.innerHTML = `${fmtSigned(latestCsv.pnl, s.currency, 2)}<small>${esc(latestCsv.date)} · ${esc(latestCsv.exit_reason)}</small>`;
-      } else {
-        document.getElementById("mtmDot").className = "dot paper";
-        document.getElementById("mtmHeading").textContent = `${s.code} · Standby`;
-        document.getElementById("mtmBasis").textContent = "PAPER FEED · GROSS";
-        mtmEl.className = "big-mtm flat";
-        mtmEl.innerHTML = `₹0.00<small>Armed · Waiting for entry</small>`;
-      }
+      if (hasLivePos) { document.getElementById("mtmDot").className = s.has_csv ? "dot live" : "dot paper"; document.getElementById("mtmHeading").textContent = `${s.code} · Live Session MTM`; document.getElementById("mtmBasis").textContent = s.has_csv ? "LIVE FEED · GROSS" : "PAPER FEED · GROSS"; mtmEl.className = `big-mtm ${tone(lv.total)}`; mtmEl.innerHTML = `${fmtSigned(lv.total, s.currency, 2)}<small>Current Session</small>`; }
+      else if (latestCsv) { document.getElementById("mtmDot").className = "dot idle"; document.getElementById("mtmHeading").textContent = `${s.code} · Latest Recorded Session`; document.getElementById("mtmBasis").textContent = "CSV AUDIT · GROSS"; mtmEl.className = `big-mtm ${tone(latestCsv.pnl)}`; mtmEl.innerHTML = `${fmtSigned(latestCsv.pnl, s.currency, 2)}<small>${esc(latestCsv.date)} · ${esc(latestCsv.exit_reason)}</small>`; }
+      else { document.getElementById("mtmDot").className = "dot paper"; document.getElementById("mtmHeading").textContent = `${s.code} · Standby`; document.getElementById("mtmBasis").textContent = "PAPER FEED · GROSS"; mtmEl.className = "big-mtm flat"; mtmEl.innerHTML = `₹0.00<small>Armed · Waiting for entry</small>`; }
 
-      const openC = (lv.positions || []).filter(p => p.status === "open").length;
-      const closedC = (lv.positions || []).filter(p => p.status === "closed").length;
-      document.getElementById("sReal").className = tone(lv.realized);
-      document.getElementById("sReal").textContent = fmtSigned(lv.realized, s.currency, 2);
-      document.getElementById("sUnrl").className = tone(lv.unrealized);
-      document.getElementById("sUnrl").textContent = fmtSigned(lv.unrealized, s.currency, 2);
-      document.getElementById("sLegs").textContent = `${openC} / ${closedC}`;
+      document.getElementById("sReal").className = tone(lv.realized); document.getElementById("sReal").textContent = fmtSigned(lv.realized, s.currency, 2);
+      document.getElementById("sUnrl").className = tone(lv.unrealized); document.getElementById("sUnrl").textContent = fmtSigned(lv.unrealized, s.currency, 2);
+      document.getElementById("sLegs").textContent = `${(lv.positions || []).filter(p => p.status === "open").length} / ${(lv.positions || []).filter(p => p.status === "closed").length}`;
 
       renderMtmChart(s, lv);
     }
@@ -1748,37 +1164,25 @@
       const wrap = document.getElementById("mtmChartWrap");
       let values = [], lbl = "Session step";
       if (lv.series && lv.series.length > 1) values = lv.series.map(p => Number(p[1] || 0));
-      else if (s.recent_sessions && s.recent_sessions[0]?.positions.length) {
-        let acc = 0; values = [0];
-        s.recent_sessions[0].positions.forEach(p => { acc += Number(p.pnl || 0); values.push(Math.round(acc * 100) / 100); });
-        lbl = "Leg #";
-      } else values = [0, 0];
-
-      const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)");
-      const mC = cssVar("--d-tx3", "#64748b"), uC = cssVar("--d-em-hi", "#34d399"), dC = cssVar("--d-rd", "#fb7185");
+      else if (s.recent_sessions && s.recent_sessions[0]?.positions.length) { let acc = 0; values = [0]; s.recent_sessions[0].positions.forEach(p => { acc += Number(p.pnl || 0); values.push(Math.round(acc * 100) / 100); }); lbl = "Leg #"; }
+      else values = [0, 0];
+      const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), uC = cssVar("--d-em-hi", "#34d399"), dC = cssVar("--d-rd", "#fb7185");
       const W = 680, H = 178, PL = 62, PR = 18, PT = 14, PB = 26;
       const min = Math.min(...values, 0), max = Math.max(...values, 0), span = (max - min) || 100;
-      const sx = i => PL + (i / Math.max(1, values.length - 1)) * (W - PL - PR);
-      const sy = v => PT + ((max - v) / span) * (H - PT - PB);
-      const zy = sy(0);
+      const sx = i => PL + (i / Math.max(1, values.length - 1)) * (W - PL - PR), sy = v => PT + ((max - v) / span) * (H - PT - PB), zy = sy(0);
       const dL = values.map((v, i) => `${i === 0 ? "M" : "L"}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
-      const dA = `${dL} L${sx(values.length - 1).toFixed(1)},${zy.toFixed(1)} L${sx(0).toFixed(1)},${zy.toFixed(1)} Z`;
-
       wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="height:178px;">
-        <defs>
-          <linearGradient id="mUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${uC}" stop-opacity="0.22"/><stop offset="100%" stop-color="${uC}" stop-opacity="0"/></linearGradient>
-          <linearGradient id="mDn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${dC}" stop-opacity="0"/><stop offset="100%" stop-color="${dC}" stop-opacity="0.22"/></linearGradient>
-          <clipPath id="mcUp"><rect x="0" y="0" width="${W}" height="${Math.max(0, zy).toFixed(1)}"/></clipPath>
-          <clipPath id="mcDn"><rect x="0" y="${zy.toFixed(1)}" width="${W}" height="${Math.max(0, H - zy).toFixed(1)}"/></clipPath>
-        </defs>
-        <line x1="${PL}" y1="${PT}" x2="${W - PR}" y2="${PT}" stroke="${gC}"/>
-        <line x1="${PL}" y1="${H - PB}" x2="${W - PR}" y2="${H - PB}" stroke="${gC}"/>
+        <defs><linearGradient id="mUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${uC}" stop-opacity="0.24"/><stop offset="100%" stop-color="${uC}" stop-opacity="0"/></linearGradient>
+        <linearGradient id="mDn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${dC}" stop-opacity="0"/><stop offset="100%" stop-color="${dC}" stop-opacity="0.24"/></linearGradient>
+        <clipPath id="mcUp"><rect x="0" y="0" width="${W}" height="${Math.max(0, zy).toFixed(1)}"/></clipPath>
+        <clipPath id="mcDn"><rect x="0" y="${zy.toFixed(1)}" width="${W}" height="${Math.max(0, H - zy).toFixed(1)}"/></clipPath></defs>
+        <line x1="${PL}" y1="${PT}" x2="${W - PR}" y2="${PT}" stroke="${gC}"/><line x1="${PL}" y1="${H - PB}" x2="${W - PR}" y2="${H - PB}" stroke="${gC}"/>
         <line x1="${PL}" y1="${zy.toFixed(1)}" x2="${W - PR}" y2="${zy.toFixed(1)}" stroke="${zC}" stroke-dasharray="4 4"/>
         <text x="${PL - 8}" y="${PT + 4}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(max, s.currency)}</text>
         <text x="${PL - 8}" y="${zy + 4}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${s.currency === "USD" ? "$0" : "₹0"}</text>
         <text x="${PL - 8}" y="${H - PB + 4}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(min, s.currency)}</text>
-        <path d="${dA}" fill="url(#mUp)" clip-path="url(#mcUp)"/>
-        <path d="${dA}" fill="url(#mDn)" clip-path="url(#mcDn)"/>
+        <path d="${dL} L${sx(values.length - 1).toFixed(1)},${zy.toFixed(1)} L${sx(0).toFixed(1)},${zy.toFixed(1)} Z" fill="url(#mUp)" clip-path="url(#mcUp)"/>
+        <path d="${dL} L${sx(values.length - 1).toFixed(1)},${zy.toFixed(1)} L${sx(0).toFixed(1)},${zy.toFixed(1)} Z" fill="url(#mDn)" clip-path="url(#mcDn)"/>
         <path d="${dL}" fill="none" stroke="${uC}" stroke-width="2" stroke-linejoin="round" clip-path="url(#mcUp)"/>
         <path d="${dL}" fill="none" stroke="${dC}" stroke-width="2" stroke-linejoin="round" clip-path="url(#mcDn)"/>
         <circle cx="${sx(values.length - 1).toFixed(1)}" cy="${sy(values.at(-1)).toFixed(1)}" r="4" fill="${values.at(-1) >= 0 ? uC : dC}"/>
@@ -1791,37 +1195,16 @@
     function renderTodayTable() {
       const s = state.byId[state.activeId]; if (!s) return;
       const lv = state.liveState[s.id] || { positions: [] };
-      let rows = (lv.positions || []).slice();
-      let note = `${s.code} · Live session feed`;
-      if (!rows.length && s.recent_sessions && s.recent_sessions[0]) {
-        const lat = s.recent_sessions[0];
-        rows = lat.positions.map(p => ({ ...p, status: "closed", ltp: p.exit_price }));
-        note = `Latest recorded session (${lat.date}) · Market standby`;
-      }
+      let rows = (lv.positions || []).slice(), note = `${s.code} · Live session feed`;
+      if (!rows.length && s.recent_sessions && s.recent_sessions[0]) { const lat = s.recent_sessions[0]; rows = lat.positions.map(p => ({ ...p, status: "closed", ltp: p.exit_price })); note = `Latest recorded session (${lat.date}) · Market standby`; }
       const filtered = rows.filter(p => state.todayFilter === "all" || p.status === state.todayFilter);
       document.getElementById("todayMeta").textContent = note;
       const tb = document.getElementById("todayBody");
-      if (!filtered.length) {
-        tb.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px 16px;color:var(--d-tx3);">No ${state.todayFilter === "all" ? "" : state.todayFilter + " "}legs recorded yet. Desk armed and waiting.</td></tr>`;
-        return;
-      }
+      if (!filtered.length) { tb.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px 16px;color:var(--d-tx3);">No ${state.todayFilter === "all" ? "" : state.todayFilter + " "}legs recorded yet.</td></tr>`; return; }
       tb.innerHTML = filtered.map((p, i) => {
-        const side = String(p.order_type || "SELL").toUpperCase(), isBuy = side === "BUY";
-        const pxOut = p.exit_price != null ? p.exit_price : p.ltp;
-        const spotOut = p.spot_at_exit != null ? Number(p.spot_at_exit).toFixed(1) : "—";
+        const side = String(p.order_type || "SELL").toUpperCase(), buy = side === "BUY", pxOut = p.exit_price != null ? p.exit_price : p.ltp, spotOut = p.spot_at_exit != null ? Number(p.spot_at_exit).toFixed(1) : "—";
         const er = p.status === "open" ? "Open Position" : (p.exit_reason || (Number(p.pnl) >= 0 ? "Profit Exit" : "Risk Exit"));
-        return `<tr>
-          <td class="num" style="color:var(--d-tx3);">${String(i + 1).padStart(2, "0")}</td>
-          <td class="inst">${esc(p.instrument)}</td>
-          <td class="num">${esc(p.expiry || "—")}</td>
-          <td><span class="stag ${isBuy ? "buy" : "sell"}">${side}</span></td>
-          <td class="r num">${esc(p.qty)}</td>
-          <td class="r num">${fmtMoney(p.entry_price, s.currency, 2)}</td>
-          <td class="r num">${pxOut != null ? fmtMoney(pxOut, s.currency, 2) : "—"}</td>
-          <td class="r num" style="color:var(--d-tx3);">${Number(p.spot_at_entry || 0).toFixed(1)} / ${spotOut}</td>
-          <td class="r num ${tone(p.pnl)}"><strong>${fmtSigned(p.pnl, s.currency, 2)}</strong></td>
-          <td>${renderExitPill(er)}</td>
-        </tr>`;
+        return `<tr><td class="num" style="color:var(--d-tx3);">${String(i + 1).padStart(2, "0")}</td><td class="inst">${esc(p.instrument)}</td><td class="num">${esc(p.expiry || "—")}</td><td><span class="stag ${buy ? "buy" : "sell"}">${side}</span></td><td class="r num">${esc(p.qty)}</td><td class="r num">${fmtMoney(p.entry_price, s.currency, 2)}</td><td class="r num">${pxOut != null ? fmtMoney(pxOut, s.currency, 2) : "—"}</td><td class="r num" style="color:var(--d-tx3);">${Number(p.spot_at_entry || 0).toFixed(1)} / ${spotOut}</td><td class="r num ${tone(p.pnl)}"><strong>${fmtSigned(p.pnl, s.currency, 2)}</strong></td><td>${renderExitPill(er)}</td></tr>`;
       }).join("");
     }
 
@@ -1832,63 +1215,35 @@
       document.getElementById("curveSpanBadge").textContent = s.has_csv ? `${s.stats.date_from} → ${s.stats.date_to}` : "Paper Mode";
       document.getElementById("curveSessionsBadge").textContent = s.has_csv ? `${s.stats.sessions} Sessions · ${s.stats.trades.toLocaleString("en-IN")} Legs` : "Live Tracking";
       document.getElementById("exitDistMini").textContent = Object.entries(s.stats.exit_reasons || {}).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join("  ·  ");
+      const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), bgC = cssVar("--d-surface", "#0f1626"), emC = cssVar("--d-em", "#10b981"), rdC = cssVar("--d-rd", "#fb7185");
+      if (!s.has_csv || !s.equity_curve.length) { eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Paper incubation bot — historical curve publishes after full Lakehouse audit.</text>`; ddSvg.innerHTML = ""; document.getElementById("heatmapGrid").innerHTML = `<div style="grid-column:1/-1;color:var(--d-tx3);padding:10px 0;font-size:12px;">Monthly matrix activates once multi-month verified history is available.</div>`; return; }
 
-      const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)");
-      const mC = cssVar("--d-tx3", "#64748b"), bgC = cssVar("--d-surface", "#0f1626");
-      const emC = cssVar("--d-em", "#10b981"), rdC = cssVar("--d-rd", "#fb7185");
-
-      if (!s.has_csv || !s.equity_curve.length) {
-        eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Paper incubation bot — historical curve publishes after full Lakehouse audit.</text>`;
-        ddSvg.innerHTML = "";
-        document.getElementById("heatmapGrid").innerHTML = `<div style="grid-column:1/-1;color:var(--d-tx3);padding:10px 0;font-size:12px;">Monthly matrix activates once multi-month verified history is available.</div>`;
-        return;
-      }
-
-      const eq = s.equity_curve, dd = s.drawdown_curve;
-      const W = 960, PL = 68, PR = 20, EQ_H = 220, EQ_PT = 16, EQ_PB = 24, DD_H = 76, DD_PT = 8, DD_PB = 18;
+      const eq = s.equity_curve, dd = s.drawdown_curve, W = 960, PL = 68, PR = 20, EQ_H = 220, EQ_PT = 16, EQ_PB = 24, DD_H = 76, DD_PT = 8, DD_PB = 18;
       const evs = eq.map(p => Number(p[1])), emin = Math.min(...evs, 0), emax = Math.max(...evs, 100), span = emax - emin || 1;
-      const sx = i => PL + (i / Math.max(1, eq.length - 1)) * (W - PL - PR);
-      const sey = v => EQ_PT + ((emax - v) / span) * (EQ_H - EQ_PT - EQ_PB);
-      const lineC = evs.at(-1) >= 0 ? emC : rdC;
-      const dEq = eq.map((p, i) => `${i === 0 ? "M" : "L"}${sx(i).toFixed(1)},${sey(p[1]).toFixed(1)}`).join(" ");
-      const dvs = dd.map(p => Number(p[1])), dmin = Math.min(...dvs, -1);
-      const dsy = v => DD_PT + (v / dmin) * (DD_H - DD_PT - DD_PB);
-      const worst = dvs.indexOf(Math.min(...dvs));
+      const sx = i => PL + (i / Math.max(1, eq.length - 1)) * (W - PL - PR), sey = v => EQ_PT + ((emax - v) / span) * (EQ_H - EQ_PT - EQ_PB), lineC = evs.at(-1) >= 0 ? emC : rdC;
+      const dEq = eq.map((p, i) => `${i === 0 ? "M" : "L"}${sx(i).toFixed(1)},${sey(p[1]).toFixed(1)}`).join(" "), dvs = dd.map(p => Number(p[1])), dmin = Math.min(...dvs, -1), dsy = v => DD_PT + (v / dmin) * (DD_H - DD_PT - DD_PB), worst = dvs.indexOf(Math.min(...dvs));
 
-      eqSvg.innerHTML = `
-        <defs><linearGradient id="eqG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${lineC}" stop-opacity="0.22"/><stop offset="100%" stop-color="${lineC}" stop-opacity="0"/></linearGradient></defs>
-        <line x1="${PL}" y1="${EQ_PT}" x2="${W - PR}" y2="${EQ_PT}" stroke="${gC}"/>
-        <line x1="${PL}" y1="${((EQ_PT + EQ_H - EQ_PB) / 2).toFixed(1)}" x2="${W - PR}" y2="${((EQ_PT + EQ_H - EQ_PB) / 2).toFixed(1)}" stroke="${gC}"/>
-        <line x1="${PL}" y1="${sey(0).toFixed(1)}" x2="${W - PR}" y2="${sey(0).toFixed(1)}" stroke="${zC}" stroke-dasharray="3 3"/>
+      eqSvg.innerHTML = `<defs><linearGradient id="eqG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${lineC}" stop-opacity="0.22"/><stop offset="100%" stop-color="${lineC}" stop-opacity="0"/></linearGradient></defs>
+        <line x1="${PL}" y1="${EQ_PT}" x2="${W - PR}" y2="${EQ_PT}" stroke="${gC}"/><line x1="${PL}" y1="${((EQ_PT + EQ_H - EQ_PB) / 2).toFixed(1)}" x2="${W - PR}" y2="${((EQ_PT + EQ_H - EQ_PB) / 2).toFixed(1)}" stroke="${gC}"/><line x1="${PL}" y1="${sey(0).toFixed(1)}" x2="${W - PR}" y2="${sey(0).toFixed(1)}" stroke="${zC}" stroke-dasharray="3 3"/>
         <text x="${PL - 8}" y="${EQ_PT + 4}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(emax, s.currency)}</text>
         <text x="${PL - 8}" y="${((EQ_PT + EQ_H - EQ_PB) / 2) + 4}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact((emax + emin) / 2, s.currency)}</text>
         <text x="${PL - 8}" y="${EQ_H - EQ_PB + 4}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(emin, s.currency)}</text>
-        <path d="${dEq} L${sx(eq.length - 1).toFixed(1)},${EQ_H - EQ_PB} L${PL},${EQ_H - EQ_PB} Z" fill="url(#eqG)"/>
-        <path d="${dEq}" fill="none" stroke="${lineC}" stroke-width="2.2" stroke-linejoin="round"/>
-        <line class="xhair" id="eqX" x1="0" y1="${EQ_PT}" x2="0" y2="${EQ_H - EQ_PB}" opacity="0"/>
-        <circle id="eqD" cx="0" cy="0" r="4.5" fill="${lineC}" stroke="${bgC}" stroke-width="2" opacity="0"/>
+        <path d="${dEq} L${sx(eq.length - 1).toFixed(1)},${EQ_H - EQ_PB} L${PL},${EQ_H - EQ_PB} Z" fill="url(#eqG)"/><path d="${dEq}" fill="none" stroke="${lineC}" stroke-width="2.2" stroke-linejoin="round"/>
+        <line class="xhair" id="eqX" x1="0" y1="${EQ_PT}" x2="0" y2="${EQ_H - EQ_PB}" opacity="0"/><circle id="eqD" cx="0" cy="0" r="4.5" fill="${lineC}" stroke="${bgC}" stroke-width="2" opacity="0"/>
         <text x="${PL}" y="${EQ_H - 5}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace">${eq[0][0]}</text>
         <text x="${(PL + W - PR) / 2}" y="${EQ_H - 5}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle">${eq[Math.floor(eq.length / 2)][0]}</text>
         <text x="${W - PR}" y="${EQ_H - 5}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${eq.at(-1)[0]}</text>
         <rect id="eqH" x="${PL}" y="0" width="${W - PL - PR}" height="${EQ_H}" fill="transparent" style="cursor:crosshair;"/>`;
-
-      ddSvg.innerHTML = `
-        <line x1="${PL}" y1="${DD_PT}" x2="${W - PR}" y2="${DD_PT}" stroke="${zC}"/>
-        <line x1="${PL}" y1="${DD_H - DD_PB}" x2="${W - PR}" y2="${DD_H - DD_PB}" stroke="${gC}" stroke-dasharray="3 3"/>
-        <text x="${PL - 8}" y="${DD_PT + 4}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">0%</text>
-        <text x="${PL - 8}" y="${DD_H - DD_PB + 4}" fill="${rdC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${dmin.toFixed(1)}%</text>
+      ddSvg.innerHTML = `<line x1="${PL}" y1="${DD_PT}" x2="${W - PR}" y2="${DD_PT}" stroke="${zC}"/><line x1="${PL}" y1="${DD_H - DD_PB}" x2="${W - PR}" y2="${DD_H - DD_PB}" stroke="${gC}" stroke-dasharray="3 3"/>
+        <text x="${PL - 8}" y="${DD_PT + 4}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">0%</text><text x="${PL - 8}" y="${DD_H - DD_PB + 4}" fill="${rdC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${dmin.toFixed(1)}%</text>
         <path d="M${PL},${DD_PT} ${dd.map((p, i) => `L${sx(i).toFixed(1)},${dsy(p[1]).toFixed(1)}`).join(" ")} L${sx(dd.length - 1).toFixed(1)},${DD_PT} Z" fill="${rdC}" fill-opacity="0.20"/>
         <path d="${dd.map((p, i) => `${i === 0 ? "M" : "L"}${sx(i).toFixed(1)},${dsy(p[1]).toFixed(1)}`).join(" ")}" fill="none" stroke="${rdC}" stroke-width="1.2"/>
         <circle cx="${sx(worst).toFixed(1)}" cy="${dsy(dvs[worst]).toFixed(1)}" r="3.2" fill="${rdC}"/>
         <text x="${Math.min(W - 92, sx(worst) + 8).toFixed(1)}" y="${Math.min(DD_H - 4, dsy(dvs[worst]) + 11).toFixed(1)}" fill="${rdC}" font-size="9.5" font-family="JetBrains Mono, monospace">Max DD ${dvs[worst].toFixed(1)}%</text>
-        <line class="xhair" id="ddX" x1="0" y1="${DD_PT}" x2="0" y2="${DD_H - DD_PB}" opacity="0"/>
-        <circle id="ddD" cx="0" cy="0" r="3.5" fill="${rdC}" stroke="${bgC}" stroke-width="1.5" opacity="0"/>
+        <line class="xhair" id="ddX" x1="0" y1="${DD_PT}" x2="0" y2="${DD_H - DD_PB}" opacity="0"/><circle id="ddD" cx="0" cy="0" r="3.5" fill="${rdC}" stroke="${bgC}" stroke-width="1.5" opacity="0"/>
         <rect id="ddH" x="${PL}" y="0" width="${W - PL - PR}" height="${DD_H}" fill="transparent" style="cursor:crosshair;"/>`;
-
       const mv = (e, svg) => {
-        const r = svg.getBoundingClientRect();
-        const t = Math.max(0, Math.min(1, (((e.clientX - r.left) / r.width) * W - PL) / (W - PL - PR)));
-        const idx = Math.round(t * (eq.length - 1)), cx = sx(idx);
+        const r = svg.getBoundingClientRect(), t = Math.max(0, Math.min(1, (((e.clientX - r.left) / r.width) * W - PL) / (W - PL - PR))), idx = Math.round(t * (eq.length - 1)), cx = sx(idx);
         ["eqX", "ddX"].forEach(id => { const el = document.getElementById(id); if (el) { el.setAttribute("x1", cx); el.setAttribute("x2", cx); el.setAttribute("opacity", "1"); } });
         const ed = document.getElementById("eqD"), ddd = document.getElementById("ddD");
         if (ed) { ed.setAttribute("cx", cx); ed.setAttribute("cy", sey(eq[idx][1])); ed.setAttribute("opacity", "1"); }
@@ -1899,11 +1254,8 @@
         tip.classList.add("show");
       };
       const lvFn = () => { ["eqX", "eqD", "ddX", "ddD"].forEach(id => document.getElementById(id)?.setAttribute("opacity", "0")); tip.classList.remove("show"); };
-      document.getElementById("eqH")?.addEventListener("pointermove", e => mv(e, eqSvg));
-      document.getElementById("eqH")?.addEventListener("pointerleave", lvFn);
-      document.getElementById("ddH")?.addEventListener("pointermove", e => mv(e, ddSvg));
-      document.getElementById("ddH")?.addEventListener("pointerleave", lvFn);
-
+      document.getElementById("eqH")?.addEventListener("pointermove", e => mv(e, eqSvg)); document.getElementById("eqH")?.addEventListener("pointerleave", lvFn);
+      document.getElementById("ddH")?.addEventListener("pointermove", e => mv(e, ddSvg)); document.getElementById("ddH")?.addEventListener("pointerleave", lvFn);
       renderHeatmap(s);
     }
 
@@ -1919,12 +1271,7 @@
         for (let mi = 1; mi <= 12; mi++) {
           const ym = `${y}-${String(mi).padStart(2, "0")}`, r = byYm[ym];
           if (!r) h += `<div class="cell empty">—</div>`;
-          else {
-            fy += Number(r.pnl || 0);
-            const a = Math.min(light ? 0.36 : 0.62, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.28 : 0.48));
-            const bg = r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`;
-            h += `<div class="cell" style="background:${bg};" title="${ym}: ${fmtSigned(r.pnl, s.currency)} · ${r.days} sessions · ${r.days ? Math.round(r.wins / r.days * 100) : 0}% WR">${fmtCompact(r.pnl, s.currency)}</div>`;
-          }
+          else { fy += Number(r.pnl || 0); const a = Math.min(light ? 0.36 : 0.62, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.28 : 0.48)); h += `<div class="cell" style="background:${r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`};" title="${ym}: ${fmtSigned(r.pnl, s.currency)} · ${r.days} sessions · ${r.days ? Math.round(r.wins / r.days * 100) : 0}% WR">${fmtCompact(r.pnl, s.currency)}</div>`; }
         }
         h += `<div class="cell fy ${tone(fy)}">${fmtCompact(fy, s.currency)}</div>`;
       });
@@ -1932,57 +1279,21 @@
     }
 
     function renderDayRow(sess, openDef, cur) {
-      const legs = (sess.positions || []).map(p => {
-        const buy = String(p.order_type || "SELL").toUpperCase() === "BUY";
-        return `<tr>
-          <td class="inst">${esc(p.instrument)}</td>
-          <td><span class="stag ${buy ? "buy" : "sell"}">${buy ? "BUY" : "SELL"}</span></td>
-          <td class="r num">${esc(p.qty)}</td>
-          <td class="r num">${fmtMoney(p.entry_price, cur, 2)}</td>
-          <td class="r num">${fmtMoney(p.exit_price, cur, 2)}</td>
-          <td class="r num ${tone(p.pnl)}"><strong>${fmtSigned(p.pnl, cur, 2)}</strong></td>
-          <td>${renderExitPill(p.exit_reason)}</td>
-        </tr>`;
-      }).join("");
-      return `<div class="day ${openDef ? "open" : ""}">
-        <button type="button" class="day-head" aria-expanded="${openDef}">
-          <span class="day-date">${esc(sess.date)}</span>
-          <span class="day-kind">CSV</span>
-          <span class="day-cap">Cap ${esc(sess.capital_required)}</span>
-          <span>${renderExitPill(sess.exit_reason)}</span>
-          <span class="day-legs">${sess.leg_count}L</span>
-          <span class="day-pnl ${tone(sess.pnl)}">${fmtSigned(sess.pnl, cur, 2)}</span>
-          <span class="day-chev">›</span>
-        </button>
-        <div class="day-body"><div class="day-body-in"><div class="day-body-pad"><div class="twrap"><table class="tbl"><thead><tr><th>Instrument</th><th>Side</th><th class="r">Qty</th><th class="r">Entry Px</th><th class="r">Exit Px</th><th class="r">Gross P&amp;L</th><th>Exit Reason</th></tr></thead><tbody>${legs}</tbody></table></div></div></div></div>
-      </div>`;
+      const legs = (sess.positions || []).map(p => { const buy = String(p.order_type || "SELL").toUpperCase() === "BUY"; return `<tr><td class="inst">${esc(p.instrument)}</td><td><span class="stag ${buy ? "buy" : "sell"}">${buy ? "BUY" : "SELL"}</span></td><td class="r num">${esc(p.qty)}</td><td class="r num">${fmtMoney(p.entry_price, cur, 2)}</td><td class="r num">${fmtMoney(p.exit_price, cur, 2)}</td><td class="r num ${tone(p.pnl)}"><strong>${fmtSigned(p.pnl, cur, 2)}</strong></td><td>${renderExitPill(p.exit_reason)}</td></tr>`; }).join("");
+      return `<div class="day ${openDef ? "open" : ""}"><button type="button" class="day-head" aria-expanded="${openDef}"><span class="day-date">${esc(sess.date)}</span><span class="day-kind">CSV</span><span class="day-cap">Cap ${esc(sess.capital_required)}</span><span>${renderExitPill(sess.exit_reason)}</span><span class="day-legs">${sess.leg_count}L</span><span class="day-pnl ${tone(sess.pnl)}">${fmtSigned(sess.pnl, cur, 2)}</span><span class="day-chev">›</span></button><div class="day-body"><div class="day-body-in"><div class="day-body-pad"><div class="twrap"><table class="tbl"><thead><tr><th>Instrument</th><th>Side</th><th class="r">Qty</th><th class="r">Entry Px</th><th class="r">Exit Px</th><th class="r">Gross P&amp;L</th><th>Exit Reason</th></tr></thead><tbody>${legs}</tbody></table></div></div></div></div></div>`;
     }
 
     async function ensureHistoryLoaded(id) {
       if (state.historyCache[id]) return state.historyCache[id];
       const s = state.byId[id]; if (!s || !s.has_csv) return null;
-      try {
-        const res = await fetch(`/portal_history/${id}.json`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        state.historyCache[id] = json;
-        if (state.activeId === id) renderLedger();
-        return json;
-      } catch { return null; }
+      try { const res = await fetch(`/portal_history/${id}.json`, { cache: "no-store" }); if (!res.ok) throw new Error(); const j = await res.json(); state.historyCache[id] = j; if (state.view === "detail" && state.activeId === id) renderLedger(); return j; } catch { return null; }
     }
 
     function renderLedger() {
       const s = state.byId[state.activeId]; if (!s) return;
-      const free = document.getElementById("freeDaysContainer"), older = document.getElementById("unlockedOlderContainer");
-      const lock = document.getElementById("lockedZone"), rib = document.getElementById("unlockedRibbon");
-      const tools = document.getElementById("unlockedTools"), pager = document.getElementById("ledgerPager");
-
-      if (!s.has_csv) {
-        free.innerHTML = `<div style="padding:28px 18px;text-align:center;color:var(--d-tx3);font-size:12px;">Live paper-incubation bot — historical CSV archive not attached yet.</div>`;
-        older.innerHTML = ""; lock.style.display = "none"; rib.classList.remove("show"); tools.style.display = "none"; pager.style.display = "none"; return;
-      }
+      const free = document.getElementById("freeDaysContainer"), older = document.getElementById("unlockedOlderContainer"), lock = document.getElementById("lockedZone"), rib = document.getElementById("unlockedRibbon"), tools = document.getElementById("unlockedTools"), pager = document.getElementById("ledgerPager");
+      if (!s.has_csv) { free.innerHTML = `<div style="padding:28px 18px;text-align:center;color:var(--d-tx3);font-size:12px;">Live paper-incubation bot — historical CSV archive not attached yet.</div>`; older.innerHTML = ""; lock.style.display = "none"; rib.classList.remove("show"); tools.style.display = "none"; pager.style.display = "none"; return; }
       free.innerHTML = (s.recent_sessions || []).slice(0, 3).map((x, i) => renderDayRow(x, i === 0, s.currency)).join("");
-
       if (state.unlocked[s.id]) {
         lock.style.display = "none"; rib.classList.add("show"); tools.style.display = "flex";
         document.getElementById("unlockedRibbonText").innerHTML = `<i class="fa-solid fa-circle-check"></i> ${esc(s.code)} unlocked · ${s.stats.sessions} verified sessions`;
@@ -1991,25 +1302,16 @@
         const pdfB = document.getElementById("btnDlPdf"), csvB = document.getElementById("btnDlCsv");
         pdfB.style.display = full.pdf_url ? "inline-flex" : "none"; if (full.pdf_url) pdfB.href = full.pdf_url;
         csvB.style.display = full.csv_url ? "inline-flex" : "none"; if (full.csv_url) csvB.href = full.csv_url;
-
         const q = state.ledgerSearch.trim().toLowerCase();
-        const all = (full.sessions || []).slice(3).filter(x => {
-          if (state.ledgerFilter === "win" && x.pnl <= 0) return false;
-          if (state.ledgerFilter === "loss" && x.pnl >= 0) return false;
-          return !q || `${x.iso_date} ${x.date} ${x.exit_reason}`.toLowerCase().includes(q);
-        });
-        const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
-        state.ledgerPage = Math.max(1, Math.min(state.ledgerPage, pages));
+        const all = (full.sessions || []).slice(3).filter(x => (state.ledgerFilter !== "win" || x.pnl > 0) && (state.ledgerFilter !== "loss" || x.pnl < 0) && (!q || `${x.iso_date} ${x.date} ${x.exit_reason}`.toLowerCase().includes(q)));
+        const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE)); state.ledgerPage = Math.max(1, Math.min(state.ledgerPage, pages));
         const st = (state.ledgerPage - 1) * PAGE_SIZE, slice = all.slice(st, st + PAGE_SIZE);
         older.innerHTML = slice.length ? slice.map(x => renderDayRow(x, false, s.currency)).join("") : `<div style="padding:18px;text-align:center;color:var(--d-tx3);font-size:12px;">No matching sessions.</div>`;
-        pager.style.display = "flex";
-        document.getElementById("pagerInfo").textContent = `${all.length ? st + 1 : 0}–${Math.min(st + PAGE_SIZE, all.length)} of ${all.length} · Page ${state.ledgerPage}/${pages}`;
-        document.getElementById("pagerPrev").disabled = state.ledgerPage <= 1;
-        document.getElementById("pagerNext").disabled = state.ledgerPage >= pages;
+        pager.style.display = "flex"; document.getElementById("pagerInfo").textContent = `${all.length ? st + 1 : 0}–${Math.min(st + PAGE_SIZE, all.length)} of ${all.length} · Page ${state.ledgerPage}/${pages}`;
+        document.getElementById("pagerPrev").disabled = state.ledgerPage <= 1; document.getElementById("pagerNext").disabled = state.ledgerPage >= pages;
       } else {
         rib.classList.remove("show"); tools.style.display = "none"; older.innerHTML = ""; pager.style.display = "none"; lock.style.display = "block";
-        document.getElementById("blurRows").innerHTML = (s.locked_preview || []).map((p, i) => `
-          <div class="blur-row"><span>•• Nov 20••</span><span class="bbar" style="width:${52 + (i * 7) % 30}%;"></span><span class="bbar" style="width:${40 + (i * 11) % 44}%;"></span><span class="bbar" style="width:74px;"></span><span style="text-align:right;" class="${p.outcome === "PROFIT" ? "pos" : (p.outcome === "LOSS" ? "neg" : "flat")}">${esc(p.masked_pnl)}</span></div>`).join("");
+        document.getElementById("blurRows").innerHTML = (s.locked_preview || []).map((p, i) => `<div class="blur-row"><span>•• Nov 20••</span><span class="bbar" style="width:${52 + (i * 7) % 30}%;"></span><span class="bbar" style="width:${40 + (i * 11) % 44}%;"></span><span class="bbar" style="width:74px;"></span><span style="text-align:right;" class="${p.outcome === "PROFIT" ? "pos" : (p.outcome === "LOSS" ? "neg" : "flat")}">${esc(p.masked_pnl)}</span></div>`).join("");
         document.getElementById("lockTitle").textContent = `Unlock ${s.code} ${s.name} · ₹99`;
         document.getElementById("lockBody").innerHTML = `Last <strong>3 sessions free</strong>. Unlock all <strong>${s.stats.sessions} verified sessions</strong> (${esc(s.stats.date_from)} → ${esc(s.stats.date_to)}) for <strong>${esc(s.code)}</strong> only.`;
         document.getElementById("btnOpenUnlock").textContent = `Unlock ${s.code} · ₹99 →`;
@@ -2022,75 +1324,79 @@
       document.getElementById("deployTitle").textContent = `Deploy ${s.code}`;
       document.getElementById("deployCodeBadge").textContent = s.code;
       document.getElementById("meterPrice").textContent = `₹${s.monthly_license.toLocaleString("en-IN")} / mo`;
-
-      const cL = s.complexity_score || 1, cEl = document.getElementById("segComplexity");
-      cEl.dataset.l = String(cL); cEl.dataset.tone = cL === 3 ? "amber" : "";
-      document.getElementById("valComplexity").textContent = s.complexity;
-
-      const lL = s.base_lots >= 3 ? 3 : (s.base_lots === 2 ? 2 : 1);
-      document.getElementById("segLots").dataset.l = String(lL);
-      document.getElementById("valLots").textContent = `${s.base_lots} Lot${s.base_lots > 1 ? "s" : ""}`;
-
-      const dd = s.has_csv ? s.stats.max_dd_pct : 15, dL = dd <= 10 ? 3 : (dd <= 22 ? 2 : 1), dEl = document.getElementById("segDD");
-      dEl.dataset.l = String(dL); dEl.dataset.tone = dL === 3 ? "up" : "";
-      document.getElementById("valDD").textContent = s.has_csv ? `${dd.toFixed(1)}%` : "Paper";
-
+      const cL = s.complexity_score || 1, cEl = document.getElementById("segComplexity"); cEl.dataset.l = String(cL); cEl.dataset.tone = cL === 3 ? "amber" : ""; document.getElementById("valComplexity").textContent = s.complexity;
+      document.getElementById("segLots").dataset.l = String(s.base_lots >= 3 ? 3 : (s.base_lots === 2 ? 2 : 1)); document.getElementById("valLots").textContent = `${s.base_lots} Lot${s.base_lots > 1 ? "s" : ""}`;
+      const dd = s.has_csv ? s.stats.max_dd_pct : 15, dL = dd <= 10 ? 3 : (dd <= 22 ? 2 : 1), dEl = document.getElementById("segDD"); dEl.dataset.l = String(dL); dEl.dataset.tone = dL === 3 ? "up" : ""; document.getElementById("valDD").textContent = s.has_csv ? `${dd.toFixed(1)}%` : "Paper";
       document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === state.mode));
       document.querySelectorAll("[data-slot]").forEach(b => b.classList.toggle("active", (b.dataset.slot === "first") === state.firstStrategy));
-      document.getElementById("liveLotsBlock").style.display = inv.isPaper ? "none" : "block";
-      document.getElementById("liveInfraBlock").style.display = inv.isPaper ? "none" : "block";
-
-      document.getElementById("lotNum").textContent = state.lots;
-      document.getElementById("lotWord").textContent = state.lots === 1 ? "Lot" : "Lots";
-      document.getElementById("lotMinus").disabled = state.lots <= 1;
-      document.getElementById("lotPlus").disabled = state.lots >= 10;
+      document.getElementById("liveLotsBlock").style.display = inv.isPaper ? "none" : "block"; document.getElementById("liveInfraBlock").style.display = inv.isPaper ? "none" : "block";
+      document.getElementById("lotNum").textContent = state.lots; document.getElementById("lotWord").textContent = state.lots === 1 ? "Lot" : "Lots";
+      document.getElementById("lotMinus").disabled = state.lots <= 1; document.getElementById("lotPlus").disabled = state.lots >= 10;
       document.getElementById("lotSub").textContent = inv.extraLots > 0 ? `+${inv.extraLots} extra × ₹500/mo` : "Covered in base license";
-
-      const rows = inv.isPaper
-        ? [
-            `<div class="inv-l"><span>Paper Execution Mode (${esc(s.code)})</span><b>₹1,000</b></div>`,
-            inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "",
-            `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`,
-          ]
-        : [
-            `<div class="inv-l"><span>Strategy License · ${esc(s.code)}</span><b>₹${inv.lic.toLocaleString("en-IN")}</b></div>`,
-            inv.extraCost ? `<div class="inv-l"><span>Extra lots (${inv.extraLots} × ₹500)</span><b>₹${inv.extraCost.toLocaleString("en-IN")}</b></div>` : "",
-            `<div class="inv-l"><span>VPS &amp; Monitoring (${state.firstStrategy ? "1st strategy" : "Add-on"})</span><b>₹${inv.infra.toLocaleString("en-IN")}</b></div>`,
-            inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "",
-            `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`,
-          ];
-      document.getElementById("invoiceBox").innerHTML = rows.join("");
+      document.getElementById("invoiceBox").innerHTML = (inv.isPaper
+        ? [`<div class="inv-l"><span>Paper Execution Mode (${esc(s.code)})</span><b>₹1,000</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`]
+        : [`<div class="inv-l"><span>Strategy License · ${esc(s.code)}</span><b>₹${inv.lic.toLocaleString("en-IN")}</b></div>`, inv.extraCost ? `<div class="inv-l"><span>Extra lots (${inv.extraLots} × ₹500)</span><b>₹${inv.extraCost.toLocaleString("en-IN")}</b></div>` : "", `<div class="inv-l"><span>VPS &amp; Monitoring (${state.firstStrategy ? "1st strategy" : "Add-on"})</span><b>₹${inv.infra.toLocaleString("en-IN")}</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`]).join("");
       document.getElementById("btnStartDeployPay").textContent = `Pay ₹${inv.total.toLocaleString("en-IN")} & Deploy ${s.code} →`;
     }
 
-    function renderAll() { renderTicker(); renderRail(); renderHero(); renderTodayTable(); renderAnalytics(); renderLedger(); renderConfigurator(); }
+    function renderDetailAll() { renderHero(); renderTodayTable(); renderAnalytics(); renderLedger(); renderConfigurator(); }
 
-    function selectStrategy(id) {
+    /* Payment helpers */
+    async function loadRazorpaySdk() {
+      if (window.Razorpay) return true;
+      return new Promise(res => { const s = document.createElement("script"); s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); });
+    }
+    async function unlockStrategyNow(id, ref) {
       const s = state.byId[id]; if (!s) return;
-      state.activeId = id; state.ledgerPage = 1; state.ledgerFilter = "all"; state.ledgerSearch = "";
-      document.getElementById("ledgerSearch").value = "";
-      document.querySelectorAll("#ledgerFilter button").forEach(b => b.classList.toggle("active", b.dataset.lf === "all"));
-      const mkt = isIndia(s) ? "india" : "crypto";
-      if (state.activeMarket !== mkt) {
-        state.activeMarket = mkt;
-        document.querySelectorAll(".mtab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.mkt === mkt)));
+      state.unlocked[id] = { ref: ref || "razorpay", at: new Date().toISOString().slice(0, 10) }; saveUnlocked();
+      openStrategyDetail(id, false);
+      await ensureHistoryLoaded(id);
+      renderLedger(); renderConfigurator(); renderHero();
+      showToast(`${s.code} unlocked · ${s.stats.sessions} sessions open · ₹99 credit applied`);
+      document.getElementById("history")?.scrollIntoView({ behavior: "smooth" });
+    }
+    function openUnlockModal() {
+      const s = state.byId[state.activeId]; if (!s) return;
+      document.getElementById("uTitle").textContent = `Unlock ${s.code} · ₹99`;
+      document.getElementById("uDesc").textContent = `All ${s.stats.sessions} verified sessions (${s.stats.date_from} → ${s.stats.date_to}), exit reasons, PDF & CSV for ${s.name}. 100% credited on deployment.`;
+      document.getElementById("uNote").textContent = `${s.code} Archive`;
+      document.getElementById("unlockRefInput").value = ""; document.getElementById("unlockErr").style.display = "none";
+      document.getElementById("unlockDialog").showModal();
+    }
+    function openDeployModal(ref = "") {
+      const s = state.byId[state.activeId]; if (!s) return;
+      const inv = computeInvoice(s);
+      document.getElementById("dTitle").textContent = `Deploy ${s.code} — ₹${inv.total.toLocaleString("en-IN")}`;
+      document.getElementById("dSummary").textContent = `${s.name} · ${inv.isPaper ? "Paper Mode" : `Live · ${state.lots} lot(s)`}${inv.credit ? " · includes −₹99 credit" : ""}.`;
+      document.getElementById("dCopyLabel").textContent = `Amount: ₹${inv.total.toLocaleString("en-IN")} · ${s.code}`;
+      document.getElementById("deployRefInput").value = ref;
+      document.getElementById("btnSendDeployWa").href = buildDeployWaUrl(s, ref);
+      document.getElementById("deployDialog").showModal();
+    }
+    async function launchPayment(purpose) {
+      const s = state.byId[state.activeId]; if (!s) return;
+      const isU = purpose === "unlock", amt = isU ? 99 : computeInvoice(s).total;
+      if (RAZORPAY_CONFIG.keyId && await loadRazorpaySdk()) {
+        new window.Razorpay({
+          key: RAZORPAY_CONFIG.keyId, amount: amt * 100, currency: "INR", name: "STRATEXA",
+          description: isU ? `${s.code} Historical Archive` : `${s.code} Deployment (${state.mode})`,
+          notes: { strategy_id: s.id, strategy_code: s.code, purpose }, theme: { color: "#10b981" },
+          handler: async r => {
+            const pid = r.razorpay_payment_id || "";
+            if (isU) { document.getElementById("unlockDialog").close(); await unlockStrategyNow(s.id, pid); }
+            else { document.getElementById("deployRefInput").value = pid; const wa = buildDeployWaUrl(s, pid); document.getElementById("btnSendDeployWa").href = wa; window.open(wa, "_blank", "noopener,noreferrer"); }
+          },
+        }).open();
+        return;
       }
-      if (state.unlocked[id]) ensureHistoryLoaded(id);
-      renderRail(); renderHero(); renderTodayTable(); renderAnalytics(); renderLedger(); renderConfigurator();
+      const url = (isU ? RAZORPAY_CONFIG.unlockLinks : RAZORPAY_CONFIG.deployLinks)[s.id] || RAZORPAY_CONFIG.fallbackUrl;
+      window.open(url, "_blank", "noopener,noreferrer");
+      showToast(isU ? `Pay ₹99 on Razorpay, then enter Payment ID to unlock ${s.code}` : `Pay ₹${amt.toLocaleString("en-IN")}, then tap WhatsApp to confirm`);
     }
 
-    async function syncLiveFeed() {
-      const eps = ["https://dashboard.stratexa.in/api/status", "https://anand.stratexa.in/api/status"];
-      let d = null;
-      for (const ep of eps) {
-        try {
-          const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), 2200);
-          const r = await fetch(ep, { signal: ctrl.signal, cache: "no-store", mode: "cors" });
-          clearTimeout(tid);
-          if (r.ok) { d = await r.json(); break; }
-        } catch {}
-      }
-      if (!d) { state.liveConnected = false; return; }
+    /* Live data ingestion from global live-ticker.js (zero duplicate polling!) */
+    function ingestLivePayload(d) {
+      if (!d) return;
       state.liveConnected = true;
       const todayIso = /^\d{4}-\d{2}-\d{2}$/.test(String(d.last_update || "").slice(0, 10)) ? String(d.last_update).slice(0, 10) : new Date().toISOString().slice(0, 10);
       const map = { strat_1:"strategy_1", strat_2:"strategy_2", strat_3:"strategy_3", strat_4a:"strategy_4a", strat_4b:"strategy_4b", strat_5:"strategy_5", strat_6:"strategy_6", strat_7:"strategy_7", strat_7b:"strategy_8", strat_8:"strategy_9", strat_9:"strategy_10", strat_10:"strategy_11", strat_11:"strategy_12", strat_btc:"strategy_btc" };
@@ -2111,20 +1417,90 @@
           state.liveState[id] = { realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
         });
       }
-      renderTicker(); renderHero(); renderTodayTable();
+      if (state.view === "grid") renderMarketplaceGrid();
+      else { renderHero(); renderTodayTable(); }
+    }
+    window.addEventListener("sx:live-data", e => ingestLivePayload(e.detail));
+
+    function initSiteChrome() {
+      const btn = document.getElementById("theme-toggle-btn");
+      const updateIcon = () => { const cur = document.documentElement.getAttribute("data-theme") || "dark"; btn.innerHTML = cur === "dark" ? '<i class="fa-regular fa-sun"></i>' : '<i class="fa-regular fa-moon"></i>'; };
+      updateIcon();
+      btn.addEventListener("click", () => {
+        const next = (document.documentElement.getAttribute("data-theme") || "dark") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next); localStorage.setItem("theme", next); updateIcon();
+        if (state.view === "detail") { renderHero(); renderAnalytics(); }
+      });
+      const nt = document.getElementById("nav-toggle"), nm = document.getElementById("nav-menu");
+      nt?.addEventListener("click", () => { nm?.classList.toggle("active"); nt.classList.toggle("active"); });
+      const hdr = document.getElementById("main-header");
+      const syncNavH = () => { if (hdr) document.documentElement.style.setProperty("--nav-h", `${hdr.offsetHeight}px`); };
+      syncNavH(); window.addEventListener("resize", syncNavH, { passive: true }); window.addEventListener("load", syncNavH, { once: true });
+      window.addEventListener("scroll", () => hdr?.classList.toggle("scrolled", window.scrollY > 20), { passive: true });
+    }
+
+    async function bootstrap() {
+      initSiteChrome();
+      try {
+        const res = await fetch("/portal_summary.json", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.strategies = data.strategies || [];
+        state.strategies.forEach(s => { state.byId[s.id] = s; });
+
+        document.getElementById("cntIndia").textContent = state.strategies.filter(isIndia).length;
+        document.getElementById("cntCrypto").textContent = state.strategies.filter(s => !isIndia(s)).length;
+        document.getElementById("quickSelect").innerHTML = state.strategies.map(s => `<option value="${s.id}">${esc(s.code)} — ${esc(s.name)}</option>`).join("");
+
+        const params = new URLSearchParams(window.location.search);
+        const deepId = params.get("strategy") || params.get("unlock") || params.get("unlocked") || params.get("deploy_paid");
+        const payId = params.get("razorpay_payment_id") || params.get("payment_id") || params.get("ref") || "";
+
+        if ((params.get("unlock") || params.get("unlocked")) && state.byId[deepId]) {
+          await unlockStrategyNow(deepId, payId || "razorpay_redirect");
+          window.history.replaceState({ view: "detail", id: deepId }, "", `/portal.html?strategy=${encodeURIComponent(deepId)}`);
+        } else if (params.get("deploy_paid") && state.byId[deepId]) {
+          openStrategyDetail(deepId, false);
+          openDeployModal(payId);
+          window.history.replaceState({ view: "detail", id: deepId }, "", `/portal.html?strategy=${encodeURIComponent(deepId)}`);
+        } else if (deepId && state.byId[deepId]) {
+          openStrategyDetail(deepId, false);
+        } else {
+          renderMarketplaceGrid();
+        }
+      } catch (err) {
+        document.getElementById("mpGrid").innerHTML = `<div class="panel panel-pad" style="grid-column:1/-1;text-align:center;color:var(--d-rd);">Could not load portal_summary.json (${esc(err.message)}).</div>`;
+      }
     }
 
     /* Events */
-    document.querySelectorAll(".mtab").forEach(btn => btn.addEventListener("click", () => {
-      state.activeMarket = btn.dataset.mkt;
-      document.querySelectorAll(".mtab").forEach(t => t.setAttribute("aria-selected", String(t === btn)));
-      const first = state.strategies.find(s => (state.activeMarket === "india") === isIndia(s));
-      if (first && ((state.activeMarket === "india") !== isIndia(state.byId[state.activeId]))) selectStrategy(first.id);
-      else renderRail();
+    document.querySelectorAll(".mtab").forEach(b => b.addEventListener("click", () => {
+      state.activeMarket = b.dataset.mkt;
+      document.querySelectorAll(".mtab").forEach(t => t.setAttribute("aria-selected", String(t === b)));
+      renderMarketplaceGrid();
     }));
-    document.getElementById("railSearch").addEventListener("input", e => { state.search = e.target.value; renderRail(); });
-    document.getElementById("railList").addEventListener("click", e => { const r = e.target.closest(".srow"); if (r?.dataset.id) selectStrategy(r.dataset.id); });
-    document.getElementById("tickerTrack").addEventListener("click", e => { const b = e.target.closest(".titem"); if (b?.dataset.id) selectStrategy(b.dataset.id); });
+    document.getElementById("mpSearch").addEventListener("input", e => { state.search = e.target.value; renderMarketplaceGrid(); });
+    document.getElementById("mpSort").addEventListener("change", e => { state.sort = e.target.value; renderMarketplaceGrid(); });
+    document.getElementById("mpGrid").addEventListener("click", e => { const c = e.target.closest(".mcard[data-open]"); if (c) openStrategyDetail(c.dataset.open, true); });
+
+    document.getElementById("btnBackToMarket").addEventListener("click", () => showGridView(true));
+    document.getElementById("quickSelect").addEventListener("change", e => openStrategyDetail(e.target.value, true));
+    document.getElementById("btnPrevStrat").addEventListener("click", () => {
+      const i = state.strategies.findIndex(s => s.id === state.activeId);
+      const next = state.strategies[(i - 1 + state.strategies.length) % state.strategies.length];
+      if (next) openStrategyDetail(next.id, true);
+    });
+    document.getElementById("btnNextStrat").addEventListener("click", () => {
+      const i = state.strategies.findIndex(s => s.id === state.activeId);
+      const next = state.strategies[(i + 1) % state.strategies.length];
+      if (next) openStrategyDetail(next.id, true);
+    });
+    window.addEventListener("popstate", () => {
+      const id = new URLSearchParams(window.location.search).get("strategy");
+      if (id && state.byId[id]) openStrategyDetail(id, false);
+      else showGridView(false);
+    });
+
     document.getElementById("todayFilters").addEventListener("click", e => {
       const b = e.target.closest("button[data-f]"); if (!b) return;
       state.todayFilter = b.dataset.f;
@@ -2147,32 +1523,21 @@
     document.getElementById("pagerPrev").addEventListener("click", () => { state.ledgerPage--; renderLedger(); });
     document.getElementById("pagerNext").addEventListener("click", () => { state.ledgerPage++; renderLedger(); });
 
-    // Payment & Modal bindings
     document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.close)?.close()));
     document.querySelectorAll("dialog.pmodal").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
     document.getElementById("btnOpenUnlock").addEventListener("click", openUnlockModal);
     document.getElementById("btnPayUnlock").addEventListener("click", () => launchPayment("unlock"));
     document.getElementById("btnCopyUnlock").addEventListener("click", () => { navigator.clipboard?.writeText(`${state.byId[state.activeId].code} Archive - Rs 99`).catch(() => {}); showToast("Copied payment note!"); });
     document.getElementById("btnConfirmUnlock").addEventListener("click", async () => {
-      const ref = document.getElementById("unlockRefInput").value.trim();
-      const err = document.getElementById("unlockErr");
+      const ref = document.getElementById("unlockRefInput").value.trim(), err = document.getElementById("unlockErr");
       if (ref.length < 6) { err.style.display = "block"; return; }
-      err.style.display = "none";
-      document.getElementById("unlockDialog").close();
+      err.style.display = "none"; document.getElementById("unlockDialog").close();
       await unlockStrategyNow(state.activeId, ref);
     });
-
     document.getElementById("btnStartDeployPay").addEventListener("click", () => openDeployModal());
     document.getElementById("btnLaunchDeployPay").addEventListener("click", () => launchPayment("deploy"));
-    document.getElementById("btnCopyDeployAmt").addEventListener("click", () => {
-      const s = state.byId[state.activeId], inv = computeInvoice(s);
-      navigator.clipboard?.writeText(String(inv.total)).catch(() => {});
-      showToast(`Copied amount ₹${inv.total.toLocaleString("en-IN")}`);
-    });
-    document.getElementById("deployRefInput").addEventListener("input", e => {
-      document.getElementById("btnSendDeployWa").href = buildDeployWaUrl(state.byId[state.activeId], e.target.value.trim());
-    });
-
+    document.getElementById("btnCopyDeployAmt").addEventListener("click", () => { const inv = computeInvoice(state.byId[state.activeId]); navigator.clipboard?.writeText(String(inv.total)).catch(() => {}); showToast(`Copied amount ₹${inv.total.toLocaleString("en-IN")}`); });
+    document.getElementById("deployRefInput").addEventListener("input", e => { document.getElementById("btnSendDeployWa").href = buildDeployWaUrl(state.byId[state.activeId], e.target.value.trim()); });
     document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { state.mode = b.dataset.mode; renderConfigurator(); }));
     document.querySelectorAll("[data-slot]").forEach(b => b.addEventListener("click", () => { state.firstStrategy = b.dataset.slot === "first"; renderConfigurator(); }));
     document.getElementById("lotMinus").addEventListener("click", () => { state.lots = Math.max(1, state.lots - 1); renderConfigurator(); });
