@@ -68,7 +68,20 @@ ops/analytics/admin pages and any seeded client data in them.
   everyone else sees current month free, locked cells/year totals, and a
   locked equity/DD message. Download buttons point at the entitled API.
 
-## Migration to OVH (before merging/deploying this branch)
+## Migration status (2026-12-28 IST)
+
+Migration completed to the OVH private directory: 79 files copied from a
+trusted pre-lockdown source with a SHA-256 manifest, restrictive
+permissions, and the temporary source removed afterwards. Verified:
+`/health/ready` reports private data available; unentitled monthly view
+shows the current IST month only with earlier months locked; an entitled
+test customer could access the full report after a captured test payment.
+Daily local backups include the private data (checksum + restore-integrity
+verified); an off-server backup copy is still required before launch.
+After production deploy, verify direct static URLs for
+history/reports/downloads/billing return 404 on the public site.
+
+## Migration procedure (for reference / re-runs)
 
 1. From a trusted pre-lockdown source tree (or OVH strategy output), transfer
    payloads to OVH over SSH/rsync. Do not commit new private copies to GitHub.
