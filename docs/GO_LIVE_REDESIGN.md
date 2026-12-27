@@ -39,28 +39,41 @@ stop/disable legacy services/crons before enabling OVH live execution to
 prevent duplicate orders.
 
 ## Remaining go-live blockers
-- OVH backend deployed; `api`/`dashboard` DNS + SSL; DB/backups.
+- OVH backend deployed to staging (`api.stratexa.in` DNS-only record added;
+  separate `stratexa-api` service on 127.0.0.1:8010 behind existing Nginx,
+  Let's Encrypt via Certbot — see `backend/deploy/DEPLOY_OVH.md`);
+  `dashboard` DNS/SSL cutover; DB/backups.
 - Google OAuth client ID + authorized origins; email provider + SPF/DKIM/DMARC.
 - Razorpay live keys (server env only) + webhook; final prices/GST details.
-- Hostinger exact scope (domain/DNS/email); launch target/window.
+- Hostinger exact scope (registrar/email; DNS observed in Cloudflare);
+  launch target/window.
 - Public vs customer-only strategies; customer entitlements (3 external
   clients + 1 internal desk); leads destination; legal/pricing sign-off.
 - Rollback: revert GitHub Pages to tagged commit; OVH via systemd/git revert;
   legacy AWS cold standby only.
 
 ## Backend implementation (this branch)
-The OVH API is implemented in `backend/` (FastAPI + SQLite, systemd/Caddy or
-Nginx runbook in `backend/deploy/DEPLOY_OVH.md`): auth/sessions, Google
-verification when configured, Razorpay order/verify/webhook with idempotency,
-₹99 entitlements, gated monthly/full reports, entitled live proxy, leads and
-admin basics, with tests in `backend/tests/`. It is not deployed; OVH access,
-DNS/SSL, Google/email/Razorpay configuration and private report-data
-relocation remain go-live blockers.
+The OVH API is implemented in `backend/` (FastAPI + SQLite; staging runbook
+in `backend/deploy/DEPLOY_OVH.md`): auth/sessions, Google verification when
+configured, Razorpay order/verify/webhook with idempotency, ₹99
+entitlements, gated monthly/full reports, entitled live proxy, leads and
+admin basics, with tests in `backend/tests/`. Staging decisions for the
+actual OVH host (Ubuntu 26.04, Python 3.14.4): separate `stratexa-api`
+systemd service with its own venv on 127.0.0.1:8010 (8000 belongs to the
+existing `anand_dashboard.service`; all `anand_*` services and the existing
+Nginx default site stay untouched), new Nginx server block for
+`api.stratexa.in`, Let's Encrypt via Certbot while DNS-only, optional
+Cloudflare orange-cloud Full (Strict) with cache/WAF bypass only after
+staging verification. Requirements pin the FastAPI/Pydantic/Uvicorn
+versions proven on that host's Python 3.14. It is not deployed yet;
+staging deployment, Google/email/Razorpay configuration and private
+report-data relocation remain go-live blockers.
 
 ## Private-data lockdown (this branch)
 Locked monthly history and full report payloads are stripped/redacted from
 the public frontend (redacted current-month-only summary, placeholders at the
-branch tip, `prepare-public` + strict guard on built assets (workflow push blocked by GitHub App permissions — owner to add CI steps), internal
+branch tip, `prepare-public` + strict guard on built assets (CI guard
+workflows enabled by owner; guard run reported passing), internal
 ops/analytics pages excluded and seed data stripped). Backend serves full
 monthly/curves/history and PDF/CSV only to entitled customers from
 `PRIVATE_DATA_DIR` on OVH. See `docs/PRIVATE_DATA_LOCKDOWN.md` for inventory

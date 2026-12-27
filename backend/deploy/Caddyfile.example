@@ -1,9 +1,15 @@
+# Alternative only — NOT for the current OVH staging host.
+# That host already runs Nginx (default site: anand.stratexa.in ->
+# 127.0.0.1:8000). Use deploy/nginx-api.stratexa.in.example there; do not
+# install Caddy alongside Nginx or disturb the existing site/services.
+# Kept for a future clean host where Caddy owns ports 80/443.
 api.stratexa.in {
     encode zstd gzip
-    reverse_proxy 127.0.0.1:8000
+    reverse_proxy 127.0.0.1:8010
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
         X-Content-Type-Options nosniff
         Referrer-Policy no-referrer
+        Cache-Control "no-store"
     }
 }

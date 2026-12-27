@@ -38,24 +38,20 @@ ops/analytics/admin pages and any seeded client data in them.
   equity/DD curves and locked preview emptied, `locked_months_count` retained,
   no report download URLs.
 - Every private payload file above is overwritten at the branch tip with a
-  lockdown placeholder (snapshot pushes cannot delete files). Once the owner
-  adds the workflow steps below, CI `prepare-public` removes those paths
-  entirely before the Vite build so GitHub Pages serves 404 for them, and
-  the strict guard fails the build if any gated path/field reaches `dist/`.
-  Without those steps Pages would serve the harmless placeholders instead.
+  lockdown placeholder (snapshot pushes cannot delete files). CI
+  `prepare-public` removes those paths entirely before the Vite build so
+  GitHub Pages serves 404 for them, and the strict guard fails the build if
+  any gated path/field reaches `dist/`.
 - `scripts/private_data_guard.py`: `redact-summary`, `prepare-public`
   (redact + strip in CI checkout), `check [--strict]` (fails on locked-month
   rows, equity/DD series, full session arrays, public report URLs, private
   paths/extensions/PDFs in built assets); unit tests in
   `scripts/test_private_data_guard.py`, npm scripts `prepare:public` /
-  `guard:private-data`. **Workflow blocker:** the GitHub App integration
-  returned 403 for `.github/workflows/*` (no workflows permission), so the
-  prepared deploy/PR workflow changes could not be pushed from here. Owner
-  must add the two steps (`prepare-public` before build, strict `check` on
-  `dist/` after build) to `.github/workflows/deploy.yml` and optionally a PR
-  guard workflow, or grant the app workflows permission and re-push. Until
-  then the branch-tip placeholders/redacted summary still lock the data, but
-  CI will not catch regressions or month rollover automatically.
+  `guard:private-data`. **CI guard enabled:** the owner added
+  `prepare-public` before build and strict `check` on `dist/` after build
+  to `.github/workflows/deploy.yml`, plus a pull-request guard workflow
+  (`.github/workflows/private-data-guard.yml`); the owner reported the CI
+  guard run passing (Actions run 52154142034).
 - Backend reads private data only from `PRIVATE_DATA_DIR`
   (default `/var/lib/stratexa-api/private`; `portal_summary.json`,
   `portal_history/`, `reports/` inside it). Production refuses paths inside a

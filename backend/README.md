@@ -7,12 +7,16 @@ The static GitHub Pages frontend calls this API; secrets live only in the OVH
 server environment.
 
 ## Run locally
+Python 3.14 is the staging target (Ubuntu 26.04 / Python 3.14.4 on OVH);
+use a dedicated venv for this service, never the existing `anand_bot/venv`.
+On the OVH host Uvicorn binds `127.0.0.1:8010` behind the existing Nginx
+(see `deploy/DEPLOY_OVH.md`); port 8000 belongs to `anand_dashboard.service`.
 ```bash
 cd backend
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cp .env.example .env   # edit locally; never commit real secrets
 set -a; . ./.env; set +a
-.venv/bin/uvicorn stratexa_api.main:app --host 127.0.0.1 --port 8000
+.venv/bin/uvicorn stratexa_api.main:app --host 127.0.0.1 --port 8010
 .venv/bin/python -m pytest -q
 ```
 
