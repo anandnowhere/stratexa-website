@@ -13,8 +13,8 @@
   the OVH backend; no local/fake accounts. Public config lives in
   `/config.js` (public identifiers only — never secrets).
 
-## Backend (OVHcloud, `api.stratexa.in`) — required before launch
-Implement with HttpOnly secure session cookies, CORS restricted to
+## Backend (OVHcloud, `api.stratexa.in`) — staging deployed
+Implemented with HttpOnly secure session cookies, CORS restricted to
 `https://stratexa.in` and `https://www.stratexa.in`, rate limiting,
 password hashing, and database backups with tested restore:
 
@@ -38,19 +38,59 @@ Retire `anand.stratexa.in` fallback only after OVH cutover is verified.
 stop/disable legacy services/crons before enabling OVH live execution to
 prevent duplicate orders.
 
+## Verified staging state (2026-12-28 IST)
+- [x] Backend live at `api.stratexa.in` on OVH: separate `stratexa-api`
+  systemd service (127.0.0.1:8010), own venv, separate Nginx site,
+  Let's Encrypt HTTPS, behind Cloudflare orange cloud with Full (Strict).
+  Bot Fight Mode disabled (it challenged non-browser API traffic);
+  API cache bypass/no-store verified (`cf-cache-status: DYNAMIC`,
+  `cache-control: no-store`, never `HIT`).
+- [x] Staging frontend live at `app.stratexa.in`, built from this PR branch
+  with private-data prepare + strict guard, separate Nginx site,
+  Let's Encrypt HTTPS, Cloudflare proxied, `noindex`.
+- [x] Google OAuth configured (origins: apex, `www`, and staging `app`);
+  Google sign-in verified on staging.
+- [x] Razorpay **test mode** configured; test ₹99 checkout captured,
+  entitlement granted and entitled full report verified. Browser
+  unlock-verify path works.
+- [ ] Razorpay webhook deliveries returned 400 invalid signature —
+  webhook secret mismatch to fix and retest (see blockers).
+- [x] Google Workspace SMTP configured (existing Google MX/SPF/DKIM,
+  DMARC present); test email sent successfully.
+- [x] Private data migrated to the OVH private directory (79 files,
+  manifest written); unentitled monthly view verified current-month-only
+  with earlier months locked; entitled full report verified.
+- [x] Daily local backups (DB + env + private data) with SHA-256 checksum
+  and restore-integrity check verified; 14-day retention.
+- [x] CI private-data guard enabled in deploy + PR workflows; guard run
+  reported passing.
+- [x] Existing `anand_*` services and the existing Nginx default site
+  untouched throughout staging deployment.
+
 ## Remaining go-live blockers
-- OVH backend deployed to staging (`api.stratexa.in` DNS-only record added;
-  separate `stratexa-api` service on 127.0.0.1:8010 behind existing Nginx,
-  Let's Encrypt via Certbot — see `backend/deploy/DEPLOY_OVH.md`);
-  `dashboard` DNS/SSL cutover; DB/backups.
-- Google OAuth client ID + authorized origins; email provider + SPF/DKIM/DMARC.
-- Razorpay live keys (server env only) + webhook; final prices/GST details.
-- Hostinger exact scope (registrar/email; DNS observed in Cloudflare);
-  launch target/window.
-- Public vs customer-only strategies; customer entitlements (3 external
-  clients + 1 internal desk); leads destination; legal/pricing sign-off.
-- Rollback: revert GitHub Pages to tagged commit; OVH via systemd/git revert;
-  legacy AWS cold standby only.
+- [ ] Fix Razorpay webhook secret mismatch; retest webhook delivery →
+  entitlement without relying on browser unlock-verify.
+- [ ] Swap Razorpay test keys/webhook to live keys/webhook (secrets in
+  server env only) and update the public frontend key ID in
+  `public/config.js`; retest with a small live payment/refund plan.
+- [ ] Off-server backup copy (current backups are on the same OVH disk)
+  with tested restore.
+- [ ] Market-hours live PnL feed verification and `dashboard` cutover,
+  with the legacy AWS duplicate-execution safeguard: stop/disable legacy
+  execution before OVH live execution; never run both live.
+- [ ] Final content/legal/prices/GST sign-off; public vs customer-only
+  strategies decision.
+- [ ] Customer entitlements/import for 3 external clients + 1 internal
+  desk; leads destination confirmation.
+- [ ] Hostinger registrar/email scope confirmation (DNS is in Cloudflare;
+  email MX/SPF/DKIM are Google Workspace).
+- [ ] Rotate the old ops passcode; owner decision on git-history exposure
+  (previously published private values cannot be unpublished by this PR).
+- [ ] Decide whether `app.stratexa.in` stays as staging after launch; if
+  not, remove its API CORS origin and Google OAuth origin.
+- [ ] Launch window + rollback tag; merge this PR only on owner approval,
+  then verify GitHub Pages deploy, private static URLs 404, login,
+  unlock, reports and live ticker on production.
 
 ## Backend implementation (this branch)
 The OVH API is implemented in `backend/` (FastAPI + SQLite; staging runbook
@@ -65,9 +105,12 @@ Nginx default site stay untouched), new Nginx server block for
 `api.stratexa.in`, Let's Encrypt via Certbot while DNS-only, optional
 Cloudflare orange-cloud Full (Strict) with cache/WAF bypass only after
 staging verification. Requirements pin the FastAPI/Pydantic/Uvicorn
-versions proven on that host's Python 3.14. It is not deployed yet;
-staging deployment, Google/email/Razorpay configuration and private
-report-data relocation remain go-live blockers.
+versions proven on that host's Python 3.14. It is deployed to staging
+(`api.stratexa.in`, with the staging frontend at `app.stratexa.in`);
+see the verified staging checklist above. Production launch still
+requires the remaining blockers, including the Razorpay webhook-secret
+fix and test→live key swap. `main` remains untouched until owner-approved
+merge.
 
 ## Private-data lockdown (this branch)
 Locked monthly history and full report payloads are stripped/redacted from
