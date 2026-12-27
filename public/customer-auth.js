@@ -1,0 +1,40 @@
+/* Customer account client for the OVH backend API.
+   Sessions are expected to be HttpOnly cookies set by api.stratexa.in;
+   this static frontend never stores passwords or payment secrets. */
+(function () {
+  "use strict";
+  const cfg = window.STRATEXA_CONFIG || {};
+  const apiBase = String(cfg.apiBase || "https://api.stratexa.in").replace(/\/$/, "");
+
+  async function api(path, options = {}) {
+    const res = await fetch(apiBase + path, {
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options,
+    });
+    let data = null;
+    try { data = await res.json(); } catch { /* non-JSON error body */ }
+    if (!res.ok) {
+      const err = new Error((data && (data.error || data.message)) || `Request failed (${res.status})`);
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}) });
+
+  window.StratexaCustomer = {
+    apiBase,
+    register: (name, email, password) => post("/auth/register", { name, email, password }),
+    login: (email, password) => post("/auth/login", { email, password }),
+    google: (credential) => post("/auth/google", { credential }),
+    logout: () => post("/auth/logout"),
+    me: () => api("/auth/me"),
+    dashboard: () => api("/customer/dashboard"),
+    entitlements: () => api("/customer/entitlements"),
+    createUnlockOrder: (strategyId) => post("/payments/unlock-order", { strategy_id: strategyId, amount_paise: 9900 }),
+    verifyUnlock: (strategyId, paymentId) => post("/payments/unlock-verify", { strategy_id: strategyId, razorpay_payment_id: paymentId }),
+  };
+})();

@@ -22,6 +22,8 @@
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
+  <script defer src="/config.js"></script>
+  <script defer src="/customer-auth.js"></script>
   <script defer src="/live-ticker.js"></script>
 
   <style>
@@ -663,7 +665,7 @@
         <a href="/about.html" class="nav-link">About</a>
         <a href="/blogs.html" class="nav-link">Blogs</a>
         <a href="https://razorpay.me/@stratexa" target="_blank" rel="noopener noreferrer" class="nav-link" style="color: #10b981; font-weight: 600;"><i class="fa-solid fa-bolt" style="margin-right: 4px;"></i> Quick Pay</a>
-        <a href="/portal.html" class="btn btn-primary btn-nav" aria-current="page"><i class="fa-solid fa-store" style="margin-right: 6px;"></i> Marketplace</a>
+        <a href="/login.html" class="btn btn-primary btn-nav"><i class="fa-solid fa-user" style="margin-right: 6px;"></i> Customer Login</a>
       </nav>
 
       <div class="nav-actions">
@@ -688,6 +690,11 @@
         <span class="ipill amber"><i class="fa-solid fa-shield-halved"></i> Non-Advisory</span>
       </div>
     </div>
+  </div>
+
+  <div class="hub-switch" role="tablist" aria-label="Strategies hub" style="max-width:1440px;margin:18px auto 0;padding:0 24px;display:flex;gap:8px;flex-wrap:wrap">
+    <a href="/portal.html" aria-current="page" style="padding:10px 16px;border-radius:999px;background:#10b981;color:#04120c;font-weight:800;text-decoration:none">Live Marketplace · Monthly license</a>
+    <a href="/strategies.html" style="padding:10px 16px;border-radius:999px;border:1px solid rgba(148,163,184,.35);color:inherit;font-weight:700;text-decoration:none">Pre-built &amp; Custom · One-time setup</a>
   </div>
 
   <!-- VIEW 1: CLEAN MARKETPLACE CARD GRID (DEFAULT) -->
@@ -937,7 +944,7 @@
       </div>
       <div class="footer-links">
         <h4>Navigation</h4>
-        <a href="/#services">Solutions</a><a href="/strategies.html">Strategies</a><a href="/portal.html">Marketplace</a>
+        <a href="/#services">Solutions</a><a href="/strategies.html">Strategies</a><a href="/portal.html">Live Marketplace</a>
         <a href="/pricing.html">Pricing</a><a href="/faq.html">FAQ</a><a href="/about.html">About Us</a><a href="/blogs.html">Blogs</a>
       </div>
       <div class="footer-links">
@@ -1017,7 +1024,6 @@
     };
 
     const WA_PHONE = "919150087233";
-    const STORAGE_KEY = "stratexa_unlocked_strategies_v2";
     const PAGE_SIZE = 20;
 
     const EXIT_META = {
@@ -1049,7 +1055,7 @@
       mode: "live",
       lots: 2,
       firstStrategy: true,
-      unlocked: loadUnlocked(),
+      unlocked: {},
       historyCache: {},
       ledgerPage: 1,
       ledgerFilter: "all",
@@ -1058,9 +1064,16 @@
       liveConnected: false,
     };
 
+    async function loadEntitlements() {
+      try {
+        const data = await window.StratexaCustomer.entitlements();
+        const list = data.unlocks || data.entitlements || data.strategies || [];
+        list.forEach(x => { const id = typeof x === "string" ? x : (x.strategy_id || x.id); if (id) state.unlocked[id] = x; });
+        if (state.view === "detail") { renderHeatmap(state.byId[state.activeId]); renderLedger(); }
+        if (state.view === "grid") renderMarketplaceGrid();
+      } catch { /* signed out or backend pending */ }
+    }
     function isIndia(s) { return s.category !== "crypto"; }
-    function loadUnlocked() { try { const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; } }
-    function saveUnlocked() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.unlocked)); } catch {} }
     function fmtMoney(v, cur = "INR", d = 0) { const n = Number(v || 0), a = Math.abs(n); return cur === "USD" ? `${n < 0 ? "−" : ""}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}` : `${n < 0 ? "−" : ""}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`; }
     function fmtSigned(v, cur = "INR", d = 0) { const n = Number(v || 0), sg = n > 0 ? "+" : (n < 0 ? "−" : ""), a = Math.abs(n); return cur === "USD" ? `${sg}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}` : `${sg}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`; }
     function fmtCompact(v, cur = "INR") { const n = Number(v || 0), sg = n < 0 ? "−" : (n > 0 ? "+" : ""), a = Math.abs(n); if (cur === "USD") return `${sg}$${a.toFixed(0)}`; if (a >= 1e5) return `${sg}₹${(a / 1e5).toFixed(2)}L`; if (a >= 1e3) return `${sg}₹${(a / 1e3).toFixed(1)}k`; return `${sg}₹${a.toFixed(0)}`; }
@@ -1523,7 +1536,11 @@
     function renderHeatmap(s) {
       const grid = document.getElementById("heatmapGrid"), months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const byYm = {}, years = new Set(); let maxAbs = 1;
-      (s.monthly_returns || []).forEach(m => { byYm[m.ym] = m; years.add(m.ym.slice(0, 4)); maxAbs = Math.max(maxAbs, Math.abs(Number(m.pnl || 0))); });
+      const entitled = !!state.unlocked[s.id];
+      const istNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const currentYm = `${istNow.getFullYear()}-${String(istNow.getMonth() + 1).padStart(2, "0")}`;
+      const visible = m => entitled || m.ym === currentYm;
+      (s.monthly_returns || []).forEach(m => { byYm[m.ym] = m; years.add(m.ym.slice(0, 4)); if (visible(m)) maxAbs = Math.max(maxAbs, Math.abs(Number(m.pnl || 0))); });
       const ys = Array.from(years).sort().reverse(); if (!ys.length) { grid.innerHTML = ""; return; }
       const light = document.documentElement.getAttribute("data-theme") === "light";
       let h = `<div></div>` + months.map(m => `<div class="hc">${m}</div>`).join("") + `<div class="hc">YR TOTAL</div>`;
@@ -1532,9 +1549,10 @@
         for (let mi = 1; mi <= 12; mi++) {
           const ym = `${y}-${String(mi).padStart(2, "0")}`, r = byYm[ym];
           if (!r) h += `<div class="cell empty">—</div>`;
+          else if (!visible(r)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
           else { fy += Number(r.pnl || 0); const a = Math.min(light ? 0.36 : 0.62, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.28 : 0.48)); h += `<div class="cell" style="background:${r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`};" title="${ym}: ${fmtSigned(r.pnl, s.currency)} · ${r.days} sessions · ${r.days ? Math.round(r.wins / r.days * 100) : 0}% WR">${fmtCompact(r.pnl, s.currency)}</div>`; }
         }
-        h += `<div class="cell fy ${tone(fy)}">${fmtCompact(fy, s.currency)}</div>`;
+        h += entitled ? `<div class="cell fy ${tone(fy)}">${fmtCompact(fy, s.currency)}</div>` : `<div class="cell empty" title="Year total locked with earlier months">🔒</div>`;
       });
       grid.innerHTML = h;
 
@@ -1546,12 +1564,13 @@
           const cells = months.map((mn, i) => {
             const ym = `${y}-${String(i + 1).padStart(2, "0")}`, r = byYm[ym];
             if (!r) return `<div class="hm-cell empty"><span>${mn}</span><strong>—</strong></div>`;
+            if (!visible(r)) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             fy += Number(r.pnl || 0);
             const a = Math.min(light ? 0.34 : 0.50, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.24 : 0.36));
             const bg = r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`;
             return `<div class="hm-cell" style="background:${bg};"><span>${mn}</span><strong class="${tone(r.pnl)}">${fmtCompact(r.pnl, s.currency)}</strong></div>`;
           }).join("");
-          return `<div class="hm-card"><div class="hm-head"><span>${y}</span><span class="${tone(fy)}">${fmtCompact(fy, s.currency)}</span></div><div class="hm-grid">${cells}</div></div>`;
+          return `<div class="hm-card"><div class="hm-head"><span>${y}</span><span class="${entitled ? tone(fy) : ""}">${entitled ? fmtCompact(fy, s.currency) : "🔒"}</span></div><div class="hm-grid">${cells}</div></div>`;
         }).join("");
       }
     }
@@ -1647,12 +1666,15 @@
     }
     async function unlockStrategyNow(id, ref) {
       const s = state.byId[id]; if (!s) return;
-      state.unlocked[id] = { ref: ref || "razorpay", at: new Date().toISOString().slice(0, 10) }; saveUnlocked();
-      openStrategyDetail(id, false);
-      await ensureHistoryLoaded(id);
-      renderLedger(); renderConfigurator(); renderHero();
-      showToast(`${s.code} unlocked · ${s.stats.sessions} sessions open · ₹99 credit applied`);
-      document.getElementById("history")?.scrollIntoView({ behavior: "smooth" });
+      try {
+        await window.StratexaCustomer.verifyUnlock(id, ref);
+        state.unlocked[id] = { ref, verified: true };
+        ensureHistoryLoaded(id); renderHeatmap(s); renderLedger(); renderMarketplaceGrid();
+        showToast(`${s.code} unlocked · ₹99 credit applied`);
+      } catch (e) {
+        showToast(e && e.status === 401 ? "Sign in first — unlocks are tied to your customer account." : "Payment not verified yet. Unlock activates after backend Razorpay verification.");
+        if (e && e.status === 401) setTimeout(() => { location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.search); }, 900);
+      }
     }
     function openUnlockModal() {
       const s = state.byId[state.activeId]; if (!s) return;
@@ -1765,7 +1787,7 @@
         const payId = params.get("razorpay_payment_id") || params.get("payment_id") || params.get("ref") || "";
 
         if ((params.get("unlock") || params.get("unlocked")) && state.byId[deepId]) {
-          await unlockStrategyNow(deepId, payId || "razorpay_redirect");
+          if (payId) await unlockStrategyNow(deepId, payId);
           window.history.replaceState({ view: "detail", id: deepId }, "", `/portal.html?strategy=${encodeURIComponent(deepId)}`);
         } else if (params.get("deploy_paid") && state.byId[deepId]) {
           openStrategyDetail(deepId, false);
@@ -1786,6 +1808,7 @@
       state.activeMarket = b.dataset.mkt;
       document.querySelectorAll(".mtab").forEach(t => t.setAttribute("aria-selected", String(t === b)));
       renderMarketplaceGrid();
+      loadEntitlements();
     }));
     document.querySelectorAll("#styleTabs .stab").forEach(b => b.addEventListener("click", () => {
       state.activeStyle = b.dataset.style;

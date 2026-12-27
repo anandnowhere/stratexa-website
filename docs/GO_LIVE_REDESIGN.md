@@ -1,0 +1,49 @@
+# Stratexa redesign — go-live architecture
+
+## Frontend (this repo, GitHub Pages)
+- Static Vite site on GitHub Pages (`www.stratexa.in`), GA4 `G-M3LCVRSQTK` preserved.
+- Dark/light mode, correct logo, scrolling live PnL ticker (`/live-ticker.js`).
+- One Strategies hub: Live Marketplace (monthly license, `/portal.html`) |
+  Pre-built & Custom (one-time setup, `/strategies.html`).
+- Strategy detail shows live session MTM, open positions and LTPs when the
+  live feed provides them; otherwise honest awaiting/stale states.
+- Monthly Gross P&L: current IST month public; earlier months and year
+  totals locked until the backend confirms a customer entitlement.
+- Customer Login (`/login.html`) replaces Live Demo. Email/Google UI calls
+  the OVH backend; no local/fake accounts. Public config lives in
+  `/config.js` (public identifiers only — never secrets).
+
+## Backend (OVHcloud, `api.stratexa.in`) — required before launch
+Implement with HttpOnly secure session cookies, CORS restricted to
+`https://stratexa.in` and `https://www.stratexa.in`, rate limiting,
+password hashing, and database backups with tested restore:
+
+- `POST /auth/register` `{name,email,password}`
+- `POST /auth/login` `{email,password}`
+- `POST /auth/google` `{credential}` — verify Google ID token server-side
+  against the configured OAuth client ID/audience.
+- `POST /auth/logout`, `GET /auth/me`
+- `GET /customer/dashboard` — payments, unlocks/reports, live entitlements
+- `GET /customer/entitlements` — strategy IDs unlocked for the account
+- `POST /payments/unlock-order` `{strategy_id, amount_paise: 9900}`
+- `POST /payments/unlock-verify` `{strategy_id, razorpay_payment_id}` —
+  verify with Razorpay server-side (captured, ₹99, account/strategy binding)
+  before granting entitlement. A payment ID alone must never unlock.
+- `POST /webhooks/razorpay` — verify webhook signature; handle
+  `payment.captured`; idempotent entitlement/payment recording.
+
+Live feed: `dashboard.stratexa.in/api/status` on OVHcloud with HTTPS/CORS.
+Retire `anand.stratexa.in` fallback only after OVH cutover is verified.
+**Never run legacy Anand AWS and OVH live execution simultaneously** —
+stop/disable legacy services/crons before enabling OVH live execution to
+prevent duplicate orders.
+
+## Remaining go-live blockers
+- OVH backend deployed; `api`/`dashboard` DNS + SSL; DB/backups.
+- Google OAuth client ID + authorized origins; email provider + SPF/DKIM/DMARC.
+- Razorpay live keys (server env only) + webhook; final prices/GST details.
+- Hostinger exact scope (domain/DNS/email); launch target/window.
+- Public vs customer-only strategies; customer entitlements (3 external
+  clients + 1 internal desk); leads destination; legal/pricing sign-off.
+- Rollback: revert GitHub Pages to tagged commit; OVH via systemd/git revert;
+  legacy AWS cold standby only.
