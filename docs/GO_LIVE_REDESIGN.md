@@ -47,3 +47,14 @@ prevent duplicate orders.
   clients + 1 internal desk); leads destination; legal/pricing sign-off.
 - Rollback: revert GitHub Pages to tagged commit; OVH via systemd/git revert;
   legacy AWS cold standby only.
+
+## Backend implementation (this branch)
+The OVH API is implemented in `backend/` (FastAPI + SQLite, systemd/Caddy or
+Nginx runbook in `backend/deploy/DEPLOY_OVH.md`): auth/sessions, Google
+verification when configured, Razorpay order/verify/webhook with idempotency,
+₹99 entitlements, gated monthly/full reports, entitled live proxy, leads and
+admin basics, with tests in `backend/tests/`. It is not deployed; OVH access,
+DNS/SSL, Google/email/Razorpay configuration and private report-data
+relocation remain go-live blockers. Public static report files must be
+stripped/relocated before launch so locked history is not downloadable
+outside the API.

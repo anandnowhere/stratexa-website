@@ -35,6 +35,14 @@
     dashboard: () => api("/customer/dashboard"),
     entitlements: () => api("/customer/entitlements"),
     createUnlockOrder: (strategyId) => post("/payments/unlock-order", { strategy_id: strategyId, amount_paise: 9900 }),
-    verifyUnlock: (strategyId, paymentId) => post("/payments/unlock-verify", { strategy_id: strategyId, razorpay_payment_id: paymentId }),
+    verifyUnlock: (strategyId, paymentId, orderId, signature) => post("/payments/unlock-verify", {
+      strategy_id: strategyId, razorpay_payment_id: paymentId,
+      razorpay_order_id: orderId || null, razorpay_signature: signature || null }),
+    monthlyReport: (strategyId) => api(`/reports/${encodeURIComponent(strategyId)}/monthly`),
+    fullReport: (strategyId) => api(`/reports/${encodeURIComponent(strategyId)}`),
+    live: () => api("/customer/live"),
+    lead: (payload) => post("/leads", payload),
+    requestPasswordReset: (email) => post("/auth/password-reset/request", { email }),
+    confirmPasswordReset: (token, password) => post("/auth/password-reset/confirm", { token, password }),
   };
 })();

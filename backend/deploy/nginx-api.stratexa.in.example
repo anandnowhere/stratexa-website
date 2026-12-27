@@ -1,0 +1,16 @@
+# Alternative to Caddy. Obtain TLS first, e.g. certbot --nginx -d api.stratexa.in
+server {
+    listen 443 ssl http2;
+    server_name api.stratexa.in;
+    ssl_certificate /etc/letsencrypt/live/api.stratexa.in/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.stratexa.in/privkey.pem;
+    client_max_body_size 1m;
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+server { listen 80; server_name api.stratexa.in; return 301 https://$host$request_uri; }

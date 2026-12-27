@@ -14,3 +14,10 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Backend local/runtime artifacts
+backend/.venv/
+backend/*.db
+backend/*.db-*
+__pycache__/
+.pytest_cache/

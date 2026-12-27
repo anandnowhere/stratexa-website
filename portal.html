@@ -1069,6 +1069,11 @@
         const data = await window.StratexaCustomer.entitlements();
         const list = data.unlocks || data.entitlements || data.strategies || [];
         list.forEach(x => { const id = typeof x === "string" ? x : (x.strategy_id || x.id); if (id) state.unlocked[id] = x; });
+        await Promise.all(Object.keys(state.unlocked).map(async id => {
+          try { const r = await window.StratexaCustomer.monthlyReport(id);
+            if (state.byId[id] && Array.isArray(r.monthly_returns)) state.byId[id].monthly_returns = r.monthly_returns;
+          } catch { /* backend report unavailable; locked UI remains */ }
+        }));
         if (state.view === "detail") { renderHeatmap(state.byId[state.activeId]); renderLedger(); }
         if (state.view === "grid") renderMarketplaceGrid();
       } catch { /* signed out or backend pending */ }
@@ -1583,7 +1588,9 @@
     async function ensureHistoryLoaded(id) {
       if (state.historyCache[id]) return state.historyCache[id];
       const s = state.byId[id]; if (!s || !s.has_csv) return null;
-      try { const res = await fetch(`/portal_history/${id}.json`, { cache: "no-store" }); if (!res.ok) throw new Error(); const j = await res.json(); state.historyCache[id] = j; if (state.view === "detail" && state.activeId === id) renderLedger(); return j; } catch { return null; }
+      try { const r = await window.StratexaCustomer.fullReport(id); const j = r.history || r;
+        state.historyCache[id] = j; if (state.view === "detail" && state.activeId === id) renderLedger(); return j;
+      } catch { return null; }
     }
 
     function renderLedger() {
@@ -1664,10 +1671,10 @@
       if (window.Razorpay) return true;
       return new Promise(res => { const s = document.createElement("script"); s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); });
     }
-    async function unlockStrategyNow(id, ref) {
+    async function unlockStrategyNow(id, ref, orderId, signature) {
       const s = state.byId[id]; if (!s) return;
       try {
-        await window.StratexaCustomer.verifyUnlock(id, ref);
+        await window.StratexaCustomer.verifyUnlock(id, ref, orderId, signature);
         state.unlocked[id] = { ref, verified: true };
         ensureHistoryLoaded(id); renderHeatmap(s); renderLedger(); renderMarketplaceGrid();
         showToast(`${s.code} unlocked · ₹99 credit applied`);
@@ -1697,16 +1704,27 @@
     async function launchPayment(purpose) {
       const s = state.byId[state.activeId]; if (!s) return;
       const isU = purpose === "unlock", amt = isU ? 99 : computeInvoice(s).total;
-      if (RAZORPAY_CONFIG.keyId && await loadRazorpaySdk()) {
+      let unlockOrder = null;
+      if (isU) {
+        try { unlockOrder = await window.StratexaCustomer.createUnlockOrder(s.id); }
+        catch (e) {
+          if (e && e.status === 401) { showToast("Sign in first — unlocks are tied to your customer account."); setTimeout(() => { location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.search); }, 900); return; }
+          if (e && e.status === 503) showToast("Razorpay checkout is being configured; payment will need backend verification to unlock.");
+        }
+        if (unlockOrder && unlockOrder.status === "already_unlocked") { state.unlocked[s.id] = { verified: true }; renderHeatmap(s); renderLedger(); return; }
+      }
+      const checkoutKey = (unlockOrder && unlockOrder.key_id) || RAZORPAY_CONFIG.keyId;
+      if (checkoutKey && await loadRazorpaySdk()) {
         new window.Razorpay({
-          key: RAZORPAY_CONFIG.keyId, amount: amt * 100, currency: "INR", name: "STRATEXA",
+          key: checkoutKey, amount: amt * 100, currency: "INR", name: "STRATEXA",
+          ...(unlockOrder && unlockOrder.order_id ? { order_id: unlockOrder.order_id } : {}),
           description: isU ? `${s.code} Historical Archive` : `${s.code} Deployment (${state.mode})`,
           notes: { strategy_id: s.id, strategy_code: s.code, purpose }, theme: { color: "#10b981" },
           handler: async r => {
             const pid = r.razorpay_payment_id || "";
             if (isU) {
               document.getElementById("unlockDialog").close();
-              await unlockStrategyNow(s.id, pid);
+              await unlockStrategyNow(s.id, pid, r.razorpay_order_id || (unlockOrder && unlockOrder.order_id), r.razorpay_signature);
               window.open(buildUnlockWaUrl(s, pid), "_blank", "noopener,noreferrer");
             }
             else { document.getElementById("deployRefInput").value = pid; const wa = buildDeployWaUrl(s, pid); document.getElementById("btnSendDeployWa").href = wa; window.open(wa, "_blank", "noopener,noreferrer"); }
