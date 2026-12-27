@@ -36,7 +36,7 @@ HISTORY_OUT = PUBLIC / "portal_history"
 STRATEGY_CONFIGS: list[dict[str, Any]] = [
     {
         "id": "strat_2",
-        "code": "SX-02",
+        "code": "APEX",
         "name": "Bank Nifty Intraday Scalper",
         "category": "core",
         "type": "Non-Directional Credit",
@@ -60,7 +60,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_7",
-        "code": "SX-07",
+        "code": "PULSE",
         "name": "Sensex Intraday Scalper",
         "category": "core",
         "type": "Non-Directional Credit",
@@ -83,7 +83,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_3",
-        "code": "SX-03",
+        "code": "RANGER",
         "name": "Nifty Range Breakout",
         "category": "core",
         "type": "Directional Breakout",
@@ -107,7 +107,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_7b",
-        "code": "SX-08",
+        "code": "CALM",
         "name": "Sensex Adaptive Scalper",
         "category": "core",
         "type": "Non-Directional Credit",
@@ -130,7 +130,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_6",
-        "code": "SX-06",
+        "code": "STEADY",
         "name": "Low-Vol Intraday Straddle",
         "category": "core",
         "type": "Delta-Neutral Straddle",
@@ -153,7 +153,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_5",
-        "code": "SX-05",
+        "code": "DAWN",
         "name": "Institutional Morning Straddle",
         "category": "core",
         "type": "Delta-Neutral Straddle",
@@ -176,7 +176,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_1",
-        "code": "SX-01",
+        "code": "SCALP",
         "name": "Nifty Intraday Scalper",
         "category": "core",
         "type": "Non-Directional Credit",
@@ -199,7 +199,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_9",
-        "code": "SX-10",
+        "code": "CREST",
         "name": "Systematic Call-Only Sell",
         "category": "core",
         "type": "Directional Credit",
@@ -222,7 +222,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_11",
-        "code": "SX-12",
+        "code": "VECTOR-S",
         "name": "Nifty AI Tactical (Selling)",
         "category": "core",
         "type": "Adaptive Credit",
@@ -244,7 +244,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_10",
-        "code": "SX-11",
+        "code": "VECTOR-B",
         "name": "Nifty AI Tactical (Buying)",
         "category": "core",
         "type": "Adaptive Momentum",
@@ -266,7 +266,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_8",
-        "code": "SX-09",
+        "code": "DECAY",
         "name": "Decay Momentum Buying",
         "category": "core",
         "type": "Momentum Buying",
@@ -289,7 +289,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_4b",
-        "code": "SX-04B",
+        "code": "SHIELD",
         "name": "Nifty Trend Shield (Credit)",
         "category": "core",
         "type": "Hedged Credit Scalp",
@@ -313,7 +313,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_4a",
-        "code": "SX-04A",
+        "code": "SURGE",
         "name": "Nifty Trend Momentum (Buy)",
         "category": "core",
         "type": "Momentum Buying",
@@ -338,7 +338,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     # Crypto Strategy (real 3-year CSV from SellBTC_6M)
     {
         "id": "strat_btc",
-        "code": "SX-BTC",
+        "code": "ORION",
         "name": "BTC Daily Credit Spread",
         "category": "crypto",
         "type": "24×7 Crypto Options",
@@ -363,7 +363,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     # Standalone Live Paper Incubation Bots
     {
         "id": "strat_bc",
-        "code": "SX-BC",
+        "code": "CANDLE",
         "name": "Big Candle ITM1 Credit",
         "category": "paper",
         "type": "Intraday Credit Spread",
@@ -384,7 +384,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_orb",
-        "code": "SX-ORB",
+        "code": "ORBIT",
         "name": "Multi-Index ORB Defense",
         "category": "paper",
         "type": "Dual-Index Credit",
@@ -405,7 +405,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_4l",
-        "code": "SX-4L",
+        "code": "QUAD",
         "name": "Nifty Short 4-Lot Uncapped",
         "category": "paper",
         "type": "Scaled Hedged Short",
@@ -426,7 +426,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_hw",
-        "code": "SX-HW",
+        "code": "BASKET",
         "name": "Heavyweight Momentum Call",
         "category": "paper",
         "type": "Basket Momentum Buy",
@@ -447,7 +447,7 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
     },
     {
         "id": "strat_dm",
-        "code": "SX-DM",
+        "code": "SPARK",
         "name": "Decay Momentum Lab",
         "category": "paper",
         "type": "Momentum Buying",
