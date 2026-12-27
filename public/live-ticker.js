@@ -162,7 +162,7 @@
       const valNum = hasLive ? liveTotals[s.id] : (s.stats ? s.stats.roc_pct : 0);
       const valStr = hasLive
         ? fmtSigned(valNum, s.currency)
-        : (s.has_csv ? `${valNum >= 0 ? "+" : ""}${valNum.toFixed(1)}% 3Y` : "PAPER");
+        : (s.has_csv ? `${valNum >= 0 ? "+" : ""}${valNum.toFixed(1)}% 3Y` : "LIVE");
       const cls = valNum > 0 ? "sx-t-up" : (valNum < 0 ? "sx-t-dn" : "");
       const arrow = valNum > 0 ? "▲" : (valNum < 0 ? "▼" : "•");
       const tag = s.category === "crypto" ? "CRYPTO" : (s.has_csv ? "INDIA" : "PAPER");
