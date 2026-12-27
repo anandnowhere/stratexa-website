@@ -67,9 +67,25 @@
         #0a0e1a;
       --f-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
       --rail-w: 318px;
-      --nav-h: 74px;
+      --nav-h: 82px;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
+
+    /* Universal mobile anti-overflow safety */
+    .desk-top, .desk-root, .workspace, .panel, .mid-grid, .lower, .hero-top, .intro-inner {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .desk-top { overflow-x: clip; width: 100%; }
+    .desk-root { overflow-x: clip; width: 100%; }
+    .workspace { width: 100%; }
+    .hero-title-group { min-width: 0; width: 100%; flex: 1 1 280px; }
+    .hero-sub, .intro-inner p { overflow-wrap: break-word; word-break: normal; }
+    .intro-inner > div { min-width: 0; max-width: 100%; }
+    .intro-eyebrow { flex-wrap: wrap; line-height: 1.35; }
+    .hero-top > div:first-child { min-width: 0; flex: 1 1 300px; }
+    .desk-root .rail-list { -webkit-overflow-scrolling: touch; }
+    .rail-swipe-hint { display: none; font: 500 9.5px var(--f-mono); color: var(--d-tx3); letter-spacing: 0.04em; }
 
     :root[data-theme="light"] {
       --d-canvas: #faf8f2;
@@ -772,20 +788,57 @@
     :root[data-theme="light"] .footer-logo-stroke { stroke: var(--d-tx1); }
 
     @media (max-width: 1220px) {
-      .desk-root { grid-template-columns: 1fr; padding: 16px 16px 40px; }
-      .rail { position: relative; top: 0; max-height: none; }
+      .desk-root { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 40px; gap: 16px; }
+      .rail { position: relative; top: 0; max-height: none; width: 100%; }
       .search-box { display: none; }
-      .rail-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
-      .srow { min-width: 248px; flex-shrink: 0; scroll-snap-align: start; border-left: 0; border-right: 1px solid var(--d-line); border-bottom: 2px solid transparent; }
-      .srow.is-active { border-bottom-color: var(--d-em); }
-      .mid-grid, .lower { grid-template-columns: 1fr; }
+      .rail-swipe-hint { display: inline-flex; align-items: center; gap: 4px; }
+      .rail-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; width: 100%; scrollbar-width: none; }
+      .rail-list::-webkit-scrollbar { display: none; }
+      .srow { width: 82%; min-width: 256px; max-width: 310px; flex-shrink: 0; scroll-snap-align: start; border-left: 0; border-right: 1px solid var(--d-line); border-bottom: 2px solid transparent; }
+      .srow.is-active { border-left-color: transparent; border-bottom-color: var(--d-em); }
+      .mid-grid, .lower { grid-template-columns: minmax(0, 1fr); }
       .cfg { position: static; }
     }
-    @media (max-width: 820px) {
-      .kpi-strip { grid-template-columns: 1fr 1fr; }
-      .intro-inner { padding: 20px 16px; }
-      .day-head { grid-template-columns: 92px 1fr 88px 16px; }
+    @media (max-width: 860px) {
+      .desk-root { padding: 12px 12px 36px; gap: 12px; }
+      .panel-pad { padding: 16px 15px; }
+      .intro-inner { padding: 18px 14px 16px; gap: 14px; }
+      .intro-inner h1 { font-size: 1.9rem; }
+      .intro-inner p { font-size: 0.88rem; }
+      .hero-top { flex-direction: column; align-items: stretch; gap: 14px; }
+      .hero-top > div:first-child { flex: 0 0 auto; width: 100%; }
+      .hero-badges { gap: 6px; }
+      .chip { height: auto; min-height: 22px; padding: 3px 8px; white-space: nowrap; }
+      .hero-title { font-size: 1.38rem; }
+      .hero-cta-cluster { width: 100%; gap: 10px; }
+      .lic-badge { flex: 0 0 auto; text-align: left; padding: 7px 12px; }
+      .lic-badge strong { font-size: 16px; }
+      #heroDeployBtn { flex: 1; }
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding-top: 14px; }
+      .kpi { padding: 10px 11px; }
+      .kpi-val { font-size: 15px; }
+      .phead { padding: 14px 15px 6px; flex-wrap: wrap; }
+      .big-mtm { padding: 0 15px 8px; font-size: 1.45rem; }
+      .big-mtm small { display: block; margin-left: 0; margin-top: 4px; }
+      .chart-box { padding: 0 8px 12px; }
+      .sbar { padding: 13px 15px; }
+      .clegend { padding: 10px 15px 0; gap: 10px; }
+      .clegend #exitDistMini { margin-left: 0 !important; width: 100%; }
+      .dual { padding: 10px 8px 6px; }
+      .heat-wrap { padding: 12px 14px 16px; }
+      .day-head { grid-template-columns: minmax(0, 92px) minmax(0, 1fr) auto 14px; padding: 0 12px; gap: 6px; }
       .day-kind, .day-cap, .day-legs { display: none; }
+      .blur-row { grid-template-columns: 78px 1fr 78px; padding: 0 12px; }
+      .blur-row .bbar:nth-of-type(2), .blur-row .bbar:nth-of-type(3) { display: none; }
+      .lock-card { padding: 18px 16px; }
+      .cfg-body { padding: 14px 15px 16px; }
+      .mode-sw button { font-size: 11px; padding: 0 6px; }
+      .mrow { grid-template-columns: 88px 1fr 62px; }
+      .ticker-cap { padding: 0 10px; font-size: 9px; }
+      .titem { padding: 0 12px; font-size: 10.5px; }
+      .tfoot { padding: 10px 14px; }
+      .kv { padding: 11px 15px; }
+      .kv-foot { padding: 12px 15px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -859,7 +912,7 @@
       <div class="rail-top">
         <div class="rail-meta">
           <span><b>19</b> Active Engines</span>
-          <span id="railUnlockedCount">0 Unlocked</span>
+          <span style="display:inline-flex;align-items:center;gap:8px;"><span class="rail-swipe-hint">Swipe <i class="fa-solid fa-arrow-right"></i></span><span id="railUnlockedCount">0 Unlocked</span></span>
         </div>
         <div class="market-tabs" role="tablist" aria-label="Market segments">
           <button class="mtab" role="tab" aria-selected="true" data-mkt="india">Indian Market <span class="cnt" id="cntIndia">18</span></button>
@@ -1509,7 +1562,15 @@
       const nt = document.getElementById("nav-toggle"), nm = document.getElementById("nav-menu");
       nt?.addEventListener("click", () => { nm?.classList.toggle("active"); nt.classList.toggle("active"); });
       const hdr = document.getElementById("main-header");
-      window.addEventListener("scroll", () => hdr?.classList.toggle("scrolled", window.scrollY > 20), { passive: true });
+      const syncNavH = () => {
+        if (hdr) document.documentElement.style.setProperty("--nav-h", `${hdr.offsetHeight}px`);
+      };
+      syncNavH();
+      window.addEventListener("resize", syncNavH, { passive: true });
+      window.addEventListener("load", syncNavH, { once: true });
+      window.addEventListener("scroll", () => {
+        hdr?.classList.toggle("scrolled", window.scrollY > 20);
+      }, { passive: true });
     }
 
     async function bootstrap() {
