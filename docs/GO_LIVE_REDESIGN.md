@@ -60,7 +60,7 @@ relocation remain go-live blockers.
 ## Private-data lockdown (this branch)
 Locked monthly history and full report payloads are stripped/redacted from
 the public frontend (redacted current-month-only summary, placeholders at the
-branch tip, CI `prepare-public` + strict guard on built assets, internal
+branch tip, `prepare-public` + strict guard on built assets (workflow push blocked by GitHub App permissions — owner to add CI steps), internal
 ops/analytics pages excluded and seed data stripped). Backend serves full
 monthly/curves/history and PDF/CSV only to entitled customers from
 `PRIVATE_DATA_DIR` on OVH. See `docs/PRIVATE_DATA_LOCKDOWN.md` for inventory
