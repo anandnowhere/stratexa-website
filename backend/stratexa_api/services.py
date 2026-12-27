@@ -82,21 +82,63 @@ def filter_live_for_strategies(data: dict, strategy_ids: list[str]) -> dict:
         elif sid in data: out["strategies"][sid] = data[sid]
     return out
 
+class PrivateDataUnavailable(FileNotFoundError):
+    """Private report payloads have not been imported to OVH yet."""
+
 class ReportStore:
-    """Reads private report data on OVH. Never point this at a public web root in production."""
+    """Reads entitlement-gated report data from the OVH-private directory.
+
+    In production it refuses paths inside a public web root, so a
+    misconfiguration can never re-expose locked history through the API
+    while the same files are also downloadable statically.
+    """
     def __init__(self, settings: Settings): self.s = settings
+    def _guard_path(self, path: Path) -> Path:
+        if self.s.app_env == "production" and "public" in path.parts:
+            raise PrivateDataUnavailable("private data path points into a public web root")
+        return path
+    def available(self) -> bool:
+        try:
+            return self._guard_path(Path(self.s.summary_path)).is_file()
+        except PrivateDataUnavailable:
+            return False
     def _summary(self) -> dict:
-        if not self.s.report_summary_path: raise FileNotFoundError("REPORT_SUMMARY_PATH not configured")
-        return json.loads(Path(self.s.report_summary_path).read_text())
+        path = self._guard_path(Path(self.s.summary_path))
+        if not path.is_file():
+            raise PrivateDataUnavailable("private report summary not imported yet")
+        return json.loads(path.read_text())
     def strategy(self, strategy_id: str) -> dict | None:
         for s in self._summary().get("strategies", []):
             if strategy_id in {s.get("id"), s.get("code")}: return s
         return None
     def history(self, strategy_id: str) -> dict | None:
-        if not self.s.report_history_dir: return None
         # Resolve code -> id first so APEX and strat_2 both work, without path traversal.
         strat = self.strategy(strategy_id)
         sid = strat.get("id") if strat else strategy_id
         if not sid or "/" in sid or ".." in sid: return None
-        p = Path(self.s.report_history_dir) / f"{sid}.json"
-        return json.loads(p.read_text()) if p.exists() else None
+        p = self._guard_path(Path(self.s.history_dir) / f"{sid}.json")
+        if not p.is_file(): return None
+        data = json.loads(p.read_text())
+        # Never hand back public download URLs; files are served entitled-only
+        # via /reports/{id}/files/{pdf,csv}. Expose availability flags instead.
+        data = dict(data)
+        data["has_pdf_file"] = bool(data.pop("pdf_url", None) or data.pop("pdf_file", None))
+        data["has_csv_file"] = bool(data.pop("csv_url", None) or data.pop("csv_file", None))
+        return data
+    def report_file(self, strategy_id: str, kind: str) -> Path | None:
+        """Resolve an entitled report PDF/CSV inside the private files dir.
+
+        The filename comes from the private history record (basename only),
+        so callers cannot traverse outside the private directory.
+        """
+        strat = self.strategy(strategy_id)
+        sid = strat.get("id") if strat else strategy_id
+        if not sid or "/" in sid or ".." in sid: return None
+        hist_path = self._guard_path(Path(self.s.history_dir) / f"{sid}.json")
+        if not hist_path.is_file(): return None
+        record = json.loads(hist_path.read_text())
+        raw = record.get(f"{kind}_file") or record.get(f"{kind}_url") or ""
+        name = Path(str(raw)).name
+        if not name: return None
+        candidate = self._guard_path(Path(self.s.files_dir) / name)
+        return candidate if candidate.is_file() else None

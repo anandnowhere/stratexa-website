@@ -55,6 +55,15 @@ verification when configured, Razorpay order/verify/webhook with idempotency,
 ₹99 entitlements, gated monthly/full reports, entitled live proxy, leads and
 admin basics, with tests in `backend/tests/`. It is not deployed; OVH access,
 DNS/SSL, Google/email/Razorpay configuration and private report-data
-relocation remain go-live blockers. Public static report files must be
-stripped/relocated before launch so locked history is not downloadable
-outside the API.
+relocation remain go-live blockers.
+
+## Private-data lockdown (this branch)
+Locked monthly history and full report payloads are stripped/redacted from
+the public frontend (redacted current-month-only summary, placeholders at the
+branch tip, CI `prepare-public` + strict guard on built assets, internal
+ops/analytics pages excluded and seed data stripped). Backend serves full
+monthly/curves/history and PDF/CSV only to entitled customers from
+`PRIVATE_DATA_DIR` on OVH. See `docs/PRIVATE_DATA_LOCKDOWN.md` for inventory
+and migration. Previously published values remain in git history/live-site
+caches — this branch does not erase that exposure; history rewrite is a
+separate owner decision.

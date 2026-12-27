@@ -98,3 +98,41 @@ def test_rate_limit(settings):
     with TestClient(main_mod.create_app(s2)) as c:
         codes = [c.post("/auth/login", json={"email": "x@example.com", "password": "nope-nope"}).status_code for _ in range(3)]
     assert codes[-1] == 429
+
+def test_report_files_entitled_only(client):
+    assert client.get("/reports/APEX/files/csv").status_code == 401
+    register(client)
+    assert client.get("/reports/APEX/files/csv").status_code == 403
+    h = {"X-Admin-Key": "test-admin-key"}
+    client.post("/admin/entitlements", headers=h,
+                json={"customer_email": "a@example.com", "strategy_id": "strat_2"})
+    full = client.get("/reports/APEX").json()
+    assert full["strategy"]["equity_curve"] and full["history"]["has_csv_file"]
+    assert "csv_url" not in full["history"] and "pdf_url" not in full["history"]
+    csv = client.get("/reports/APEX/files/csv")
+    assert csv.status_code == 200 and "2020-01-01" in csv.text
+    assert client.get("/reports/APEX/files/pdf").status_code == 200
+    assert client.get("/reports/APEX/files/xlsx").status_code == 404
+    assert client.get("/health/ready").json()["private_data_available"] is True
+
+def test_private_data_unavailable_honest_state(settings, tmp_path):
+    from fastapi.testclient import TestClient
+    s2 = settings.__class__(**{**settings.__dict__,
+        "private_data_dir": str(tmp_path / "not-imported"),
+        "report_summary_path": "", "report_history_dir": "", "report_files_dir": ""})
+    with TestClient(main_mod.create_app(s2)) as c:
+        r = c.get("/reports/APEX/monthly")
+        assert r.status_code == 503 and r.json()["status"] == "private_data_unavailable"
+        assert r.json()["monthly_returns"] == []
+        assert c.get("/health/ready").json()["private_data_available"] is False
+
+def test_production_refuses_public_private_path(settings, tmp_path):
+    from fastapi.testclient import TestClient
+    public_summary = tmp_path / "public" / "portal_summary.json"
+    public_summary.parent.mkdir()
+    public_summary.write_text('{"strategies": []}')
+    s2 = settings.__class__(**{**settings.__dict__, "app_env": "production",
+        "report_summary_path": str(public_summary)})
+    with TestClient(main_mod.create_app(s2)) as c:
+        assert c.get("/reports/APEX/monthly").status_code == 503
+        assert c.get("/health/ready").json()["private_data_available"] is False

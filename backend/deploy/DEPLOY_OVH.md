@@ -11,7 +11,8 @@ owner provides OVH access and the DNS/secrets below are configured.
 ## 2. Server setup
 ```bash
 sudo useradd --system --home /opt/stratexa-api --shell /usr/sbin/nologin stratexa-api
-sudo mkdir -p /opt/stratexa-api /var/lib/stratexa-api/private/portal_history
+sudo mkdir -p /opt/stratexa-api /var/lib/stratexa-api/private/portal_history /var/lib/stratexa-api/private/reports
+sudo chmod 700 /var/lib/stratexa-api/private
 sudo chown -R stratexa-api:stratexa-api /opt/stratexa-api /var/lib/stratexa-api
 # Copy this repo's backend/ to /opt/stratexa-api/backend (git checkout of the
 # approved branch or release tarball), then:
@@ -25,8 +26,12 @@ curl -fsS http://127.0.0.1:8000/health
 ```
 Put Caddy (`deploy/Caddyfile.example`, automatic HTTPS) or Nginx+Certbot
 (`deploy/nginx-api.stratexa.in.example`) in front; only 80/443 public, API
-bound to localhost. Copy private report summary/history into
-`/var/lib/stratexa-api/private/` and point the env paths there.
+bound to localhost. Import private report data with `scripts/migrate_private_data.py` from a
+trusted pre-lockdown source (see `docs/PRIVATE_DATA_LOCKDOWN.md`) into
+`/var/lib/stratexa-api/private/` (0700/0600), set `PRIVATE_DATA_DIR` in the
+env file, restart, and verify `/health/ready` reports
+`private_data_available: true` plus entitled/unentitled report behaviour
+before deploying the lockdown frontend.
 
 ## 3. Integrations
 - Google: create Web OAuth client; authorized origins

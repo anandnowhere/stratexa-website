@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Build sanitized, timestamp-free portal JSON datasets directly from STRATEXA backtest CSVs.
 
-Outputs:
-  - public/portal_summary.json         (lightweight metadata, KPIs, equity/DD curves, monthly heatmap,
-                                        last 3 days ONLY, and locked preview metadata)
-  - public/portal_history/<key>.json   (full day-wise historical ledger per strategy, timestamps stripped,
-                                        exit reasons white-labeled — loaded lazily only when unlocked)
+Outputs (private-data lockdown):
+  - $STRATEXA_PRIVATE_DATA_DIR/portal_summary.json   FULL summary (all monthly
+    rows, equity/DD curves) — OVH-private only, served entitled via backend API
+  - $STRATEXA_PRIVATE_DATA_DIR/portal_history/<key>.json  full ledger, private
+  - public/portal_summary.json         REDACTED public summary only: metadata,
+    marketing aggregates, current IST month, latest-3-session free sample.
+    Never write full monthly history/curves/history into public/ again.
 
 Zero third-party broker branding, zero internal trailing-stop math/thresholds, zero timestamps.
 """
@@ -14,18 +16,24 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import sys
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-WORKSPACE = Path("/home/ubuntu/STRATEXA")
-WEBSITE = WORKSPACE / "Website"
-REPORTS = WEBSITE / "public" / "reports"
+WORKSPACE = Path(os.getenv("STRATEXA_WORKSPACE", "/home/ubuntu/STRATEXA"))
+WEBSITE = Path(os.getenv("STRATEXA_WEBSITE", str(WORKSPACE / "Website")))
+# Source report CSVs are private inputs; keep them out of the public tree.
+REPORTS = Path(os.getenv("STRATEXA_REPORTS_DIR", str(WORKSPACE / "private" / "reports")))
 BACKTESTS = WORKSPACE / "Backtests"
 PUBLIC = WEBSITE / "public"
-HISTORY_OUT = PUBLIC / "portal_history"
+PRIVATE_OUT = Path(os.getenv("STRATEXA_PRIVATE_DATA_DIR", "/var/lib/stratexa-api/private"))
+HISTORY_OUT = PRIVATE_OUT / "portal_history"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from private_data_guard import redact_summary  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Strategy Registry — Pricing strictly ₹1,000 to ₹2,500 / mo derived from:
@@ -55,8 +63,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "daily_summary": BACKTESTS / "Strategy2_BankNifty_Hedged_Strangle_3Year/results/strategy2_3year_1500pt_hedge.csv",
         "daily_reason_col": "exit_reason",
         "daily_pnl_guard": True,
-        "pdf_url": "/reports/Stratexa_SX02_BankNifty_Intraday_Scalper_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_BankNifty_Intraday_Scalper_Trades.csv",
+        "pdf_file": "Stratexa_SX02_BankNifty_Intraday_Scalper_Report_Card.pdf",
+        "csv_file": "Stratexa_BankNifty_Intraday_Scalper_Trades.csv",
         "monthly_license": 2500,
     },
     {
@@ -79,8 +87,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "csv": REPORTS / "Stratexa_Sensex_Intraday_Scalper_Trades.csv",
         "daily_summary": BACKTESTS / "Strategy6_Sensex_Hedged_Strangle_3Year/results/sensex_hedged_strangle_01pct_daily_summary.csv",
         "daily_reason_col": "exit_reason",
-        "pdf_url": "/reports/Stratexa_SX07_Sensex_Intraday_Scalper_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Sensex_Intraday_Scalper_Trades.csv",
+        "pdf_file": "Stratexa_SX07_Sensex_Intraday_Scalper_Report_Card.pdf",
+        "csv_file": "Stratexa_Sensex_Intraday_Scalper_Trades.csv",
         "monthly_license": 2250,
     },
     {
@@ -104,8 +112,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "daily_summary": BACKTESTS / "Strategy3_Nifty_Range_Breakout_3Year/results/strategy3_3year_dynamic_sl.csv",
         "daily_reason_col": "exit_reason",
         "daily_pnl_guard": True,
-        "pdf_url": "/reports/Stratexa_SX03_Nifty_Range_Breakout_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Nifty_Range_Breakout_Trades.csv",
+        "pdf_file": "Stratexa_SX03_Nifty_Range_Breakout_Report_Card.pdf",
+        "csv_file": "Stratexa_Nifty_Range_Breakout_Trades.csv",
         "monthly_license": 2500,
     },
     {
@@ -128,8 +136,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "csv": REPORTS / "Stratexa_Sensex_Adaptive_Scalper_Trades.csv",
         "daily_summary": BACKTESTS / "Strategy6_Sensex_Hedged_Strangle_3Year/results/sensex_hedged_strangle_03pct_daily_summary.csv",
         "daily_reason_col": "exit_reason",
-        "pdf_url": "/reports/Stratexa_SX08_Sensex_Adaptive_Scalper_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Sensex_Adaptive_Scalper_Trades.csv",
+        "pdf_file": "Stratexa_SX08_Sensex_Adaptive_Scalper_Report_Card.pdf",
+        "csv_file": "Stratexa_Sensex_Adaptive_Scalper_Trades.csv",
         "monthly_license": 2250,
     },
     {
@@ -152,8 +160,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "csv": REPORTS / "Stratexa_Low_Vol_1000_Straddle_Trades.csv",
         "daily_summary": BACKTESTS / "Strategy5_Sandip_Institutional_Straddles_3Year/results/sandip_1000_straddle_3year_daily_summary.csv",
         "daily_reason_col": "ce_reason",
-        "pdf_url": "/reports/Stratexa_SX06_1000_LowVol_Straddle_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Low_Vol_1000_Straddle_Trades.csv",
+        "pdf_file": "Stratexa_SX06_1000_LowVol_Straddle_Report_Card.pdf",
+        "csv_file": "Stratexa_Low_Vol_1000_Straddle_Trades.csv",
         "monthly_license": 1500,
     },
     {
@@ -176,8 +184,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "csv": REPORTS / "Stratexa_Institutional_0930_Straddle_Trades.csv",
         "daily_summary": BACKTESTS / "Strategy5_Sandip_Institutional_Straddles_3Year/results/sandip_0930_straddle_3year_daily_summary.csv",
         "daily_reason_col": "ce_reason",
-        "pdf_url": "/reports/Stratexa_SX05_0920_Institutional_Straddle_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Institutional_0930_Straddle_Trades.csv",
+        "pdf_file": "Stratexa_SX05_0920_Institutional_Straddle_Report_Card.pdf",
+        "csv_file": "Stratexa_Institutional_0930_Straddle_Trades.csv",
         "monthly_license": 1000,
     },
     {
@@ -200,8 +208,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "csv": REPORTS / "Stratexa_Nifty_Intraday_Scalper_Trades.csv",
         "daily_summary": BACKTESTS / "Strategy1_Nifty_Hedged_Strangle_3Year/results/Stratexa_SX01_TestedRoll_Daywise_Summary.csv",
         "daily_reason_col": "Exit Reason",
-        "pdf_url": "/reports/Stratexa_SX01_Nifty_Intraday_Scalper_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Nifty_Intraday_Scalper_Trades.csv",
+        "pdf_file": "Stratexa_SX01_Nifty_Intraday_Scalper_Report_Card.pdf",
+        "csv_file": "Stratexa_Nifty_Intraday_Scalper_Trades.csv",
         "monthly_license": 1500,
     },
     {
@@ -224,8 +232,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "csv": REPORTS / "Stratexa_Systematic_Call_Sell_Trades.csv",
         "daily_summary": BACKTESTS / "Strategy8_Systematic_Call_Sell_3Year/results/call_sell_baseline_daily_summary.csv",
         "daily_reason_col": "exit_reason",
-        "pdf_url": "/reports/Stratexa_SX10_Systematic_Call_Sell_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Systematic_Call_Sell_Trades.csv",
+        "pdf_file": "Stratexa_SX10_Systematic_Call_Sell_Report_Card.pdf",
+        "csv_file": "Stratexa_Systematic_Call_Sell_Trades.csv",
         "monthly_license": 1250,
     },
     {
@@ -247,8 +255,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "tagline": "Selective regime-filtered credit engine executing only on qualified setups.",
         "csv": REPORTS / "Stratexa_AI_Tactical_Selling_Trades.csv",
         "daily_summary": None,
-        "pdf_url": "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
-        "csv_url": "/reports/Stratexa_AI_Tactical_Selling_Trades.csv",
+        "pdf_file": "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        "csv_file": "Stratexa_AI_Tactical_Selling_Trades.csv",
         "monthly_license": 1750,
     },
     {
@@ -270,8 +278,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "tagline": "Low-capital directional momentum engine with selective regime activation.",
         "csv": REPORTS / "Stratexa_AI_Tactical_Buying_Trades.csv",
         "daily_summary": None,
-        "pdf_url": "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
-        "csv_url": "/reports/Stratexa_AI_Tactical_Buying_Trades.csv",
+        "pdf_file": "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        "csv_file": "Stratexa_AI_Tactical_Buying_Trades.csv",
         "monthly_license": 1500,
     },
     {
@@ -294,8 +302,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "csv": REPORTS / "Stratexa_10AM_Decay_Momentum_Trades.csv",
         "daily_summary": BACKTESTS / "Strategy7_Krishna_Decay_Momentum_3Year/results/krishna_decay_momentum_pure_daily.csv",
         "daily_reason_col": "exit_reason",
-        "pdf_url": "/reports/Stratexa_SX09_10AM_Decay_Momentum_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_10AM_Decay_Momentum_Trades.csv",
+        "pdf_file": "Stratexa_SX09_10AM_Decay_Momentum_Report_Card.pdf",
+        "csv_file": "Stratexa_10AM_Decay_Momentum_Trades.csv",
         "monthly_license": 1000,
     },
     {
@@ -319,8 +327,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "daily_summary": BACKTESTS / "Strategy4_Nifty_Trend_Scalper_3Year/results/strategy4_3year_hedged_credit.csv",
         "daily_reason_col": "exit_reason",
         "daily_pnl_guard": True,
-        "pdf_url": "/reports/Stratexa_SX04B_Nifty_Trend_Shield_Short_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Nifty_Trend_Shield_Short_Trades.csv",
+        "pdf_file": "Stratexa_SX04B_Nifty_Trend_Shield_Short_Report_Card.pdf",
+        "csv_file": "Stratexa_Nifty_Trend_Shield_Short_Trades.csv",
         "monthly_license": 1250,
     },
     {
@@ -344,8 +352,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "daily_summary": BACKTESTS / "Strategy4_Nifty_Trend_Scalper_3Year/results/strategy4_3year_option_buying.csv",
         "daily_reason_col": "exit_reason",
         "daily_pnl_guard": True,
-        "pdf_url": "/reports/Stratexa_SX04A_Nifty_Trend_Momentum_Buying_Report_Card.pdf",
-        "csv_url": "/reports/Stratexa_Nifty_Trend_Momentum_Buying_Trades.csv",
+        "pdf_file": "Stratexa_SX04A_Nifty_Trend_Momentum_Buying_Report_Card.pdf",
+        "csv_file": "Stratexa_Nifty_Trend_Momentum_Buying_Trades.csv",
         "monthly_license": 1250,
     },
     # Crypto Strategy (real 3-year CSV from SellBTC_6M)
@@ -370,8 +378,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "csv": BACKTESTS / "SellBTC_6M/sellbtc_3y_daily500_credit_1x_tp50.csv",
         "daily_summary": None,
         "is_btc": True,
-        "pdf_url": "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
-        "csv_url": None,
+        "pdf_file": "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        "csv_file": None,
         "monthly_license": 1500,
     },
     # Standalone Live Paper Incubation Bots
@@ -393,8 +401,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "featured": False,
         "tagline": "Active paper-incubation hedged credit engine tracking live intraday signals.",
         "csv": None,
-        "pdf_url": "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
-        "csv_url": None,
+        "pdf_file": "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        "csv_file": None,
         "monthly_license": 1500,
     },
     {
@@ -415,8 +423,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "featured": False,
         "tagline": "Dual-index opening-range hedged spread engine running in live paper mode.",
         "csv": None,
-        "pdf_url": "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
-        "csv_url": None,
+        "pdf_file": "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        "csv_file": None,
         "monthly_license": 2000,
     },
     {
@@ -437,8 +445,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "featured": False,
         "tagline": "Scaled 4-lot hedged intraday short model under live paper observation.",
         "csv": None,
-        "pdf_url": "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
-        "csv_url": None,
+        "pdf_file": "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        "csv_file": None,
         "monthly_license": 2500,
     },
     {
@@ -459,8 +467,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "featured": False,
         "tagline": "Index constituent breadth trigger executing directional call entries in paper mode.",
         "csv": None,
-        "pdf_url": "/reports/Stratexa_3Year_Verified_Portfolio_Report.pdf",
-        "csv_url": None,
+        "pdf_file": "Stratexa_3Year_Verified_Portfolio_Report.pdf",
+        "csv_file": None,
         "monthly_license": 1000,
     },
     {
@@ -481,8 +489,8 @@ STRATEGY_CONFIGS: list[dict[str, Any]] = [
         "featured": False,
         "tagline": "Forward-testing intraday momentum variant running in live paper mode.",
         "csv": None,
-        "pdf_url": "/reports/Stratexa_SX09_10AM_Decay_Momentum_Report_Card.pdf",
-        "csv_url": None,
+        "pdf_file": "Stratexa_SX09_10AM_Decay_Momentum_Report_Card.pdf",
+        "csv_file": None,
         "monthly_license": 1000,
     },
 ]
@@ -620,7 +628,7 @@ def build_strategy(cfg: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, 
             "monthly_license": cfg["monthly_license"],
             "featured": cfg["featured"],
             "tagline": cfg["tagline"],
-            "has_report_pdf": bool(cfg["pdf_url"]),
+            "has_report_pdf": bool(cfg.get("pdf_file")),
             "has_csv": False,
             "stats": {
                 "trades": 0,
@@ -846,7 +854,7 @@ def build_strategy(cfg: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, 
         "monthly_license": cfg["monthly_license"],
         "featured": cfg["featured"],
         "tagline": cfg["tagline"],
-        "has_report_pdf": bool(cfg["pdf_url"]),
+        "has_report_pdf": bool(cfg.get("pdf_file")),
         "has_csv": True,
         "stats": {
             "trades": total_trades,
@@ -893,8 +901,8 @@ def main() -> None:
                         "code": cfg["code"],
                         "name": cfg["name"],
                         "currency": cfg.get("currency", "INR"),
-                        "pdf_url": cfg.get("pdf_url"),
-                        "csv_url": cfg.get("csv_url"),
+                        "pdf_file": cfg.get("pdf_file"),
+                        "csv_file": cfg.get("csv_file"),
                         "total_sessions": len(full_sessions),
                         "sessions": full_sessions,
                     },
@@ -916,9 +924,13 @@ def main() -> None:
         "reporting_basis": "Pure Gross Return (0 brokerage, 0 slippage, 0 taxes)",
         "strategies": summaries,
     }
+    PRIVATE_OUT.mkdir(parents=True, exist_ok=True)
+    private_path = PRIVATE_OUT / "portal_summary.json"
+    private_path.write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
     summary_path = PUBLIC / "portal_summary.json"
-    summary_path.write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
-    print(f"\nWrote {summary_path} ({summary_path.stat().st_size // 1024} KB) across {len(summaries)} strategies.")
+    summary_path.write_text(json.dumps(redact_summary(bundle), separators=(",", ":")), encoding="utf-8")
+    print(f"\nWrote PRIVATE full summary to {private_path} and REDACTED public "
+          f"summary to {summary_path} across {len(summaries)} strategies.")
 
 
 if __name__ == "__main__":

@@ -1070,11 +1070,17 @@
         const list = data.unlocks || data.entitlements || data.strategies || [];
         list.forEach(x => { const id = typeof x === "string" ? x : (x.strategy_id || x.id); if (id) state.unlocked[id] = x; });
         await Promise.all(Object.keys(state.unlocked).map(async id => {
-          try { const r = await window.StratexaCustomer.monthlyReport(id);
-            if (state.byId[id] && Array.isArray(r.monthly_returns)) state.byId[id].monthly_returns = r.monthly_returns;
-          } catch { /* backend report unavailable; locked UI remains */ }
+          try { const r = await window.StratexaCustomer.fullReport(id);
+            const strat = state.byId[id], full = r.strategy || {};
+            if (strat) {
+              if (Array.isArray(full.monthly_returns)) strat.monthly_returns = full.monthly_returns;
+              if (Array.isArray(full.equity_curve)) strat.equity_curve = full.equity_curve;
+              if (Array.isArray(full.drawdown_curve)) strat.drawdown_curve = full.drawdown_curve;
+            }
+            if (r.history) state.historyCache[id] = r.history;
+          } catch { /* backend/private data unavailable; locked UI remains */ }
         }));
-        if (state.view === "detail") { renderHeatmap(state.byId[state.activeId]); renderLedger(); }
+        if (state.view === "detail") { renderAnalytics(); renderLedger(); }
         if (state.view === "grid") renderMarketplaceGrid();
       } catch { /* signed out or backend pending */ }
     }
@@ -1495,7 +1501,14 @@
       document.getElementById("curveSessionsBadge").textContent = s.has_csv ? `${s.stats.sessions} Sessions · ${s.stats.trades.toLocaleString("en-IN")} Legs` : "Live Tracking";
       document.getElementById("exitDistMini").textContent = Object.entries(s.stats.exit_reasons || {}).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join("  ·  ");
       const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), bgC = cssVar("--d-surface", "#0f1626"), emC = cssVar("--d-em", "#10b981"), rdC = cssVar("--d-rd", "#fb7185");
-      if (!s.has_csv || !s.equity_curve.length) { eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Paper incubation bot — historical curve publishes after full Lakehouse audit.</text>`; ddSvg.innerHTML = ""; document.getElementById("heatmapGrid").innerHTML = `<div style="grid-column:1/-1;color:var(--d-tx3);padding:10px 0;font-size:12px;">Monthly matrix activates once multi-month verified history is available.</div>`; return; }
+      if (!s.has_csv || !s.equity_curve.length) {
+        const locked = s.has_csv && !state.unlocked[s.id];
+        eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">${locked ? "Equity & drawdown history is locked — sign in and unlock this strategy for ₹99. Current month below stays free." : "Paper incubation bot — historical curve publishes after full Lakehouse audit."}</text>`;
+        ddSvg.innerHTML = "";
+        if (s.has_csv) renderHeatmap(s);
+        else document.getElementById("heatmapGrid").innerHTML = `<div style="grid-column:1/-1;color:var(--d-tx3);padding:10px 0;font-size:12px;">Monthly matrix activates once multi-month verified history is available.</div>`;
+        return;
+      }
 
       const eq = s.equity_curve, dd = s.drawdown_curve, W = 960, PL = 68, PR = 20, EQ_H = 220, EQ_PT = 16, EQ_PB = 24, DD_H = 76, DD_PT = 8, DD_PB = 18;
       const evs = eq.map(p => Number(p[1])), emin = Math.min(...evs, 0), emax = Math.max(...evs, 100), span = emax - emin || 1;
@@ -1546,6 +1559,7 @@
       const currentYm = `${istNow.getFullYear()}-${String(istNow.getMonth() + 1).padStart(2, "0")}`;
       const visible = m => entitled || m.ym === currentYm;
       (s.monthly_returns || []).forEach(m => { byYm[m.ym] = m; years.add(m.ym.slice(0, 4)); if (visible(m)) maxAbs = Math.max(maxAbs, Math.abs(Number(m.pnl || 0))); });
+      years.add(currentYm.slice(0, 4));
       const ys = Array.from(years).sort().reverse(); if (!ys.length) { grid.innerHTML = ""; return; }
       const light = document.documentElement.getAttribute("data-theme") === "light";
       let h = `<div></div>` + months.map(m => `<div class="hc">${m}</div>`).join("") + `<div class="hc">YR TOTAL</div>`;
@@ -1553,7 +1567,8 @@
         h += `<div class="hy">${y}</div>`; let fy = 0;
         for (let mi = 1; mi <= 12; mi++) {
           const ym = `${y}-${String(mi).padStart(2, "0")}`, r = byYm[ym];
-          if (!r) h += `<div class="cell empty">—</div>`;
+          if (!r && !entitled && ym < currentYm) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
+          else if (!r) h += `<div class="cell empty">—</div>`;
           else if (!visible(r)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
           else { fy += Number(r.pnl || 0); const a = Math.min(light ? 0.36 : 0.62, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.28 : 0.48)); h += `<div class="cell" style="background:${r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`};" title="${ym}: ${fmtSigned(r.pnl, s.currency)} · ${r.days} sessions · ${r.days ? Math.round(r.wins / r.days * 100) : 0}% WR">${fmtCompact(r.pnl, s.currency)}</div>`; }
         }
@@ -1568,6 +1583,7 @@
           let fy = 0;
           const cells = months.map((mn, i) => {
             const ym = `${y}-${String(i + 1).padStart(2, "0")}`, r = byYm[ym];
+            if (!r && !entitled && ym < currentYm) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             if (!r) return `<div class="hm-cell empty"><span>${mn}</span><strong>—</strong></div>`;
             if (!visible(r)) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             fy += Number(r.pnl || 0);
@@ -1605,8 +1621,10 @@
         if (!full) { older.innerHTML = `<div style="padding:20px;text-align:center;color:var(--d-em-hi);font:12px var(--f-mono);">Loading full verified ledger…</div>`; pager.style.display = "none"; ensureHistoryLoaded(s.id); return; }
         const pdfB = document.getElementById("btnDlPdf"), csvB = document.getElementById("btnDlCsv");
         const waB = document.getElementById("btnUnlockWaDeliver");
-        pdfB.style.display = full.pdf_url ? "inline-flex" : "none"; if (full.pdf_url) pdfB.href = full.pdf_url;
-        csvB.style.display = full.csv_url ? "inline-flex" : "none"; if (full.csv_url) csvB.href = full.csv_url;
+        pdfB.style.display = full.has_pdf_file ? "inline-flex" : "none";
+        if (full.has_pdf_file) pdfB.href = window.StratexaCustomer.reportFileUrl(s.id, "pdf");
+        csvB.style.display = full.has_csv_file ? "inline-flex" : "none";
+        if (full.has_csv_file) csvB.href = window.StratexaCustomer.reportFileUrl(s.id, "csv");
         if (waB) waB.href = buildUnlockWaUrl(s, state.unlocked[s.id]?.ref || "");
         const q = state.ledgerSearch.trim().toLowerCase();
         const all = (full.sessions || []).slice(3).filter(x => (state.ledgerFilter !== "win" || x.pnl > 0) && (state.ledgerFilter !== "loss" || x.pnl < 0) && (!q || `${x.iso_date} ${x.date} ${x.exit_reason}`.toLowerCase().includes(q)));

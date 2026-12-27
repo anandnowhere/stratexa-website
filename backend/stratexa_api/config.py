@@ -29,8 +29,13 @@ class Settings:
     live_feed_urls: tuple[str, ...] = field(default_factory=lambda: tuple(
         x.strip() for x in os.getenv("LIVE_FEED_URLS", "https://dashboard.stratexa.in/api/status").split(",") if x.strip()))
     live_feed_cache_seconds: int = field(default_factory=lambda: int(os.getenv("LIVE_FEED_CACHE_SECONDS", "5")))
+    # Entitlement-gated report data lives only in this OVH-private directory
+    # (never in the GitHub Pages public/ tree). Individual paths may override.
+    private_data_dir: str = field(default_factory=lambda: os.getenv(
+        "PRIVATE_DATA_DIR", "/var/lib/stratexa-api/private"))
     report_summary_path: str = field(default_factory=lambda: os.getenv("REPORT_SUMMARY_PATH", ""))
     report_history_dir: str = field(default_factory=lambda: os.getenv("REPORT_HISTORY_DIR", ""))
+    report_files_dir: str = field(default_factory=lambda: os.getenv("REPORT_FILES_DIR", ""))
     smtp_host: str = field(default_factory=lambda: os.getenv("SMTP_HOST", ""))
     smtp_port: int = field(default_factory=lambda: int(os.getenv("SMTP_PORT", "587")))
     smtp_username: str = field(default_factory=lambda: os.getenv("SMTP_USERNAME", ""))
@@ -40,6 +45,15 @@ class Settings:
     leads_email: str = field(default_factory=lambda: os.getenv("LEADS_EMAIL", "hello@stratexa.in"))
     public_site_url: str = field(default_factory=lambda: os.getenv("PUBLIC_SITE_URL", "https://www.stratexa.in").rstrip("/"))
 
+    @property
+    def summary_path(self) -> str:
+        return self.report_summary_path or f"{self.private_data_dir}/portal_summary.json"
+    @property
+    def history_dir(self) -> str:
+        return self.report_history_dir or f"{self.private_data_dir}/portal_history"
+    @property
+    def files_dir(self) -> str:
+        return self.report_files_dir or f"{self.private_data_dir}/reports"
     @property
     def razorpay_configured(self) -> bool:
         return bool(self.razorpay_key_id and self.razorpay_key_secret)

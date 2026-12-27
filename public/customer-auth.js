@@ -40,6 +40,8 @@
       razorpay_order_id: orderId || null, razorpay_signature: signature || null }),
     monthlyReport: (strategyId) => api(`/reports/${encodeURIComponent(strategyId)}/monthly`),
     fullReport: (strategyId) => api(`/reports/${encodeURIComponent(strategyId)}`),
+    reportFileUrl: (strategyId, kind) =>
+      `${apiBase}/reports/${encodeURIComponent(strategyId)}/files/${kind}`,
     live: () => api("/customer/live"),
     lead: (payload) => post("/leads", payload),
     requestPasswordReset: (email) => post("/auth/password-reset/request", { email }),

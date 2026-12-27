@@ -5,12 +5,12 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, EmailStr, Field
 from .config import Settings
 from .db import Database
 from .security import hash_password, verify_password, new_token, token_hash, hmac_sha256_hex
-from .services import EmailService, LiveFeed, RazorpayClient, ReportStore, filter_live_for_strategies, verify_google_id_token
+from .services import EmailService, LiveFeed, PrivateDataUnavailable, RazorpayClient, ReportStore, filter_live_for_strategies, verify_google_id_token
 
 def now() -> datetime: return datetime.now(timezone.utc)
 def iso(dt: datetime) -> str: return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -125,7 +125,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def ready():
         db.one("SELECT 1")
         return {"status": "ready", "google_configured": bool(s.google_client_id),
-                "razorpay_configured": s.razorpay_configured, "email_configured": s.email_configured}
+                "razorpay_configured": s.razorpay_configured, "email_configured": s.email_configured,
+                "private_data_available": reports.available()}
 
     @app.post("/auth/register")
     def register(body: RegisterIn, response: Response):
@@ -300,7 +301,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/reports/{strategy_id}/monthly")
     def monthly_report(strategy_id: str, request: Request):
         try: strat = reports.strategy(strategy_id)
-        except Exception: err(503, "Report data is not configured on the backend yet")
+        except PrivateDataUnavailable:
+            return JSONResponse({"status": "private_data_unavailable", "entitled": False,
+                "monthly_returns": [], "error": "Report history has not been imported to the backend yet"},
+                status_code=503)
         if not strat: err(404, "Strategy not found")
         customer = optional_customer(request)
         entitled = bool(customer and has_entitlement(customer["id"], strat["id"]))
@@ -314,11 +318,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def full_report(strategy_id: str, request: Request):
         row = current_customer(request)
         try: strat = reports.strategy(strategy_id)
-        except Exception: err(503, "Report data is not configured on the backend yet")
+        except PrivateDataUnavailable:
+            return JSONResponse({"status": "private_data_unavailable",
+                "error": "Report history has not been imported to the backend yet"}, status_code=503)
         if not strat: err(404, "Strategy not found")
         if not has_entitlement(row["id"], strat["id"]): err(403, "Unlock this strategy history to access the full report")
-        return {"strategy": {k: strat.get(k) for k in ("id", "code", "name", "stats", "monthly_returns", "recent_sessions")},
-                "history": reports.history(strat["id"])}
+        history = reports.history(strat["id"])
+        if history is None:
+            return JSONResponse({"status": "private_data_unavailable",
+                "error": "Full report history has not been imported to the backend yet"}, status_code=503)
+        return {"strategy": {k: strat.get(k) for k in ("id", "code", "name", "stats", "monthly_returns",
+                        "recent_sessions", "equity_curve", "drawdown_curve")},
+                "history": history}
+    @app.get("/reports/{strategy_id}/files/{kind}")
+    def report_file(strategy_id: str, kind: str, request: Request):
+        row = current_customer(request)
+        if kind not in {"pdf", "csv"}: err(404, "Unknown report file type")
+        try: strat = reports.strategy(strategy_id)
+        except PrivateDataUnavailable:
+            return JSONResponse({"status": "private_data_unavailable",
+                "error": "Report files have not been imported to the backend yet"}, status_code=503)
+        if not strat: err(404, "Strategy not found")
+        if not has_entitlement(row["id"], strat["id"]): err(403, "Unlock this strategy history to download its report files")
+        path = reports.report_file(strat["id"], kind)
+        if path is None:
+            return JSONResponse({"status": "private_data_unavailable",
+                "error": "Report file has not been imported to the backend yet"}, status_code=503)
+        audit(row["email"], "report.download", "strategy", strat["id"], kind)
+        return FileResponse(path, filename=path.name,
+                            media_type="application/pdf" if kind == "pdf" else "text/csv")
 
     @app.post("/leads", status_code=201)
     def create_lead(body: LeadIn):
