@@ -8,6 +8,6 @@ window.STRATEXA_CONFIG = Object.freeze({
     "https://anand.stratexa.in/api/status" // legacy fallback; retire after OVH cutover
   ],
   googleClientId: "820463101505-lbk0g5bk9v8489ub9fdlv8sj243skt16.apps.googleusercontent.com",
-  razorpayKeyId: "",
+  razorpayKeyId: "rzp_test_TwLmMkL5i6ynm5",
   supportEmail: "hello@stratexa.in"
 });
