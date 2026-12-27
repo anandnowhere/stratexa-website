@@ -101,8 +101,11 @@
         #faf8f2;
     }
 
-    /* Use :where() (zero specificity) so utility classes like .panel-pad ALWAYS win over style.css reset */
-    :where(.mp-wrap, .detail-wrap) section { padding: 0; margin: 0; scroll-margin-top: 132px; }
+    /* Bulletproof reset beating Vite-reordered style.css `section { padding: 100px 0 }` */
+    .mp-wrap section:not(.panel-pad),
+    .detail-wrap section:not(.panel-pad) { padding: 0 !important; margin: 0 !important; scroll-margin-top: 132px; }
+    .mp-wrap section.panel.panel-pad,
+    .detail-wrap section.panel.panel-pad { padding: 22px 24px !important; margin: 0 !important; scroll-margin-top: 132px; }
     .mp-wrap h1, .mp-wrap h2, .mp-wrap h3,
     .detail-wrap h1, .detail-wrap h2, .detail-wrap h3 { font-family: var(--font-heading); margin: 0; color: var(--d-tx1); }
     .mp-wrap p, .detail-wrap p { margin: 0; }
@@ -500,7 +503,10 @@
       .search-box, .mp-search, .mp-sort { width: 100%; flex: 1; }
       .market-tabs { width: 100%; grid-template-columns: 1fr 1fr; }
       .mtab { justify-content: center; padding: 0 10px; font-size: 11.5px; }
-      .panel.panel-pad, .panel-pad { padding: 16px 16px; }
+      .mp-wrap section.panel.panel-pad,
+      .detail-wrap section.panel.panel-pad,
+      .panel.panel-pad,
+      .panel-pad { padding: 16px 16px !important; }
       .hero-top { flex-direction: column; align-items: stretch; gap: 14px; }
       .hero-top > div:first-child { flex: 0 0 auto; width: 100%; }
       .hero-cta-cluster { width: 100%; gap: 10px; }
