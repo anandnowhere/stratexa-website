@@ -1,7 +1,16 @@
 # Deploying the Stratexa API on OVHcloud (staging)
 
-This is a runbook, not a deployment record. Nothing here is live until the
-owner runs it on the OVH host and the checks below pass.
+Staging deployment record + runbook. As of 2026-12-28 IST the staging API
+is live at `api.stratexa.in` and the staging frontend at
+`app.stratexa.in` (built from this PR branch, `noindex`), both behind
+Cloudflare orange cloud with Full (Strict) against Let's Encrypt origin
+certs. Bot Fight Mode is disabled (it challenged non-browser API traffic);
+API cache bypass/no-store is verified (`cf-cache-status: DYNAMIC`).
+Google OAuth, Razorpay test mode, Google Workspace SMTP and private-data
+migration are configured and verified; the Razorpay webhook secret
+mismatch (400 invalid signature) remains to fix/retest, and test keys must
+be swapped to live keys at launch. Existing `anand_*` services and the
+Nginx default site remain untouched. Production `main` is not merged.
 
 ## Host facts this runbook is written for (verified by owner, 2026-12-28)
 
@@ -118,17 +127,17 @@ dashboard still works exactly as before. Only ports 80/443 are public;
 8010 stays bound to localhost — verify with `ss` and the host firewall
 without altering rules the existing services rely on.
 
-### Optional later: Cloudflare orange cloud
+### Cloudflare orange cloud (enabled for staging)
 
-Only after staging is verified directly: switch `api` to Proxied with
-SSL/TLS mode **Full (Strict)** against the Let's Encrypt origin cert, and
-add cache/WAF rules that bypass cache and managed challenges for the whole
-API hostname — at minimum `/webhooks/*`, `/auth/*`, `/customer/*`,
-`/payments/*`, `/reports/*`, `/health*`. Razorpay webhooks and auth must
-never be cached or challenged. If proxying is enabled, also configure
-Nginx `real_ip` for Cloudflare ranges (kept updated) so rate limiting sees
-client IPs, and re-test webhook delivery end to end. DNS-only remains the
-supported staging configuration.
+`api` and `app` are Proxied with SSL/TLS mode **Full (Strict)** against the
+Let's Encrypt origin certs. Bot Fight Mode must stay **disabled** for this
+zone (or otherwise bypassed for the API hostname): when enabled it returned
+403 challenges to non-browser API requests, which would break Razorpay
+webhooks. API cache bypass/no-store is verified
+(`cf-cache-status: DYNAMIC`, `cache-control: no-store`). Razorpay webhooks
+and auth must never be cached or challenged; re-test webhook delivery end
+to end after the webhook-secret fix. Consider Nginx `real_ip` for
+Cloudflare ranges (kept updated) so rate limiting sees client IPs.
 
 ## 5. Private report data
 
@@ -154,9 +163,10 @@ before merging/deploying the lockdown frontend.
 
 ## 7. Backups, logs, updates, rollback
 
-- Nightly SQLite backup with the online backup API, copied off-server:
-  `sqlite3 /var/lib/stratexa-api/stratexa.db ".backup /var/backups/stratexa-$(date +%F).db"`
-  plus private report data; test a restore on a staging path quarterly.
+- Daily local backup timer (02:30 IST, 14-day retention) covering the
+  SQLite DB (online backup API), server env and private data, with SHA-256
+  checksum; first backup restore-integrity verified 2026-12-28.
+  **Still required:** copy backups off-server and test restore quarterly.
   Postgres migration path: move tables 1:1 when write volume outgrows SQLite.
 - Logs: `journalctl -u stratexa-api` with journald size/retention limits, or
   logrotate if file logging is added. Audit table records auth/payment/admin
