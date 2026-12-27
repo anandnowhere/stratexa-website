@@ -425,7 +425,7 @@
     .perks i { color: var(--d-em-hi); font-size: 11px; }
     .lock-fine { margin-top: 9px; font-size: 10.5px; color: var(--d-tx3); text-align: center; }
 
-    .cfg { position: sticky; top: calc(var(--nav-h) + var(--ticker-h) + 14px); }
+    .cfg { position: sticky; top: calc(var(--nav-h) + var(--ticker-h) + 14px); max-height: calc(100vh - var(--nav-h) - var(--ticker-h) - 24px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--d-line-hi) transparent; }
     .cfg-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 15px; }
     .meter-box { padding: 14px 15px; border-radius: 11px; background: var(--d-canvas); border: 1px solid var(--d-line); }
     .meter-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
@@ -555,7 +555,8 @@
       .blur-row { grid-template-columns: 88px 1fr 90px; padding: 0 12px; }
       .blur-row .day-kind, .blur-row .br-cap, .blur-row .br-legs { display: none; }
       .detail-nav-right { width: 100%; }
-      .detail-select { min-width: 0; max-width: 100%; flex: 1; }
+      .detail-select { min-width: 0; max-width: 100%; flex: 1; font-size: 16px; }
+      .mp-search, .mp-sort, .lsearch, .minput { font-size: 16px; }
       .clegend #exitDistMini { margin-left: 0 !important; width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -1544,9 +1545,14 @@
         const next = (document.documentElement.getAttribute("data-theme") || "dark") === "dark" ? "light" : "dark";
         document.documentElement.setAttribute("data-theme", next); localStorage.setItem("theme", next); updateIcon();
         if (state.view === "detail") { renderHero(); renderAnalytics(); }
+        else { renderMarketplaceGrid(); }
       });
       const nt = document.getElementById("nav-toggle"), nm = document.getElementById("nav-menu");
       nt?.addEventListener("click", () => { nm?.classList.toggle("active"); nt.classList.toggle("active"); });
+      nm?.querySelectorAll("a").forEach(a => a.addEventListener("click", () => {
+        nm.classList.remove("active");
+        nt?.classList.remove("active");
+      }));
       const hdr = document.getElementById("main-header");
       const syncNavH = () => { if (hdr) document.documentElement.style.setProperty("--nav-h", `${hdr.offsetHeight}px`); };
       syncNavH(); window.addEventListener("resize", syncNavH, { passive: true }); window.addEventListener("load", syncNavH, { once: true });
@@ -1642,6 +1648,9 @@
     document.getElementById("btnOpenUnlock").addEventListener("click", openUnlockModal);
     document.getElementById("btnPayUnlock").addEventListener("click", () => launchPayment("unlock"));
     document.getElementById("btnCopyUnlock").addEventListener("click", () => { navigator.clipboard?.writeText(`${state.byId[state.activeId].code} Archive - Rs 99`).catch(() => {}); showToast("Copied payment note!"); });
+    document.getElementById("unlockRefInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); document.getElementById("btnConfirmUnlock").click(); }
+    });
     document.getElementById("btnConfirmUnlock").addEventListener("click", async () => {
       const ref = document.getElementById("unlockRefInput").value.trim(), err = document.getElementById("unlockErr");
       if (ref.length < 6) { err.style.display = "block"; return; }
