@@ -7,7 +7,7 @@
   "use strict";
   if (document.getElementById("sx-global-ticker")) return;
 
-  const TICKER_H = 32;
+  const TICKER_H = 40;
   const SUMMARY_URL = "/portal_summary.json";
   const LIVE_ENDPOINTS = [
     "https://dashboard.stratexa.in/api/status",
@@ -45,27 +45,27 @@
       background: rgba(8, 12, 23, 0.96);
       border-bottom: 1px solid rgba(148, 163, 184, 0.14);
       backdrop-filter: blur(10px);
-      font: 500 11px/1 "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      font: 500 12.5px/1 "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
       font-variant-numeric: tabular-nums;
       overflow: hidden;
       color: #94a3b8;
     }
     :root[data-theme="light"] #sx-global-ticker {
-      background: rgba(255, 255, 255, 0.96);
+      background: #ffffff;
       border-bottom: 1px solid rgba(15, 23, 42, 0.11);
       color: #475569;
     }
     #sx-global-ticker .sx-t-cap {
       flex-shrink: 0;
       height: 100%;
-      padding: 0 12px;
+      padding: 0 16px;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      background: rgba(16, 185, 129, 0.10);
+      gap: 8px;
+      background: transparent;
       border-right: 1px solid rgba(148, 163, 184, 0.14);
-      color: #34d399;
-      font-size: 9.5px;
+      color: inherit;
+      font-size: 11.5px;
       font-weight: 700;
       letter-spacing: 0.09em;
       text-transform: uppercase;
@@ -73,12 +73,12 @@
       text-decoration: none;
     }
     :root[data-theme="light"] #sx-global-ticker .sx-t-cap {
-      background: rgba(16, 185, 129, 0.12);
+      background: transparent;
       border-right-color: rgba(15, 23, 42, 0.10);
-      color: #059669;
+      color: #334155;
     }
     #sx-global-ticker .sx-t-dot {
-      width: 6px; height: 6px; border-radius: 50%; background: #10b981;
+      width: 8px; height: 8px; border-radius: 50%; background: #64748b;
       animation: sxTickerPulse 2s infinite;
     }
     @keyframes sxTickerPulse {
@@ -98,8 +98,8 @@
       to { transform: translateX(-50%); }
     }
     #sx-global-ticker a.sx-t-item {
-      display: inline-flex; align-items: center; gap: 7px;
-      height: ${TICKER_H}px; padding: 0 16px;
+      display: inline-flex; align-items: center; gap: 9px;
+      height: ${TICKER_H}px; padding: 0 22px;
       border-right: 1px solid rgba(148, 163, 184, 0.12);
       color: inherit; text-decoration: none;
       transition: background 140ms ease, color 140ms ease;
@@ -111,24 +111,28 @@
       background: rgba(16, 185, 129, 0.10); color: #f1f5f9;
     }
     :root[data-theme="light"] #sx-global-ticker a.sx-t-item:hover { color: #0f172a; }
-    #sx-global-ticker .sx-t-code { color: #f1f5f9; font-weight: 700; }
-    :root[data-theme="light"] #sx-global-ticker .sx-t-code { color: #0f172a; }
+    #sx-global-ticker .sx-t-code { color: #34d399; font-weight: 700; letter-spacing:.02em; }
+    :root[data-theme="light"] #sx-global-ticker .sx-t-code { color: #059669; }
     #sx-global-ticker .sx-t-up { color: #34d399; font-weight: 600; }
     :root[data-theme="light"] #sx-global-ticker .sx-t-up { color: #059669; }
     #sx-global-ticker .sx-t-dn { color: #fb7185; font-weight: 600; }
     :root[data-theme="light"] #sx-global-ticker .sx-t-dn { color: #e11d48; }
     #sx-global-ticker .sx-t-tag {
-      font-size: 8.5px; letter-spacing: 0.06em; opacity: 0.65; text-transform: uppercase;
+      width:7px;height:7px;border-radius:50%;background:#6ee7b7;flex-shrink:0;
     }
+    #sx-global-ticker .sx-t-cap .sx-t-mtm{font-weight:700}
+    #sx-global-ticker .sx-t-pause{flex-shrink:0;width:44px;height:100%;border:0;border-left:1px solid rgba(148,163,184,.16);background:transparent;color:inherit;cursor:pointer;font:600 12px "JetBrains Mono",monospace}
+    #sx-global-ticker.sx-paused .sx-t-track{animation-play-state:paused}
+    #sx-global-ticker .sx-t-track{animation-duration:90s}
     #sx-global-ticker .sx-t-tot {
       flex-shrink: 0; height: 100%; padding: 0 12px;
       display: inline-flex; align-items: center; gap: 6px;
       border-left: 1px solid rgba(148, 163, 184, 0.14);
-      font-size: 10.5px; white-space: nowrap;
-      background: rgba(15, 22, 38, 0.72);
+      font-size: 12px; white-space: nowrap;
+      background: transparent;
     }
     :root[data-theme="light"] #sx-global-ticker .sx-t-tot {
-      background: rgba(248, 246, 240, 0.92);
+      background: transparent;
       border-left-color: rgba(15, 23, 42, 0.10);
     }
     @media (max-width: 640px) {
@@ -152,6 +156,16 @@
   let liveTotals = {}; // id -> number (today pnl)
   let liveActive = false;
 
+  function istNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));}
+  function marketOpen(){const d=istNow(),day=d.getDay(),mins=d.getHours()*60+d.getMinutes();return day>=1&&day<=5&&mins>=555&&mins<930;}
+  function totalMtm(){return strategies.filter(s=>s.currency!=="USD"&&Object.prototype.hasOwnProperty.call(liveTotals,s.id)).reduce((a,s)=>a+Number(liveTotals[s.id]||0),0);}
+  function renderCap(){
+    const cap=document.getElementById("sx-t-cap"); if(!cap)return;
+    const open=marketOpen(), tot=totalMtm(), has=Object.keys(liveTotals).length>0;
+    cap.innerHTML=`<span class="sx-t-dot" style="background:${open?"#10b981":"#64748b"}"></span><span>${open?"LIVE":"CLOSED"} · TODAY'S MTM</span>`+(has?`<span class="sx-t-mtm ${tot>=0?"sx-t-up":"sx-t-dn"}">${fmtSigned(tot,"INR")}</span>`:"");
+    const totEl=document.getElementById("sx-t-tot");
+    if(totEl){const d=istNow();totEl.textContent=d.toLocaleTimeString("en-GB",{hour12:false})+" IST";}
+  }
   function renderTrack() {
     const track = document.getElementById("sx-t-track");
     if (!track || !strategies.length) return;
@@ -159,34 +173,24 @@
 
     const buildItem = (s) => {
       const hasLive = liveActive && Object.prototype.hasOwnProperty.call(liveTotals, s.id);
-      const valNum = hasLive ? liveTotals[s.id] : (s.stats ? s.stats.roc_pct : 0);
+      const valNum = hasLive ? liveTotals[s.id] : 0;
       const valStr = hasLive
         ? fmtSigned(valNum, s.currency)
-        : (s.has_csv ? `${valNum >= 0 ? "+" : ""}${valNum.toFixed(1)}% 3Y` : "LIVE");
+        : (s.has_csv ? "Awaiting" : "Paper");
       const cls = valNum > 0 ? "sx-t-up" : (valNum < 0 ? "sx-t-dn" : "");
-      const arrow = valNum > 0 ? "▲" : (valNum < 0 ? "▼" : "•");
-      const tag = s.category === "crypto" ? "CRYPTO" : (s.has_csv ? "INDIA" : "PAPER");
+      const arrow = !hasLive ? "" : (valNum > 0 ? "▲" : (valNum < 0 ? "▼" : ""));
+      const tag = "";
       const href = `/portal.html?strategy=${encodeURIComponent(s.id)}`;
       return `<a class="sx-t-item" href="${href}" data-sx-strat="${s.id}" ${isPortal ? 'data-sx-local="1"' : ""}>` +
              `<span class="sx-t-code">${s.code}</span>` +
              `<span class="${cls}">${arrow} ${valStr}</span>` +
-             `<span class="sx-t-tag">${tag}</span></a>`;
+             `<span class="sx-t-tag" aria-hidden="true"></span></a>`;
     };
 
     const html = strategies.map(buildItem).join("");
     track.innerHTML = html + html;
 
-    const totEl = document.getElementById("sx-t-tot");
-    if (totEl) {
-      if (liveActive) {
-        const sumInr = strategies
-          .filter(s => s.currency !== "USD" && Object.prototype.hasOwnProperty.call(liveTotals, s.id))
-          .reduce((a, s) => a + Number(liveTotals[s.id] || 0), 0);
-        totEl.innerHTML = `LIVE: <span class="${sumInr >= 0 ? "sx-t-up" : "sx-t-dn"}">${fmtSigned(sumInr, "INR")}</span>`;
-      } else {
-        totEl.innerHTML = `<span style="opacity:.75;">${strategies.length} ENGINES</span>`;
-      }
-    }
+    renderCap();
   }
 
   function updateValuesInPlace() {
@@ -203,13 +207,7 @@
       span.className = v > 0 ? "sx-t-up" : (v < 0 ? "sx-t-dn" : "");
       span.textContent = `${v > 0 ? "▲" : (v < 0 ? "▼" : "•")} ${fmtSigned(v, s.currency)}`;
     });
-    const totEl = document.getElementById("sx-t-tot");
-    if (totEl && liveActive) {
-      const sumInr = strategies
-        .filter(s => s.currency !== "USD" && Object.prototype.hasOwnProperty.call(liveTotals, s.id))
-        .reduce((a, s) => a + Number(liveTotals[s.id] || 0), 0);
-      totEl.innerHTML = `LIVE: <span class="${sumInr >= 0 ? "sx-t-up" : "sx-t-dn"}">${fmtSigned(sumInr, "INR")}</span>`;
-    }
+    renderCap();
   }
 
   async function pollLive() {
@@ -248,7 +246,7 @@
     }
     liveTotals = next;
     updateValuesInPlace();
-    window.dispatchEvent(new CustomEvent("sx:live-data", { detail: payload }));
+    window.__sxLiveTotals=liveTotals; window.__sxLivePayload=payload; window.dispatchEvent(new CustomEvent("sx:live-data", { detail: payload }));
   }
 
   function mount() {
@@ -263,10 +261,13 @@
     bar.setAttribute("role", "region");
     bar.setAttribute("aria-label", "STRATEXA Live Strategy P&L Ticker");
     bar.innerHTML =
-      `<a class="sx-t-cap" href="/portal.html"><span class="sx-t-dot"></span>Live P&amp;L</a>` +
+      `<a class="sx-t-cap" id="sx-t-cap" href="/portal.html"><span class="sx-t-dot"></span>CLOSED · TODAY'S MTM</a>` +
       `<div class="sx-t-vp"><div class="sx-t-track" id="sx-t-track"></div></div>` +
-      `<div class="sx-t-tot" id="sx-t-tot">LOADING…</div>`;
+      `<div class="sx-t-tot" id="sx-t-tot">--:--:-- IST</div>` +
+      `<button class="sx-t-pause" id="sx-t-pause" aria-label="Pause ticker" title="Pause ticker" aria-hidden="false">▮▮</button>`;
     document.body.prepend(bar);
+    renderCap(); setInterval(renderCap,1000);
+    document.getElementById("sx-t-pause").addEventListener("click",function(){const paused=bar.classList.toggle("sx-paused");this.textContent=paused?"▶":"▮▮";this.setAttribute("aria-label",paused?"Resume ticker":"Pause ticker");});
 
     bar.addEventListener("click", (e) => {
       const a = e.target.closest("a.sx-t-item[data-sx-local='1']");
