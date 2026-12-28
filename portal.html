@@ -630,7 +630,7 @@
       .blur-row { grid-template-columns: 88px 1fr 90px; padding: 0 12px; }
       .blur-row .day-kind, .blur-row .br-cap, .blur-row .br-legs { display: none; }
       .detail-nav-right { width: 100%; }
-      .detail-select { min-width: 0; max-width: 100%; flex: 1; font-size: 15px; height: 48px; line-height: 48px; } .detail-nav-right .act-sm { height: 48px; width: 44px; }
+      .detail-select { min-width: 0; max-width: 100%; flex: 1; font-size: 13.5px; height: 48px; line-height: 48px; padding: 0 30px 0 12px; } .detail-nav-right .act-sm { height: 48px; width: 44px; }
       .mp-search, .mp-sort, .lsearch, .minput { font-size: 16px; }
       .clegend #exitDistMini { margin-left: 0 !important; width: 100%; }
     }
@@ -1998,6 +1998,18 @@
       window.addEventListener("scroll", () => hdr?.classList.toggle("scrolled", window.scrollY > 20), { passive: true });
     }
 
+    function renderQuickSelect() {
+      const select = document.getElementById("quickSelect");
+      const selected = select.value || state.activeId;
+      const compact = window.matchMedia("(max-width: 640px)").matches;
+      select.innerHTML = state.strategies.map(s => {
+        const label = compact ? `${s.code} · ${String(s.name || "").replace(/\bIntraday\b/gi, "").replace(/\s+/g, " ").trim()}` : `${s.code} — ${s.name}`;
+        return `<option value="${s.id}">${esc(label)}</option>`;
+      }).join("");
+      if (selected && state.byId[selected]) select.value = selected;
+    }
+    window.addEventListener("resize", () => { if (state.strategies.length) renderQuickSelect(); }, { passive: true });
+
     async function bootstrap() {
       initSiteChrome();
       try {
@@ -2009,7 +2021,7 @@
 
         document.getElementById("cntIndia").textContent = state.strategies.filter(isIndia).length;
         document.getElementById("cntCrypto").textContent = state.strategies.filter(s => !isIndia(s)).length;
-        document.getElementById("quickSelect").innerHTML = state.strategies.map(s => `<option value="${s.id}">${esc(s.code)} — ${esc(s.name)}</option>`).join("");
+        renderQuickSelect();
 
         const params = new URLSearchParams(window.location.search);
         const deepId = params.get("strategy") || params.get("unlock") || params.get("unlocked") || params.get("deploy_paid");
