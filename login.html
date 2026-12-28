@@ -107,7 +107,7 @@
     /* ===== Clean app shell (signed-in) ===== */
     body.sx-app #sx-global-ticker,body.sx-app .navbar{display:none!important}
     body.sx-app .wrap{padding:0!important}
-    body.sx-app{background:var(--bg)}
+    body.sx-app:has(#authView) .wrap{padding:0!important;margin:0!important}body.sx-app #dashView{margin:0!important}body.sx-app{background:var(--bg)}
     #dashView{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
     .app-shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
     .app-side{position:sticky;top:0;height:100vh;border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;gap:6px;background:color-mix(in srgb,var(--card) 55%,var(--bg))}
@@ -171,6 +171,58 @@
     .sx-summary-grid .sx-pnl{font-family:Outfit,sans-serif;font-weight:700}
     #detailSection .sx-viewtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
     #detailSection .sx-viewtabs button{white-space:nowrap}
+
+    /* ===== Clean web dashboard (signed-in) ===== */
+    body.sx-app:has(#authView) .wrap{padding:0!important;margin:0!important}body.sx-app #dashView{margin:0!important}body.sx-app{background:color-mix(in srgb,var(--bg) 88%,#000 0%);padding-top:0!important;margin-top:0!important}
+    .web-shell{min-height:100vh}
+    .web-topnav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:28px;min-height:64px;padding:10px clamp(18px,3vw,40px);background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+    .web-brand{display:flex;align-items:center;gap:11px;min-width:max-content;color:var(--tx);text-decoration:none}
+    .web-brand .logo-icon{width:36px;height:36px;flex:none}.web-brand b{font-family:Outfit,sans-serif;letter-spacing:.04em;display:block;line-height:1.05}.web-brand small{color:var(--gr2);font-family:"JetBrains Mono",monospace;font-size:.56rem;letter-spacing:.15em}
+    .web-nav{display:flex;align-items:center;gap:4px;margin-right:auto}
+    .web-nav button,.web-actions button{border:0;background:transparent;color:var(--mut);font:700 .92rem Outfit,sans-serif;padding:10px 13px;border-radius:9px;cursor:pointer;white-space:nowrap}
+    .web-nav button:hover,.web-actions button:hover{background:rgba(127,127,127,.10);color:var(--tx)}
+    .web-nav button.active{background:color-mix(in srgb,var(--gr) 15%,transparent);color:var(--tx)}
+    .web-actions{display:flex;align-items:center;gap:2px}.web-actions #squareAll{color:var(--bad)}
+    .web-user{color:var(--mut);font-size:.82rem;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px}
+    .web-main{width:min(1440px,100%);margin:0 auto;padding:28px clamp(18px,3vw,40px) 56px}
+    .web-pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:20px}
+    .web-pagehead h1{font-size:1.85rem;margin:0;letter-spacing:-.02em}.web-pagehead p{margin:5px 0 0;color:var(--mut)}
+    .web-session{text-align:right;color:var(--mut);font-size:.88rem}.web-session b{color:var(--tx);font-family:Outfit,sans-serif}
+    .web-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+    .web-kpi,.web-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.05)}
+    .web-kpi{padding:18px}.web-kpi small{display:block;color:var(--mut);font:700 .7rem "JetBrains Mono",monospace;letter-spacing:.09em;text-transform:uppercase}
+    .web-kpi b{display:block;font:700 1.65rem Outfit,sans-serif;margin:7px 0 3px;white-space:nowrap}.web-kpi span{color:var(--mut);font-size:.86rem}
+    .web-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(320px,.85fr);gap:16px;align-items:start}
+    .web-panel{padding:20px}.web-panel+.web-panel{margin-top:16px}
+    .web-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:6px}
+    .web-panel h2{font:700 1.12rem Outfit,sans-serif;margin:0}.web-panel h3{font:700 1rem Outfit,sans-serif}
+    .web-panel .sub{color:var(--mut);font-size:.88rem;margin:4px 0 0}
+    .web-right .sx-greeks{grid-template-columns:repeat(2,1fr)}
+    .web-right .sx-greek{padding:13px}.web-right .sx-summary{border:0!important;padding:0!important;margin:0!important;background:transparent!important;box-shadow:none}
+    .web-summary-rows{display:grid;gap:0;margin-top:10px}.web-summary-rows div{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-bottom:1px solid var(--line)}
+    .web-summary-rows div:last-child{border-bottom:0}.web-summary-rows span{color:var(--mut)}.web-summary-rows b{text-align:right}
+    .web-alert{padding:11px 0;border-bottom:1px solid var(--line)}.web-alert:last-child{border-bottom:0}.web-alert b{display:block;font-size:.9rem}.web-alert span{color:var(--mut);font-size:.86rem}
+    .sx-viewtabs{margin-top:14px}
+    .sx-tools{margin:14px 0 18px}.sx-tools input,.sx-tools select{padding:11px 13px;border-radius:10px}
+    .web-section{margin-top:24px;padding-top:2px}.web-section:first-of-type{margin-top:4px}
+    .web-section-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin-bottom:8px}
+    .web-section-head h3{margin:0}.web-section-head span{color:var(--mut);font-size:.86rem}
+    .web-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:13px}
+    .web-table{width:100%;min-width:760px;border-collapse:collapse;font-size:.88rem;table-layout:fixed}.web-table th:nth-child(1){width:23%}.web-table th:nth-child(2){width:13%}.web-table th:nth-child(3){width:11%}.web-table th:nth-child(4){width:13%}.web-table th:nth-child(5){width:7%}.web-table th:nth-child(6){width:16%}.web-table th:nth-child(7){width:17%}
+    .web-table th{background:rgba(127,127,127,.07);color:var(--mut);font:700 .7rem "JetBrains Mono",monospace;letter-spacing:.07em;text-transform:uppercase;text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
+    .web-table td{padding:14px 10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+    .web-table tbody tr:last-child td{border-bottom:0}.web-table tbody tr:hover{background:rgba(127,127,127,.045)}
+    .web-table .num{text-align:right;font-family:"JetBrains Mono",monospace}.web-table th.num{text-align:right}
+    .web-strat-name{font:700 .98rem Outfit,sans-serif;color:var(--tx);white-space:normal;min-width:170px}.web-strat-name small{display:block;color:var(--mut);font:500 .76rem "JetBrains Mono",monospace;margin-top:3px}
+    .web-row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:132px;margin-left:auto}.web-row-actions .sx-btn{text-align:center}.web-row-actions .sx-btn{padding:7px 5px;border-radius:8px;font-size:.72rem;white-space:nowrap}
+    .web-empty{color:var(--mut);padding:18px;border:1px dashed var(--line);border-radius:13px}
+    #detailSection{max-width:1180px;margin:0 auto}#detailSection .sx-table th{width:42%}
+    .detail-top{justify-content:flex-start;padding:0 0 14px}.detail-top h2{text-align:left;font-size:1rem;color:var(--mut)}
+    .detail-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+    .detail-name{margin-top:4px}
+    @media(max-width:1120px){.web-grid{grid-template-columns:minmax(0,1fr)}.web-right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.web-right .web-panel{margin-top:0}.web-user{display:none}}
+    @media(max-width:820px){.web-topnav{flex-wrap:wrap;gap:8px 14px;padding-top:12px}.web-nav{order:3;width:100%;overflow-x:auto}.web-actions{margin-left:auto}.web-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.web-pagehead{align-items:flex-start;flex-direction:column}.web-session{text-align:left}.web-right{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:520px){.web-main{padding:20px 14px 42px}.web-kpis{grid-template-columns:minmax(0,1fr)}.web-brand small{display:none}.web-actions button{padding:8px}.sx-tools{flex-direction:column}.sx-tools input,.sx-tools select{width:100%}}
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
     <link rel="stylesheet" href="/space-redesign.css?v=20261229e" />
@@ -230,23 +282,25 @@
   </main>
 <div class="wrap">
   <main class="card hidden" id="dashView">
-   <div class="app-shell">
-    <aside class="app-side" aria-label="Account">
-      <div class="app-brand"><div class="logo-icon"><svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 45V75H55" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-      <div><b>STRATEXA.IN</b><small>AUTOMATE. EXECUTE. ELEVATE.</small></div></div>
-      <button type="button" data-dtab="deployed" class="active">Today</button>
-      <button type="button" data-dtab="deployed">Strategies</button>
-      <button type="button" data-dtab="buy">Discover</button>
-      <button type="button" data-dtab="reports">Reports</button>
-      <button type="button" data-dtab="profile">Account</button>
-      <div class="spacer"></div>
-      <button type="button" id="appThemeBtn">Theme</button>
-      <button type="button" id="squareAll" style="color:var(--bad)">Square Off All</button>
-      <button type="button" id="logoutBtn">Sign out</button>
-      <div class="who" id="dashUser"></div>
-    </aside>
-    <div class="app-main">
-    <div class="app-topbar" id="appTopbar"><div id="todayHead"></div></div>
+   <div class="web-shell">
+    <header class="web-topnav">
+      <a class="web-brand" href="/" aria-label="Stratexa home"><span class="logo-icon"><svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 45V75H55" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span><b>STRATEXA.IN</b><small>AUTOMATE. EXECUTE. ELEVATE.</small></span></a>
+      <nav class="web-nav" aria-label="Dashboard">
+        <button type="button" data-dtab="deployed" class="active">Dashboard</button>
+        <button type="button" data-dtab="buy">Buy / Deploy</button>
+        <button type="button" data-dtab="reports">Reports &amp; Payments</button>
+        <button type="button" data-dtab="profile">Profile</button>
+      </nav>
+      <div class="web-actions">
+        <span class="web-user" id="dashUser"></span>
+        <button type="button" id="appThemeBtn" aria-label="Toggle theme">Theme</button>
+        <button type="button" id="squareAll">Square Off All</button>
+        <button type="button" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+    <div class="web-main">
+    <div id="appTopbar"><div id="todayHead"></div></div>
     <div id="phoneVerify" class="sx-verify hidden">
       <h2>Verify your WhatsApp number</h2>
       <p class="lead" style="font-size:.95rem">Phone verification is required before dashboard purchases. We don’t send an OTP — you send us a code on WhatsApp from your number, and the Stratexa desk confirms it.</p>
@@ -260,18 +314,27 @@
     </div>
     <div id="dashGrid">
       <section data-dpanel="deployed">
-        <div id="summaryCard"></div>
-        <h2 class="app-sec-title">Greeks</h2><div><div id="greeksCard"></div></div>
-        <h2 class="app-sec-title">Strategy-wise P&amp;L</h2><div><p class="sx-meta">Loss ← 0 → Profit · adds up to the known total</p><div class="sx-bars" id="pnlBars"></div></div>
-        <div class="sx-viewtabs" role="tablist" aria-label="Strategy views">
-          <button type="button" class="active" data-view="deployed">Deployed</button>
-          <button type="button" data-view="mine">My strategies</button>
-          <button type="button" data-view="backtests">Backtests</button>
+        <div class="web-kpis" id="kpiRow"></div>
+        <div class="web-grid">
+          <div class="web-panel">
+            <div class="web-panel-head"><div><h2>Deployed strategies</h2><p class="sub">Same account view for every user — only your assigned strategies are shown.</p></div></div>
+            <div class="sx-viewtabs" role="tablist" aria-label="Strategy views">
+              <button type="button" class="active" data-view="deployed">Deployed</button>
+              <button type="button" data-view="mine">My strategies</button>
+              <button type="button" data-view="backtests">Backtests</button>
+            </div>
+            <div class="sx-tools"><input id="dashSearch" type="search" placeholder="Search strategies, broker, SID…" aria-label="Search deployed strategies">
+            <select id="dashFilter" aria-label="Filter strategies"><option value="all">All modes</option><option value="LIVE">Live</option><option value="PAPER">Paper</option><option value="active">Active</option></select></div>
+            <div id="sections"></div>
+            <div class="msg" id="dashMsg"></div>
+          </div>
+          <aside class="web-right" aria-label="Account summary">
+            <div class="web-panel"><h2>Summary</h2><div id="summaryCard"></div></div>
+            <div class="web-panel"><h2>Greeks</h2><p class="sub">Aggregate option exposure</p><div id="greeksCard" style="margin-top:14px"></div></div>
+            <div class="web-panel"><h2>Strategy-wise P&amp;L</h2><p class="sub">Loss ← 0 → Profit</p><div class="sx-bars" id="pnlBars" style="margin-top:16px"></div></div>
+            <div class="web-panel"><h2>Alerts</h2><p class="sub">Latest strategy events</p><div id="alertsCard" style="margin-top:8px"></div></div>
+          </aside>
         </div>
-        <div class="sx-tools"><input id="dashSearch" type="search" placeholder="Search strategies, broker, SID…" aria-label="Search deployed strategies">
-        <select id="dashFilter" aria-label="Filter strategies"><option value="all">All modes</option><option value="LIVE">Live</option><option value="PAPER">Paper</option><option value="active">Active</option></select></div>
-        <div id="sections"></div>
-        <div class="msg" id="dashMsg"></div>
       </section>
       <section data-dpanel="buy" class="hidden">
         <h2 style="font-family:Outfit,sans-serif">Buy / Deploy a strategy</h2>
@@ -289,13 +352,6 @@
     </div>
    </div>
     <dialog class="sx-modal" id="settingsModal" aria-label="Strategy settings"></dialog>
-    <nav class="sx-bottomnav" aria-label="Dashboard">
-      <button type="button" data-bottom="deployed" class="active"><span class="ic">◈</span>Today</button>
-      <button type="button" data-bottom="deployed"><span class="ic">▦</span>Strategies</button>
-      <button type="button" data-bottom="buy"><span class="ic">◎</span>Discover</button>
-      <button type="button" data-bottom="reports"><span class="ic">▤</span>Reports</button>
-      <button type="button" data-bottom="profile"><span class="ic">◉</span>Account</button>
-    </nav>
   </main>
 </div>
 <script>
@@ -324,25 +380,23 @@
   let dashData=null,dashView="deployed";
   const pct=v=>v===null||v===undefined||!isFinite(v)?"—":(v>=0?"+":"−")+Math.abs(v).toFixed(2)+"%";
   const snapOf=x=>x.snapshot||{};
-  function stratCard(x){
+  function stratRow(x){
     const pnl=x.pnl_inr,snap=snapOf(x),positions=snap.positions||[];
     const open=snap.open_positions??positions.length;
     const pp=x.capital_inr&&pnl!==null&&pnl!==undefined?100*pnl/x.capital_inr:null;
-    return `<article class="sx-strat">
-      <div class="sx-card-head"><h3>${esc(x.name)}</h3>
-      <div class="sx-card-pnl"><div class="sx-pnl ${pnlCls(pnl)}">${pnl===null||pnl===undefined?"Portal PnL":signed(pnl)}</div><small>${pct(pp)}</small></div></div>
-      <div class="sx-chips"><span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode==="LIVE"?"Live":"Paper")}</span><span class="sx-chip">${esc(x.status||"Active")}</span>${x.broker?`<span class="sx-chip">${esc(x.broker)}</span>`:""}</div>
-      <div class="sx-meta">${esc(x.pnl_label||"")}${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}<br>
-      ${x.capital_inr?inr(x.capital_inr)+" capital":"Capital in portal"} · ${esc(snap.multiplier||1)}× multiplier${x.broker?" · "+esc(x.broker):""}<br>
-      SID ${esc(snap.sid||x.strategy_key)}${snap.exchange?" · "+esc(snap.exchange):""}<br>${esc(x.description||"")}</div>
-      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Positions · ${esc(open)} open / ${positions.length}</summary>
-      ${positions.length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Instrument</th><th>Qty</th><th>Entry</th><th>LTP</th><th>P&amp;L</th></tr></thead><tbody>${positions.map(r=>`<tr><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.entry_price??"—")}</td><td>${esc(r.ltp??r.current_ltp??"—")}</td><td class="${pnlCls(r.pnl_inr)}">${inr(r.pnl_inr)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No open-position snapshot yet — open the live portal for streaming positions.</p>'}</details>
-      <div class="sx-actions">
-        <button class="sx-btn primary2" type="button" data-detail="${esc(x.strategy_key)}">View details</button>
+    return `<tr>
+      <td><div class="web-strat-name">${esc(x.name)}<small>SID ${esc(snap.sid||x.strategy_key)}${snap.exchange?" · "+esc(snap.exchange):""} · ${esc(snap.multiplier||1)}×</small></div></td>
+      <td><span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode==="LIVE"?"Live":"Paper")}</span><div class="sx-meta" style="margin-top:5px">${esc(x.status||"Active")}</div></td>
+      <td>${esc(x.broker||"Linked in portal")}</td>
+      <td class="num">${x.capital_inr?inr(x.capital_inr):"—"}</td>
+      <td class="num">${esc(open)}</td>
+      <td class="num ${pnlCls(pnl)}"><b>${pnl===null||pnl===undefined?"Portal PnL":signed(pnl)}</b><div class="sx-meta">${pct(pp)}</div></td>
+      <td><div class="web-row-actions">
+        <button class="sx-btn primary2" type="button" data-detail="${esc(x.strategy_key)}">Details</button>
         ${x.settings_enabled?`<button class="sx-btn" type="button" data-settings="${esc(x.strategy_key)}">Settings</button>`:""}
-        ${x.portal_url?`<a class="sx-btn" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Live portal</a>`:""}
+        ${x.portal_url?`<a class="sx-btn" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Portal</a>`:""}
         <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button>
-      </div></article>`;
+      </div></td></tr>`;
   }
   async function showDetail(key){
     const box=$("detailSection");box.classList.remove("hidden");
@@ -362,7 +416,7 @@
         orders:(d.orders||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Time</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Price</th><th>Status</th></tr></thead><tbody>${d.orders.map(r=>`<tr><td>${esc(r.time||r.timestamp||"—")}</td><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.side||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.price??"—")}</td><td>${esc(r.status||"—")}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No orders recorded in the central snapshot for the latest session. Order history opens in your customer portal.</p>',
         alerts:(d.alerts||[]).length?d.alerts.map(a=>`<div class="perk" style="margin-bottom:10px"><b>${esc(a.time||a.timestamp||"Alert")}</b><span>${esc(a.message||a.event||"")}</span></div>`).join(""):'<p class="empty">No alerts recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>',
         notes:(d.notes||[]).length?d.notes.map(n=>`<div class="perk" style="margin-bottom:10px"><b>${esc(n.title||"Note")}</b><span>${esc(n.body||n.text||"")}</span></div>`).join(""):'<p class="empty">No notes for this strategy yet.</p>'};
-      box.innerHTML=`<div class="detail-top"><button class="icon-btn" type="button" id="detailBack" aria-label="Back">←</button><h2>Strategy</h2><button class="icon-btn" type="button" id="detailMenu" aria-label="Strategy actions">•••</button></div>
+      box.innerHTML=`<div class="detail-card"><div class="detail-top"><button class="icon-btn" type="button" id="detailBack" aria-label="Back">←</button><h2>Strategy</h2><button class="icon-btn" type="button" id="detailMenu" aria-label="Strategy actions">•••</button></div>
         <p class="sx-meta">${esc(x.broker||"STRATEXA")} · SID ${esc(snap.sid||x.strategy_key)}</p><div class="detail-name">${esc(x.name)}</div>
         <p class="sx-meta"><span class="sx-chip live">${esc(x.status||"Active")}</span> ${esc(snap.multiplier||1)}× multiplier · ${esc(snap.open_positions??(d.positions||[]).length)} open legs${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}</p>
         ${d.message?`<p class="fine">${esc(d.message)}</p>`:""}
@@ -371,7 +425,7 @@
         ${Object.entries(panels).map(([k,v],i)=>`<section data-detailpanel="${k}" class="${i?"hidden":""}" style="margin-top:16px">${v}</section>`).join("")}
         <h3>Historical trade results</h3>${(d.trades||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Date</th><th>Result</th><th>P&amp;L</th></tr></thead><tbody>${d.trades.map(r=>`<tr><td>${esc(r.date||"—")}</td><td>${esc(r.result||"—")}</td><td class="${pnlCls(r.pnl_inr??r.pnl)}">${inr(r.pnl_inr??r.pnl)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">Historical trade results open in your customer portal / unlocked report.</p>'}
         <div class="sx-actions">${x.portal_url?`<a class="sx-btn primary2" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Open live portal / reports</a>`:""}
-        <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button></div>`;
+        <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button></div></div>`;
       box.querySelectorAll("[data-detailtab]").forEach(b=>b.onclick=()=>{box.querySelectorAll("[data-detailtab]").forEach(y=>y.classList.toggle("active",y===b));box.querySelectorAll("[data-detailpanel]").forEach(p=>p.classList.toggle("hidden",p.dataset.detailpanel!==b.dataset.detailtab))});
       bindDashButtons(box);
       $("detailBack").onclick=()=>showDashTab("deployed");
@@ -421,17 +475,15 @@
     $("detailSection").classList.add("hidden");$("dashGrid").classList.remove("hidden");$("appTopbar").classList.remove("hidden");
     document.querySelectorAll("[data-dtab]").forEach(x=>x.classList.toggle("active",x.dataset.dtab===tab));
     document.querySelectorAll("[data-dpanel]").forEach(p=>p.classList.toggle("hidden",p.dataset.dpanel!==tab));
-    document.querySelectorAll("[data-bottom]").forEach(x=>x.classList.toggle("active",x.dataset.bottom===tab));
   }
   document.querySelectorAll("[data-dtab]").forEach(b=>b.onclick=()=>showDashTab(b.dataset.dtab));
-  document.querySelectorAll("[data-bottom]").forEach(b=>b.onclick=()=>{showDashTab(b.dataset.bottom);window.scrollTo({top:0,behavior:"smooth"})});
   document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{dashView=b.dataset.view;document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x===b));renderSections()});
   $("dashSearch").addEventListener("input",renderSections);$("dashFilter").addEventListener("change",renderSections);
   function renderSections(){
     const d=dashData||{},q=($("dashSearch")?.value||"").toLowerCase(),f=$("dashFilter")?.value||"all";
     if(dashView==="backtests"){
       const items=d.unlocks||d.reports||[];
-      $("sections").innerHTML=`<section class="sx-sec"><h2>Backtests &amp; unlocked reports</h2><p class="sx-meta">Full history and backtest reports tied to this account.</p>${items.length?`<div class="sx-cards">${items.map(x=>`<article class="sx-strat"><h3>${esc(x.strategy_id)}</h3><p class="sx-meta">History unlocked · ${esc(x.created_at||"")}</p><div class="sx-actions"><a class="sx-btn primary2" href="/portal.html?strategy=${encodeURIComponent(x.strategy_id)}">Open report</a></div></article>`).join("")}</div>`:'<p class="empty" style="margin-top:12px">No unlocked backtest reports yet. Current-month results are free in the Live Marketplace; full history unlocks for ₹99.</p>'}</section>`;
+      $("sections").innerHTML=`<section class="web-section"><div class="web-section-head"><h3>Backtests &amp; unlocked reports</h3><span>Full history tied to this account</span></div>${items.length?`<div class="web-table-wrap"><table class="web-table" style="min-width:620px"><thead><tr><th>Strategy</th><th>Status</th><th>Unlocked</th><th class="num">Action</th></tr></thead><tbody>${items.map(x=>`<tr><td><div class="web-strat-name">${esc(x.strategy_id)}</div></td><td>History unlocked</td><td>${esc(x.created_at||"—")}</td><td><div class="web-row-actions"><a class="sx-btn primary2" href="/portal.html?strategy=${encodeURIComponent(x.strategy_id)}">Open report</a></div></td></tr>`).join("")}</tbody></table></div>`:'<div class="web-empty">No unlocked backtest reports yet. Current-month results are free in the Live Marketplace; full history unlocks for ₹99.</div>'}</section>`;
       return;
     }
     const titles={subscribed:"Subscribed",prebuilt:"Pre-Built",own:"My Own Strategy"};
@@ -447,8 +499,8 @@
     };
     $("sections").innerHTML=Object.keys(titles).map(k=>{
       const items=((d.sections&&d.sections[k])||[]).filter(match);
-      return `<section class="sx-sec"><h2>${titles[k]}</h2><p class="sx-meta">${subs[k]}</p>
-        ${items.length?`<div class="sx-cards">${items.map(stratCard).join("")}</div>`:'<p class="empty" style="margin-top:12px">Nothing matches here yet. Use Discover / Buy to add a strategy.</p>'}</section>`;
+      return `<section class="web-section"><div class="web-section-head"><h3>${titles[k]}</h3><span>${subs[k]}</span></div>
+        ${items.length?`<div class="web-table-wrap"><table class="web-table"><thead><tr><th>Strategy</th><th>Mode / Status</th><th>Broker</th><th class="num">Capital</th><th class="num">Open</th><th class="num">Session P&amp;L</th><th class="num">Actions</th></tr></thead><tbody>${items.map(stratRow).join("")}</tbody></table></div>`:'<div class="web-empty">Nothing matches here yet. Use Buy / Deploy to add a strategy.</div>'}</section>`;
     }).join("");
     bindDashButtons($("sections"));
   }
@@ -460,19 +512,27 @@
     $("phoneVerify").classList.toggle("hidden",!needsPhone);
     $("dashGrid").classList.toggle("hidden",needsPhone);
     if(needsPhone&&me.phone)$("verifyPhone").value=me.phone;
-    $("dashUser").textContent=me?`Signed in as ${me.username||me.email} · only your deployed strategies are shown`:"Signed in";
+    $("dashUser").textContent=me?`${me.username||me.email}`:"Signed in";
     const d=await window.StratexaCustomer.dashboard().catch(()=>({}));dashData=d;
     const agg=d.aggregate||{},strategies=d.strategies||[];
     const sessionLabel=agg.as_of?`Last session · ${agg.as_of}`:"Today / last session";
-    $("todayHead").innerHTML=`<div class="sx-today"><div><h2>${esc(sessionLabel.split(" · ")[0])} <small style="font-size:.95rem;color:var(--mut)">· ${agg.open_positions??"—"} open</small></h2>
-      <p class="sx-meta">${esc(sessionLabel)} · ${esc(agg.execution_mode||"—")} · as of ${esc(agg.as_of||"portal sync pending")}</p></div>
-      <div><div class="big ${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":signed(agg.known_pnl_inr)}</div><div class="${pnlCls(agg.pnl_pct)}" style="text-align:right;font-family:'JetBrains Mono',monospace">${pct(agg.pnl_pct)}</div></div></div>`;
-    $("summaryCard").innerHTML=`<div class="sx-summary"><small>SUMMARY</small>
-      <div class="sx-pnl ${pnlCls(agg.known_pnl_inr)}" style="font-size:2.3rem">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":signed(agg.known_pnl_inr)} <small style="font-size:1rem">${pct(agg.pnl_pct)}</small></div>
-      <p class="sx-meta">as of ${esc(agg.as_of||"portal sync pending")} · ${esc(agg.execution_mode||"—")}</p>
-      <div class="sx-summary-grid"><div><small>Capital</small><div class="sx-pnl">${agg.capital_inr?inr(agg.capital_inr):"—"}</div></div>
-      <div><small>Position value</small><div class="sx-pnl">${agg.position_value_inr===null||agg.position_value_inr===undefined?"—":inr(agg.position_value_inr)}</div><p class="sx-meta">${agg.open_positions??"—"} open positions</p></div></div>
-      <p class="fine">P&amp;L is before charges. Position value is what open legs are worth, not profit. Each strategy below shows its session/run P&amp;L from the last portal snapshot; open the live portal for streaming MTM until portal sync is linked. ${esc(agg.pnl_note||"")}</p></div>`;
+    $("todayHead").innerHTML=`<div class="web-pagehead"><div><h1>Dashboard</h1><p>Your deployed strategies, account summary and reports.</p></div>
+      <div class="web-session"><b>${esc(sessionLabel)}</b><br>${esc(agg.execution_mode||"—")} · as of ${esc(agg.as_of||"portal sync pending")}</div></div>`;
+    $("kpiRow").innerHTML=`
+      <div class="web-kpi"><small>Session P&amp;L</small><b class="${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":signed(agg.known_pnl_inr)}</b><span class="${pnlCls(agg.pnl_pct)}">${pct(agg.pnl_pct)} of deployed capital</span></div>
+      <div class="web-kpi"><small>Capital deployed</small><b>${agg.capital_inr?inr(agg.capital_inr):"—"}</b><span>${agg.strategy_count??strategies.length} strategies · ${agg.live_count??0} live · ${agg.paper_count??0} paper</span></div>
+      <div class="web-kpi"><small>Position value</small><b>${agg.position_value_inr===null||agg.position_value_inr===undefined?"—":inr(agg.position_value_inr)}</b><span>Value of open legs, not profit</span></div>
+      <div class="web-kpi"><small>Open positions</small><b>${agg.open_positions??"—"}</b><span>${esc(agg.execution_mode||"—")} execution</span></div>`;
+    $("summaryCard").innerHTML=`<div class="web-summary-rows">
+      <div><span>Strategies</span><b>${agg.strategy_count??strategies.length}</b></div>
+      <div><span>Live / Paper</span><b>${agg.live_count??0} / ${agg.paper_count??0}</b></div>
+      <div><span>Execution</span><b>${esc(agg.execution_mode||"—")}</b></div>
+      <div><span>Known P&amp;L coverage</span><b>${agg.known_pnl_count??0} of ${agg.strategy_count??strategies.length}</b></div>
+      <div><span>As of</span><b>${esc(agg.as_of||"Portal sync pending")}</b></div></div>
+      <p class="fine">P&amp;L is before charges and uses the last portal snapshot until streaming sync is linked. ${esc(agg.pnl_note||"")}</p>`;
+    const alerts=strategies.flatMap(x=>((snapOf(x).alerts)||[]).map(a=>({...a,strategy:x.name}))).slice(0,6);
+    $("alertsCard").innerHTML=alerts.length?alerts.map(a=>`<div class="web-alert"><b>${esc(a.strategy)}</b><span>${esc(a.time||a.timestamp||"")} ${esc(a.message||a.event||"Alert")}</span></div>`).join("")
+      :'<p class="empty">No alerts recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>';
     $("greeksCard").innerHTML=agg.greeks?`<div class="sx-greeks">${["delta","gamma","theta","vega"].map(k=>`<div class="sx-greek"><small>${k[0].toUpperCase()+k.slice(1)}</small><b>${Number(agg.greeks[k]||0).toFixed(2)}</b></div>`).join("")}</div>`
       :`<div class="sx-summary" style="margin:0"><p class="sx-meta" style="margin:0">${agg.open_positions?"Greeks unavailable — portal sync does not publish option Greeks yet.":"No open option positions in the last snapshot."}</p></div>`;
     const maxAbs=Math.max(1,...strategies.map(x=>Math.abs(x.pnl_inr||0)));

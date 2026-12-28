@@ -50,5 +50,6 @@ strategies | Backtests views above Subscribed | Pre-Built | My Own Strategy
 sections, search/filter, expandable positions on cards. Detail tabs:
 Overview | Positions | Orders | Alerts | Notes + Settings where editable.
 Orders/alerts/notes/Greeks come only from snapshot data; empty states are
-honest, never fabricated. Mobile bottom nav: Today | Strategies |
-Discover/Buy | Reports | Account.
+honest, never fabricated. Clean desktop/web dashboard: slim top navigation, KPI row, uniform
+deployed-strategy table, right Summary/Greeks/strategy P&L/Alerts rail,
+detail tabs, responsive stacking (no mobile-app/bottom-nav shell).
