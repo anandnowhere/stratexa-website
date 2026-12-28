@@ -17,7 +17,7 @@
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261229c"></script>
+  <script defer src="/live-ticker.js?v=20261229e"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
@@ -65,7 +65,7 @@
     .theme{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:700}
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229c" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229e" />
   </head>
 <body>
 <header class="navbar" id="main-header">
@@ -151,6 +151,16 @@
   "use strict";
   const $=id=>document.getElementById(id);
   let mode="login";
+  const nextParam=new URLSearchParams(location.search).get("next")||"";
+  const safeNext=(nextParam.startsWith("/")&&!nextParam.startsWith("//"))?nextParam:"";
+  function maybeResume(me){
+    if(!safeNext)return false;
+    if(me&&me.phone_verification_required){
+      show("Verify your WhatsApp number to continue — your ₹99 unlock checkout will resume automatically after verification.",true);
+      return false;
+    }
+    location.href=safeNext;return true;
+  }
   function setMode(m){mode=m;const reg=m==="register";$("email").type=reg?"email":"text";$("email").autocomplete=reg?"email":"username";$("emailLabel").textContent=reg?"Email":"Username or email";$("tabLogin").classList.toggle("active",!reg);$("tabRegister").classList.toggle("active",reg);["nameRow","usernameRow","phoneRow"].forEach(id=>$(id).classList.toggle("hidden",!reg));$("forgotLink").classList.toggle("hidden",reg);$("phone").required=reg;$("submitBtn").textContent=reg?"Create account":"Sign in";$("password").autocomplete=reg?"new-password":"current-password";$("authForm").classList.remove("hidden");$("resetForm").classList.add("hidden")}
   $("tabLogin").onclick=()=>setMode("login");$("tabRegister").onclick=()=>setMode("register");
   function show(text,ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"ok":"err")}
@@ -159,6 +169,7 @@
   async function loadDashboard(){
     const me=await window.StratexaCustomer.me();
     $("authView").classList.add("hidden");$("dashView").classList.remove("hidden");
+    if(maybeResume(me))return me;
     const needsPhone=!!me.phone_verification_required;
     $("phoneVerify").classList.toggle("hidden",!needsPhone);
     $("dashGrid").classList.toggle("hidden",needsPhone);
@@ -217,6 +228,6 @@
     try{await loadDashboard()}catch{}});
 })();
 </script>
-    <script defer src="/space-redesign.js?v=20261229c"></script>
+    <script defer src="/space-redesign.js?v=20261229e"></script>
   </body>
 </html>

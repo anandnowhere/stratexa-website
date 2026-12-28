@@ -128,14 +128,14 @@
      if(sel){sel.innerHTML=list.map(x=>`<option value="${x.monthly_license}">${x.code} — ${money(x.monthly_license)}/month</option>`).join('');if(window.__sxCalcUpd)window.__sxCalcUpd();}
      const renderRisk=()=>{const rv=document.getElementById('sxRiskVals');if(!rv)return;
        const code=(document.getElementById('heroCode')||{}).textContent;const st=list.find(x=>x.code===code)||list[0];if(!st)return;
-       const dd=Number(st.stats.max_dd_pct||0);const lvl=dd<=5?'Low':dd<=12?'Moderate':dd<=25?'Elevated':'High';
+       const dd=Number(st.stats.max_dd_pct||0);const lvl=!st.has_csv?'Paper':dd<=5?'Low':dd<=10?'Moderate':dd<=20?'Elevated':'High';
        const cur=(st.monthly_returns||[])[0];
        const row=(k,v,icon)=>`<div class="sx-risk-row"><span><i aria-hidden="true">${icon}</i>${k}</span><b>${v}</b></div>`;
-       const meterPct=Math.min(100,Math.max(4,dd/30*100));
+       const meterPct=st.has_csv?Math.min(100,Math.max(0,dd/25*100)):0; // 0–25% scale, capped
        const lvlCls=lvl==='Low'?'low':lvl==='Moderate'?'mod':lvl==='Elevated'?'elev':'high';
        rv.innerHTML=`<div class="sx-risk-head">
          <div class="sx-risk-chips"><span class="sx-risk-chip">◆ ${st.code}</span><span class="sx-risk-chip sx-risk-chip--${lvlCls}">${lvl} risk</span><span class="sx-risk-chip">${st.has_csv?'Backtest-verified + live feed':'Paper / live tracking'}</span></div>
-         <div class="sx-risk-meter" role="img" aria-label="Max drawdown ${dd.toFixed(1)} percent, ${lvl} risk"><div class="sx-risk-meter-top"><span>Max drawdown</span><strong>${dd.toFixed(1)}%</strong></div><div class="sx-risk-meter-track"><i class="sx-risk-meter-fill sx-risk-meter-fill--${lvlCls}" style="width:${meterPct.toFixed(0)}%"></i></div><div class="sx-risk-meter-scale"><span>Low</span><span>Moderate</span><span>Elevated</span><span>High</span></div></div>
+         <div class="sx-risk-meter" role="img" aria-label="Max drawdown ${dd.toFixed(1)} percent, ${lvl} risk"><div class="sx-risk-meter-top"><span>Max drawdown</span><strong>${st.has_csv?dd.toFixed(1)+'%':'—'}</strong></div><div class="sx-risk-meter-track"><i class="sx-risk-meter-fill sx-risk-meter-fill--${lvlCls}" style="width:${meterPct.toFixed(1)}%"></i><i class="sx-risk-meter-marker" style="left:${meterPct.toFixed(1)}%"></i></div><div class="sx-risk-meter-scale"><span style="width:20%">Low ≤5%</span><span style="width:20%">Moderate ≤10%</span><span style="width:40%">Elevated ≤20%</span><span style="width:20%">High &gt;20%</span></div></div>
        </div>
        <div class="sx-risk-grid">
          ${row('Current month',cur?money(cur.pnl)+' gross':'—','◷')}
@@ -143,7 +143,7 @@
          ${row('Control','Square-off / kill-switch in your dashboard','⏻')}
          ${row('Costs','Gross basis · 0 brokerage / slippage / taxes in records','≡')}
        </div>
-       <div class="sx-risk-unlock"><div><strong>🔓  ₹99 unlock adds the full picture</strong><p>Full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter — entitled accounts only.</p></div><a class="sx-risk-cta" href="#history">Unlock full history · ₹99</a></div>
+       <div class="sx-risk-unlock"><div><strong>🔓  ₹99 unlock adds the full picture</strong><p>Full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter — entitled accounts only.</p></div><a class="sx-risk-cta" href="/portal.html?strategy=${encodeURIComponent(st.id)}&intent=unlock#history">Unlock full history · ₹99</a></div>
        <p class="sx-risk-note">Past performance ≠ future returns. Software &amp; automation tools, not investment advice; not SEBI-registered.</p>`;};
      renderRisk();
      const hc=document.getElementById('heroCode');
@@ -185,8 +185,8 @@
    if(main){bar=document.createElement('div');bar.className='sx-livebar';
      bar.innerHTML=`<div class="sx-livebar-inner">
        <div class="sx-livebar-row"><span class="sx-standby-dot"></span><strong class="sx-standby" id="sxStandby">STANDBY</strong><span class="sx-dim" id="sxSessionNote">Checking market session…</span><span class="sx-mono sx-clock" id="sxLiveClock">${clock()}</span>
-       <span class="sx-livebar-total sx-aggregate">All <span id="sxStratCount">19</span> strategies today <strong class="sx-mono" id="sxTotalMtm">—</strong></span></div>
-       <div class="sx-livebar-row sx-livebar-sub"><span class="sx-top-performers" id="sxTopPerformers">Top today: awaiting feed</span><span class="sx-feed-note" id="sxFeedNote">Live positions feed connecting</span></div>
+       <span class="sx-livebar-total sx-aggregate">All <span id="sxStratCount">19</span> strategies <span id="sxSessionScope">last session</span> <strong class="sx-mono" id="sxTotalMtm">—</strong></span></div>
+       <div class="sx-livebar-row sx-livebar-sub"><span class="sx-top-performers" id="sxTopPerformers">Top last session: awaiting data</span><span class="sx-feed-note" id="sxFeedNote">Live positions feed connecting</span></div>
      </div>`;
      main.prepend(bar);
      setInterval(()=>{const c=document.getElementById('sxLiveClock');if(c)c.textContent=clock();
@@ -196,30 +196,34 @@
    let featured=[];let codeById={};
    function renderPanel(){
      if(!panel||!featured.length)return;
-     const totals=window.__sxLiveTotals||{};
+     const sess=window.__sxSession||{};const totals=sess.values||window.__sxLiveTotals||{};
      panel.classList.add('sx-market-panel');
      const rankedIds=Object.keys(totals).sort((a,b)=>Number(totals[b])-Number(totals[a]));
-     const rows=rankedIds.length?rankedIds.slice(0,5).map(id=>featured.find(x=>x.id===id)||{id,code:codeById[id]||id,name:'',has_csv:true}).filter(Boolean):featured;
-     panel.innerHTML=`<div class="sx-panel-head"><span class="sx-panel-dot"></span><h3>Strategy marketplace${rankedIds.length?' · top today':''}</h3><span class="sx-mono sx-panel-clock" id="sxPanelClock">${clock()}</span></div>`+
-       rows.map(s=>{const has=Object.prototype.hasOwnProperty.call(totals,s.id);const v=has?Number(totals[s.id]):null;
-         return `<a class="sx-market-row" href="/portal.html?strategy=${encodeURIComponent(s.id)}"><span class="sx-row-main"><strong>${s.code}</strong><small>${s.name||''}</small></span><span class="sx-row-mtm ${v===null?'':v>=0?'sx-pos':'sx-neg'}">${v===null?(s.has_csv?'Awaiting':'Paper'):fmt(v)}</span></a>`}).join('')+
+     const rows=rankedIds.filter(id=>totals[id]!==null&&totals[id]!==undefined).length?rankedIds.filter(id=>totals[id]!==null&&totals[id]!==undefined).slice(0,5).map(id=>featured.find(x=>x.id===id)||{id,code:codeById[id]||id,name:'',has_csv:true}).filter(Boolean):featured;
+     panel.innerHTML=`<div class="sx-panel-head"><span class="sx-panel-dot"></span><h3>Strategy marketplace${rankedIds.length?(sess.mode==='live'?' · top today':' · top last session'):''}</h3><span class="sx-mono sx-panel-clock" id="sxPanelClock">${clock()}</span></div>`+
+       rows.map(s=>{const has=totals[s.id]!==null&&totals[s.id]!==undefined;const v=has?Number(totals[s.id]):null;
+         return `<a class="sx-market-row" href="/portal.html?strategy=${encodeURIComponent(s.id)}"><span class="sx-row-main"><strong>${s.code}</strong><small>${s.name||''}</small></span><span class="sx-row-mtm ${v===null?'':v>=0?'sx-pos':'sx-neg'}">${v===null?(s.has_csv?(sess.mode==='live'?'Awaiting':'No trade'):'Paper'):fmt(v)}</span></a>`}).join('')+
        `<a class="sx-panel-open" href="/portal.html">Open the Live Marketplace <span aria-hidden="true">→</span></a>
         <p class="sx-panel-foot">Gross basis (0 brokerage, 0 slippage, 0 taxes) · past performance ≠ future returns</p>`;
    }
    function renderLiveBar(){
-     const totals=window.__sxLiveTotals||{};const vals=Object.values(totals).map(Number);
-     const open=marketOpen();
-     const standby=document.getElementById('sxStandby');if(standby)standby.textContent=open?'LIVE':'STANDBY';
+     const sess=window.__sxSession||{};const totals=sess.values||window.__sxLiveTotals||{};
+     const entries=Object.entries(totals).filter(([,v])=>v!==null&&v!==undefined);
+     const open=sess.mode==='live';
+     const standby=document.getElementById('sxStandby');if(standby)standby.textContent=open?'LIVE':'CLOSED';
      const note=document.getElementById('sxSessionNote');
-     if(note)note.textContent=open?'Market open · closes 3:30 PM IST':`Market closed · next session ${ist().getDay()===5?'Monday':'tomorrow'} 9:15 AM IST`;
+     const fmtD=iso=>iso?new Date(iso+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
+     if(note)note.textContent=open?'Market open · closes 3:30 PM IST'
+       :sess.mode==='final'?`Today final · ${fmtD(sess.date)} · next session 9:15 AM IST`
+       :sess.date?`Last session · ${fmtD(sess.date)} · next session 9:15 AM IST`:'Market closed';
+     const scope=document.getElementById('sxSessionScope');if(scope)scope.textContent=open?'today':sess.mode==='final'?'today final':'last session';
      const total=document.getElementById('sxTotalMtm');
-     if(total&&vals.length){const sum=vals.reduce((a,b)=>a+b,0);total.textContent=fmt(sum);total.className='sx-mono '+(sum>=0?'sx-pos':'sx-neg');}
+     if(total&&entries.length){const sum=entries.reduce((a,[,v])=>a+Number(v),0);total.textContent=fmt(sum);total.className='sx-mono '+(sum>=0?'sx-pos':'sx-neg');}
      const feed=document.getElementById('sxFeedNote');
-     if(feed&&window.__sxLivePayload)feed.textContent='Live positions feed connected';
+     if(feed&&window.__sxLivePayload)feed.textContent=open?'Live positions feed connected':'Live positions feed connected · showing last completed session';
      const topEl=document.getElementById('sxTopPerformers');
-     if(topEl){const ranked=Object.entries(totals).map(([id,v])=>[codeById[id]||id,Number(v)]).sort((a,b)=>b[1]-a[1]).slice(0,3);
-       if(ranked.length){topEl.innerHTML='Top today: '+ranked.map(([c,v])=>`<strong>${c}</strong> <span class="${v>=0?'sx-pos':'sx-neg'}">${fmt(v)}</span>`).join(' · ');
-         topEl.dataset.pill=ranked[0][0]+' '+fmt(ranked[0][1]);}}
+     if(topEl){const ranked=entries.map(([id,v])=>[codeById[id]||id,Number(v)]).sort((a,b)=>b[1]-a[1]).slice(0,3);
+       if(ranked.length)topEl.innerHTML=(open?'Top today: ':'Top last session: ')+ranked.map(([c,v])=>`<strong>${c}</strong> <span class="${v>=0?'sx-pos':'sx-neg'}">${fmt(v)}</span>`).join(' · ');}
      renderPanel();
    }
    function renderFeatured(list){
@@ -243,7 +247,7 @@
          return `C${c1x.toFixed(1)} ${c1y.toFixed(1)},${c2x.toFixed(1)} ${c2y.toFixed(1)},${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
        }).join(' ');
        const area=line+` L${W} ${H} L0 ${H} Z`;
-       const roc=Math.round(Number(stats.roc_pct||0)),win=Math.round(Number(stats.win_rate_pct||0));
+       const roc=Number(stats.roc_pct||0),win=Math.round(Number(stats.win_rate_pct||0));const gross=stats.gross_pnl!=null?((Number(stats.gross_pnl)>=0?'+':'−')+'₹'+Math.abs(Number(stats.gross_pnl)).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}))+' gross PnL · ':'';
        const dd=Number(stats.max_dd_pct||0).toFixed(1);
        const lic='₹'+Number(st.monthly_license||0).toLocaleString('en-IN');
        return `<article class="sx-featured-card">
@@ -254,12 +258,12 @@
            <path d="${area}" fill="url(#sxfg-${esc(st.id)})"/><path d="${line}" fill="none" stroke="var(--sx-accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
          </svg>
          <div class="sx-featured-metrics">
-           <div><span>ROC</span><strong class="sx-pos">+${roc}%</strong></div>
+           <div><span>ROC</span><strong class="sx-pos">${roc>=0?'+':''}${roc.toFixed(1)}%</strong></div>
            <div><span>Win</span><strong>${win}%</strong></div>
            <div><span>Max DD</span><strong class="sx-neg">${dd}%</strong></div>
            <div><span>License</span><strong>${lic}</strong><small>per month</small></div>
          </div>
-         <div class="sx-method">Risk level ${Number(stats.max_dd_pct||0)<=5?'Low':Number(stats.max_dd_pct||0)<=12?'Moderate':Number(stats.max_dd_pct||0)<=25?'Elevated':'High'} · Current month ${esc(((st.monthly_returns||[])[0]||{}).ym||'')} ₹${Number(((st.monthly_returns||[])[0]||{}).pnl||0).toLocaleString('en-IN')} gross · ${esc(stats.date_from||'')} – ${esc(stats.date_to||'')} · ${esc(stats.sessions||'')} sessions · Capital required ${esc(st.capital_label||'')} · ${esc(st.base_lots||1)} base lot(s) · Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin · Backtest-verified + live feed · Gross (0 brokerage/slippage/taxes) · Past performance ≠ future returns</div>
+         <div class="sx-method">Risk level ${Number(stats.max_dd_pct||0)<=5?'Low':Number(stats.max_dd_pct||0)<=10?'Moderate':Number(stats.max_dd_pct||0)<=20?'Elevated':'High'} · Current month ${esc(((st.monthly_returns||[])[0]||{}).ym||'')} ₹${Number(((st.monthly_returns||[])[0]||{}).pnl||0).toLocaleString('en-IN')} gross · ${esc(stats.date_from||'')} – ${esc(stats.date_to||'')} · ${esc(stats.sessions||'')} sessions · Capital required ${esc(st.capital_label||'')} · ${esc(st.base_lots||1)} base lot(s) · Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin · ${gross}Backtest-verified + live feed · Gross basis (0 brokerage/slippage/taxes) · Past performance ≠ future returns</div>
          <div class="sx-card-ctas"><a class="sx-cta-primary" href="/portal.html?strategy=${encodeURIComponent(st.id)}#deploy">Subscribe</a><a href="/portal.html?strategy=${encodeURIComponent(st.id)}">Watch live</a><a href="https://wa.me/919150087233" target="_blank" rel="noopener noreferrer">Talk to us</a></div>
          </article>`;
      }).join('');
@@ -437,29 +441,28 @@
      if(anchor)main.insertBefore(sec,anchor);else main.appendChild(sec);
    }
  }
- /* 10. LiveBar collapses to side pill on scroll */
+ /* Floating UX: no STANDBY pill (ticker + LiveBar already show status/MTM).
+    Mobile consultation/portal sticky bars hide near consultation form,
+    footer, open menu or modal so they never overlap headings/content. */
  (function(){
-   const bar=document.querySelector('.sx-livebar');if(!bar)return;
-   const pill=document.createElement('button');pill.type='button';pill.className='sx-livebar-pill';pill.setAttribute('aria-label','Expand live market summary');
-   pill.innerHTML='<span class="sx-standby-dot"></span><span id="sxPillText">Live summary</span>';
-   document.body.appendChild(pill);
+   const bars=()=>document.querySelectorAll('.sticky-cta,.sx-sticky-cta');
+   if(!bars().length)return;
+   let nearForm=false,nearFooter=false;
    const sync=()=>{
-     const top=document.getElementById('sxTopPerformers');
-     const total=document.getElementById('sxTotalMtm');
-     const status=document.getElementById('sxStandby');
-     const t=document.getElementById('sxPillText');
-     if(t)t.textContent=`${status?status.textContent:''} · ${top&&top.dataset.pill?top.dataset.pill:''} ${total?'· All '+total.textContent:''}`.trim();
+     const menuOpen=document.body.classList.contains('sx-menu-open');
+     const modalOpen=!!document.querySelector('dialog[open]');
+     const hide=nearForm||nearFooter||menuOpen||modalOpen;
+     bars().forEach(b=>b.classList.toggle('sx-floating-hidden',hide));
    };
-   setInterval(sync,2000);sync();
-   let ticking=false;
-   const onScroll=()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;
-     const collapsed=window.scrollY>460;
-     document.body.classList.toggle('sx-livebar-collapsed',collapsed);
-     if(collapsed)sync();});};
-   window.addEventListener('scroll',onScroll,{passive:true});onScroll();
-   pill.addEventListener('click',()=>{
-     document.body.classList.remove('sx-livebar-collapsed');
-     window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-   });
+   const io=new IntersectionObserver(es=>{es.forEach(e=>{
+     if(e.target.id==='consultation')nearForm=e.isIntersecting;
+     if(e.target.tagName==='FOOTER')nearFooter=e.isIntersecting;
+   });sync();},{rootMargin:'0px 0px -10% 0px'});
+   const form=document.getElementById('consultation');if(form)io.observe(form);
+   document.querySelectorAll('footer').forEach(f=>io.observe(f));
+   new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+   new MutationObserver(sync).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['open']});
+   sync();
  })();
 })();
+

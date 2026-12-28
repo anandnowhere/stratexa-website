@@ -11,7 +11,12 @@ SUMMARY = {"strategies": [{
     "id": "strat_2", "code": "APEX",
     "monthly_returns": [{"ym": "2026-11", "pnl": 1}, {"ym": "2026-12", "pnl": 2}],
     "equity_curve": [["2026-01-01", 1]], "drawdown_curve": [["2026-01-01", -1]],
-    "locked_preview": [{"month": "2026-11"}], "recent_sessions": [{}, {}, {}, {}],
+    "locked_preview": [{"month": "2026-11"}],
+    "stats": {"gross_pnl": 1237669.5, "roc_pct": 247.53},
+    "recent_sessions": [{"iso_date": "2026-12-24", "pnl": 2055.0, "leg_count": 8,
+                         "mtm_series": [[555, 0], [570, 100.0], [910, 2055.0]],
+                         "positions": [{"instrument": "X", "spot_at_entry": 1, "spot_at_exit": 2}]},
+                        {}, {}, {}],
     "pdf_url": "/reports/x.pdf",
 }]}
 
@@ -26,6 +31,13 @@ class RedactTest(unittest.TestCase):
         self.assertEqual(strat["drawdown_curve"], [])
         self.assertEqual(len(strat["recent_sessions"]), 3)
         self.assertNotIn("pdf_url", strat)
+        # Exact full-period gross PnL is an approved public aggregate.
+        self.assertEqual(strat["stats"]["gross_pnl"], 1237669.5)
+        sess = strat["recent_sessions"][0]
+        self.assertEqual(sess["mtm_series"][-1], [910, 2055.0])
+        self.assertEqual(sess["mtm_source"], "Reconstructed from Fyers historical prices")
+        self.assertNotIn("spot_at_entry", sess["positions"][0])
+        self.assertNotIn("spot_at_exit", sess["positions"][0])
 
 
 class CheckTest(unittest.TestCase):
@@ -44,6 +56,15 @@ class CheckTest(unittest.TestCase):
         problems = check_tree(root, "2026-12")
         self.assertTrue(any("locked months" in p for p in problems), problems)
         self.assertTrue(any("equity_curve" in p for p in problems), problems)
+
+    def test_spot_and_bad_mtm_series_fail(self):
+        bad = {"strategies": [{"recent_sessions": [{"pnl": 1, "leg_count": 1,
+                "mtm_series": [[999, 1]],
+                "positions": [{"spot_at_entry": 1}]}]}]}
+        root = self._tree({"portal_summary.json": json.dumps(bad)})
+        problems = check_tree(root, "2026-12")
+        self.assertTrue(any("spot" in p for p in problems), problems)
+        self.assertTrue(any("mtm_series" in p for p in problems), problems)
 
     def test_redacted_passes(self):
         root = self._tree({"portal_summary.json": json.dumps(redact_summary(SUMMARY, "2026-12"))})

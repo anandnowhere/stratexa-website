@@ -153,16 +153,46 @@
   }
 
   let strategies = [];
-  let liveTotals = {}; // id -> number (today pnl)
+  let liveTotals = {}; // id -> number (today pnl, market hours / today final)
+  let liveTraded = {}; // id -> bool (positions/closed legs today)
   let liveActive = false;
+  let summaryLast = null; // server-persisted last completed session
+  // NSE trading holidays (update yearly). Even if a holiday is missed here,
+  // pre-market/after-close/weekend use last-session data, never ₹0 today.
+  const HOLIDAYS = new Set(["2025-12-25","2026-01-26","2026-03-03","2026-03-26","2026-03-31","2026-04-03","2026-04-14","2026-05-01","2026-05-28","2026-06-26","2026-09-14","2026-10-02","2026-10-20","2026-11-09","2026-11-24","2026-12-25"]);
+  function istDate(){const d=istNow();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+  function fmtDate(iso){if(!iso)return "";const d=new Date(iso+"T12:00:00");return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});}
+  function sessionState(){
+    const d=istNow(),mins=d.getHours()*60+d.getMinutes(),today=istDate();
+    const tradingDay=d.getDay()>=1&&d.getDay()<=5&&!HOLIDAYS.has(today);
+    const tradedToday=Object.values(liveTraded).some(Boolean);
+    if(tradingDay&&mins>=555&&mins<930)return{mode:"live",date:today,label:"LIVE · TODAY"};
+    if(tradingDay&&mins>=930&&(tradedToday||(summaryLast&&summaryLast.date===today)))
+      return{mode:"final",date:today,label:"CLOSED · TODAY FINAL · "+fmtDate(today)};
+    // pre-market, weekend, holiday, or after close with no today trades:
+    // last completed session from server-persisted summary / persisted feed final
+    let last=summaryLast;
+    try{const saved=JSON.parse(localStorage.getItem("sxLastSession")||"null");
+      if(saved&&saved.date&&(!last||saved.date>last.date))last=saved;}catch{}
+    if(last)return{mode:"last",date:last.date,label:"CLOSED · LAST SESSION · "+fmtDate(last.date),last};
+    return{mode:"closed",date:today,label:"CLOSED"};
+  }
+  function displayValues(){
+    const st=sessionState();
+    if(st.mode==="live"||st.mode==="final")return{st,values:liveTotals,traded:liveTraded};
+    if(st.last)return{st,values:st.last.values||{},traded:Object.fromEntries(Object.entries(st.last.values||{}).map(([k,v])=>[k,v!==null&&v!==undefined]))};
+    return{st,values:{},traded:{}};
+  }
 
   function istNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));}
   function marketOpen(){const d=istNow(),day=d.getDay(),mins=d.getHours()*60+d.getMinutes();return day>=1&&day<=5&&mins>=555&&mins<930;}
-  function totalMtm(){return strategies.filter(s=>s.currency!=="USD"&&Object.prototype.hasOwnProperty.call(liveTotals,s.id)).reduce((a,s)=>a+Number(liveTotals[s.id]||0),0);}
+  function totalMtm(values){return strategies.filter(s=>s.currency!=="USD"&&values[s.id]!==null&&values[s.id]!==undefined).reduce((a,s)=>a+Number(values[s.id]||0),0);}
   function renderCap(){
     const cap=document.getElementById("sx-t-cap"); if(!cap)return;
-    const open=marketOpen(), tot=totalMtm(), has=Object.keys(liveTotals).length>0;
-    cap.innerHTML=`<span class="sx-t-dot" style="background:${open?"#10b981":"#64748b"}"></span><span>${open?"LIVE":"CLOSED"} · TODAY'S MTM</span>`+(has?`<span class="sx-t-mtm ${tot>=0?"sx-t-up":"sx-t-dn"}">${fmtSigned(tot,"INR")}</span>`:"");
+    const {st,values}=displayValues(), tot=totalMtm(values), has=Object.keys(values).length>0;
+    const short=window.innerWidth<640?(st.mode==="live"?"LIVE · TODAY":st.mode==="final"?"CLOSED · TODAY FINAL":"CLOSED · "+fmtDate(st.date).replace(/ \d{4}$/,"").toUpperCase()):st.label+" · MTM";
+    cap.innerHTML=`<span class="sx-t-dot" style="background:${st.mode==="live"?"#10b981":"#64748b"}"></span><span>${short}</span>`+(has?`<span class="sx-t-mtm ${tot>=0?"sx-t-up":"sx-t-dn"}">${fmtSigned(tot,"INR")}</span>`:"");
+    window.__sxSession={mode:st.mode,date:st.date,label:st.label,total:has?tot:null,values};
     const totEl=document.getElementById("sx-t-tot");
     if(totEl){const d=istNow();totEl.textContent=d.toLocaleTimeString("en-GB",{hour12:false})+" IST";}
   }
@@ -171,14 +201,15 @@
     if (!track || !strategies.length) return;
     const isPortal = /\/portal\.html$/i.test(window.location.pathname);
 
+    const {st,values,traded} = displayValues();
     const buildItem = (s) => {
-      const hasLive = liveActive && Object.prototype.hasOwnProperty.call(liveTotals, s.id);
-      const valNum = hasLive ? liveTotals[s.id] : 0;
-      const valStr = hasLive
-        ? fmtSigned(valNum, s.currency)
-        : (s.has_csv ? "Awaiting" : "Paper");
-      const cls = valNum > 0 ? "sx-t-up" : (valNum < 0 ? "sx-t-dn" : "");
-      const arrow = !hasLive ? "" : (valNum > 0 ? "▲" : (valNum < 0 ? "▼" : ""));
+      const hasVal = values[s.id]!==null && values[s.id]!==undefined;
+      const valNum = hasVal ? Number(values[s.id]) : 0;
+      const valStr = !s.has_csv ? "Paper"
+        : hasVal ? (traded[s.id]===false ? "No trade" : fmtSigned(valNum, s.currency))
+        : (st.mode==="live" ? "Awaiting" : "No trade");
+      const cls = hasVal&&traded[s.id]!==false ? (valNum > 0 ? "sx-t-up" : (valNum < 0 ? "sx-t-dn" : "")) : "";
+      const arrow = hasVal&&traded[s.id]!==false ? (valNum > 0 ? "▲" : (valNum < 0 ? "▼" : "•")) : "";
       const tag = "";
       const href = `/portal.html?strategy=${encodeURIComponent(s.id)}`;
       return `<a class="sx-t-item" href="${href}" data-sx-strat="${s.id}" ${isPortal ? 'data-sx-local="1"' : ""}>` +
@@ -193,22 +224,7 @@
     renderCap();
   }
 
-  function updateValuesInPlace() {
-    if (!document.querySelector("#sx-t-track a.sx-t-item")) { renderTrack(); return; }
-    document.querySelectorAll("#sx-t-track a.sx-t-item").forEach(a => {
-      const id = a.getAttribute("data-sx-strat");
-      const s = strategies.find(x => x.id === id);
-      if (!s) return;
-      const hasLive = liveActive && Object.prototype.hasOwnProperty.call(liveTotals, id);
-      if (!hasLive) return;
-      const v = Number(liveTotals[id] || 0);
-      const span = a.children[1];
-      if (!span) return;
-      span.className = v > 0 ? "sx-t-up" : (v < 0 ? "sx-t-dn" : "");
-      span.textContent = `${v > 0 ? "▲" : (v < 0 ? "▼" : "•")} ${fmtSigned(v, s.currency)}`;
-    });
-    renderCap();
-  }
+  function updateValuesInPlace(){renderTrack();}
 
   async function pollLive() {
     let payload = null;
@@ -235,6 +251,8 @@
         .filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso)
         .reduce((a, p) => a + Number(p.pnl || 0), 0);
       next[id] = real + Number(sd.pnl || 0);
+      const closedToday=(Array.isArray(sd.closed_positions)?sd.closed_positions:[]).some(p=>String(p.exit_time||p.entry_time||"").slice(0,10)===todayIso);
+      liveTraded[id]=closedToday||(Array.isArray(sd.positions)&&sd.positions.length>0)||Math.abs(Number(sd.pnl||0))>0;
     });
     if (Array.isArray(payload.standalone_bots)) {
       payload.standalone_bots.forEach(bot => {
@@ -242,9 +260,15 @@
         if (!id) return;
         const real = Number(bot.realized_today != null ? bot.realized_today : 0);
         next[id] = real + Number(bot.unrealized || 0);
+        liveTraded[id]=Math.abs(real)>0||Math.abs(Number(bot.unrealized||0))>0;
       });
     }
     liveTotals = next;
+    // Persist today's final so midnight feed reset never erases it.
+    const st0=sessionState();
+    if((st0.mode==="live"||st0.mode==="final")&&Object.values(liveTraded).some(Boolean)){
+      try{localStorage.setItem("sxLastSession",JSON.stringify({date:istDate(),values:next,traded:liveTraded}));}catch{}
+    }
     updateValuesInPlace();
     window.__sxLiveTotals=liveTotals; window.__sxLivePayload=payload; window.dispatchEvent(new CustomEvent("sx:live-data", { detail: payload }));
   }
@@ -261,7 +285,7 @@
     bar.setAttribute("role", "region");
     bar.setAttribute("aria-label", "STRATEXA Live Strategy P&L Ticker");
     bar.innerHTML =
-      `<a class="sx-t-cap" id="sx-t-cap" href="/portal.html"><span class="sx-t-dot"></span>CLOSED · TODAY'S MTM</a>` +
+      `<a class="sx-t-cap" id="sx-t-cap" href="/portal.html"><span class="sx-t-dot"></span>CLOSED · LAST SESSION · MTM</a>` +
       `<div class="sx-t-vp"><div class="sx-t-track" id="sx-t-track"></div></div>` +
       `<div class="sx-t-tot" id="sx-t-tot">--:--:-- IST</div>` +
       `<button class="sx-t-pause" id="sx-t-pause" aria-label="Pause ticker" title="Pause ticker" aria-hidden="false">▮▮</button>`;
@@ -284,6 +308,7 @@
       .then(data => {
         if (data && Array.isArray(data.strategies)) {
           strategies = data.strategies;
+          summaryLast = data.last_session || null;
           renderTrack();
           pollLive();
           setInterval(pollLive, 5000);

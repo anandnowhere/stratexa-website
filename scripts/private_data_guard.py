@@ -78,11 +78,11 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
         else:
             strat.setdefault("locked_months", [])
             strat.setdefault("monthly_years", [ym[:4]] if strat["monthly_returns"] else [])
-        # Basic risk stays free (max_dd_pct, roc, win rate, current month);
+        # Basic risk/overall aggregate stays free (exact gross_pnl, max_dd_pct, roc, win rate, current month);
         # detailed risk is ₹99-entitled only and must not leak publicly.
         stats = strat.get("stats") or {}
         for key in ("worst_day", "best_day", "max_dd", "max_consec_losses",
-                    "max_consec_wins", "gross_pnl", "avg_day_pnl", "exit_reasons"):
+                    "max_consec_wins", "avg_day_pnl", "exit_reasons"):
             stats.pop(key, None)
         strat["stats"] = stats
         # Normalized blurred-preview shape only: 48 pts, 0..1, no dates/values.
@@ -92,14 +92,66 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
             sel = [vals[round(i * (len(vals) - 1) / 47)] for i in range(48)]
             mn, mx = min(sel), max(sel); sp = (mx - mn) or 1
             return [round((v - mn) / sp, 3) for v in sel]
-        strat["curve_preview"] = {"equity_shape": _shape(strat.get("equity_curve")),
-                                  "drawdown_shape": _shape(strat.get("drawdown_curve"))}
+        existing_preview = strat.get("curve_preview") or {}
+        strat["curve_preview"] = {
+            "equity_shape": _shape(strat.get("equity_curve")) or existing_preview.get("equity_shape", []),
+            "drawdown_shape": _shape(strat.get("drawdown_curve")) or existing_preview.get("drawdown_shape", []),
+        }
         strat["equity_curve"] = []
         strat["drawdown_curve"] = []
         strat["locked_preview"] = []
-        strat["recent_sessions"] = (strat.get("recent_sessions") or [])[:3]
+        recent = (strat.get("recent_sessions") or [])[:3]
+        for sess in recent:
+            if not isinstance(sess, dict):
+                continue
+            for pos in sess.get("positions") or []:
+                if isinstance(pos, dict):
+                    # Spot in/out reveals strategy logic; never public.
+                    pos.pop("spot_at_entry", None)
+                    pos.pop("spot_at_exit", None)
+            # mtm_series: reconstructed minute MTM for the free recent-3
+            # sample only. Keep only well-formed series ending at session P&L.
+            sess.pop("exit_points", None)
+            pts = sess.get("mtm_series")
+            if pts is not None:
+                valid = isinstance(pts, list) and len(pts) >= 2
+                cleaned = []
+                if valid:
+                    prev = -1
+                    for x in pts:
+                        if not (isinstance(x, list) and len(x) == 2
+                                and isinstance(x[0], (int, float)) and isinstance(x[1], (int, float))
+                                and 555 <= x[0] <= 940 and x[0] > prev):
+                            valid = False; break
+                        prev = x[0]
+                        cleaned.append([int(x[0]), round(float(x[1]), 2)])
+                if valid and abs(cleaned[-1][1] - float(sess.get("pnl") or 0)) > 0.011:
+                    valid = False
+                if valid:
+                    sess["mtm_series"] = cleaned
+                    sess["mtm_source"] = "Reconstructed from Fyers historical prices"
+                else:
+                    sess.pop("mtm_series", None)
+                    sess.pop("mtm_source", None)
+        strat["recent_sessions"] = recent
         for key in ("pdf_url", "csv_url", "pdf_file", "csv_file"):
             strat.pop(key, None)
+    # Server-persisted last completed session (public free sample values only)
+    # so ticker/LiveBar/cards never show all-₹0 outside market hours.
+    inr = [s for s in out.get("strategies", []) if s.get("has_csv")
+           and s.get("currency") != "USD" and s.get("recent_sessions")]
+    if inr:
+        date = max(s["recent_sessions"][0].get("iso_date", "") for s in inr)
+        values = {s["id"]: (s["recent_sessions"][0].get("pnl")
+                            if s["recent_sessions"][0].get("iso_date") == date else None)
+                  for s in inr}
+        out["last_session"] = {
+            "date": date,
+            "total_pnl": round(sum(v for v in values.values() if v is not None), 2),
+            "values": values,
+            "note": "Last completed session per strategy from recorded history; "
+                    "null = no recorded trade that session. Paper excluded.",
+        }
     return out
 
 
@@ -132,7 +184,7 @@ def _json_violations(rel: str, data, ym: str, trail: str = "") -> list[str]:
                 if any(not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}", v) for v in value):
                     problems.append(f"{rel}: locked_months must contain YYYY-MM identifiers only at {where}")
             elif key in {"worst_day", "best_day", "max_dd", "max_consec_losses",
-                         "max_consec_wins", "gross_pnl", "avg_day_pnl"} and value is not None:
+                         "max_consec_wins", "avg_day_pnl"} and value is not None:
                 problems.append(f"{rel}: detailed risk metric {key} leaked publicly at {where}")
             elif key in {"equity_curve", "drawdown_curve"} and value:
                 problems.append(f"{rel}: non-empty {key} series at {where}")
@@ -141,6 +193,20 @@ def _json_violations(rel: str, data, ym: str, trail: str = "") -> list[str]:
                     problems.append(f"{rel}: curve preview shape not normalized/downsampled at {where}")
             elif key == "sessions" and isinstance(value, list) and len(value) > 3:
                 problems.append(f"{rel}: full session history ({len(value)} sessions) at {where}")
+            elif key in {"spot_at_entry", "spot_at_exit"}:
+                problems.append(f"{rel}: spot in/out leaked publicly at {where}")
+            elif key == "mtm_series" and isinstance(value, list):
+                prev = -1; bad = len(value) < 2
+                for x in value:
+                    if not (isinstance(x, list) and len(x) == 2
+                            and isinstance(x[0], (int, float)) and isinstance(x[1], (int, float))
+                            and 555 <= x[0] <= 940 and x[0] > prev):
+                        bad = True; break
+                    prev = x[0]
+                if bad:
+                    problems.append(f"{rel}: malformed mtm_series at {where}")
+            elif key == "exit_points":
+                problems.append(f"{rel}: stale exit_points chart data at {where}")
             elif key in {"pdf_url", "csv_url"} and isinstance(value, str) and value.startswith("/"):
                 problems.append(f"{rel}: public report download URL at {where}")
             problems.extend(_json_violations(rel, value, ym, where))
