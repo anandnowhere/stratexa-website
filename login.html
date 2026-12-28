@@ -95,14 +95,14 @@
     .sx-today{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:1px solid var(--line);padding:6px 2px 16px;margin-bottom:16px}
     .sx-today h2{font-family:Outfit,sans-serif;font-size:1.7rem;margin:0}.sx-today .big{font-family:"JetBrains Mono",monospace;font-size:1.7rem;font-weight:800;text-align:right}
     .sx-summary{border:1px solid var(--line);border-radius:18px;padding:20px;background:linear-gradient(135deg,color-mix(in srgb,var(--gr) 9%,var(--card)),var(--card));margin-bottom:16px}
-    .sx-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.sx-summary-grid>div+div{border-left:1px solid var(--line);padding-left:16px}
+    .sx-summary-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}.sx-summary-grid .sx-pnl{overflow-wrap:anywhere}.sx-summary-grid>div+div{border-left:1px solid var(--line);padding-left:16px}
     .sx-bars{display:grid;gap:12px}.sx-bar-row{display:grid;grid-template-columns:minmax(130px,1fr) 90px;gap:10px;align-items:center}
     .sx-bar-track{grid-column:1/-1;height:8px;background:rgba(127,127,127,.16);border-radius:99px;position:relative;overflow:hidden}.sx-bar-fill{position:absolute;top:0;bottom:0;border-radius:99px}
     .sx-tools{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.sx-tools input,.sx-tools select{width:auto;flex:1;min-width:160px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
     .sx-viewtabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.sx-viewtabs button{border:1px solid var(--line);background:var(--card);color:var(--mut);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}.sx-viewtabs button.active{background:var(--gr);color:#fff;border-color:var(--gr)}
     .sx-greeks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sx-greek{border:1px solid var(--line);border-radius:14px;padding:14px}.sx-greek small{color:var(--mut);display:block}.sx-greek b{font-family:"JetBrains Mono",monospace;font-size:1.2rem}
     .sx-bottomnav{display:none}
-    @media(max-width:720px){#dashView{padding-bottom:96px}.sx-bottomnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}.sx-bottomnav button{border:0;background:transparent;color:var(--mut);font:700 .72rem Outfit,sans-serif;padding:8px 2px}.sx-bottomnav button.active{color:var(--gr2)}.sx-greeks{grid-template-columns:repeat(2,1fr)}.sx-today h2,.sx-today .big{font-size:1.35rem}}
+    @media(max-width:720px){.sx-summary-grid .sx-pnl{font-size:1.12rem}#dashView{padding-bottom:96px}.sx-bottomnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}.sx-bottomnav button{border:0;background:transparent;color:var(--mut);font:700 .72rem Outfit,sans-serif;padding:8px 2px}.sx-bottomnav button.active{color:var(--gr2)}.sx-greeks{grid-template-columns:repeat(2,1fr)}.sx-today h2,.sx-today .big{font-size:1.35rem}}
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
     <link rel="stylesheet" href="/space-redesign.css?v=20261229e" />
@@ -242,6 +242,7 @@
   function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
   function renderList(el,items,empty){el.innerHTML=items&&items.length?items.map(x=>`<div class="perk" style="margin-bottom:10px"><b>${esc(x.title||x.strategy_id||x.id||"Item")}</b><span>${esc(x.detail||x.status||x.amount||"")}</span></div>`).join(""):`<span class="empty">${empty}</span>`}
   const inr=v=>v===null||v===undefined?"—":(v<0?"−₹":"₹")+Math.abs(Number(v)).toLocaleString("en-IN",{maximumFractionDigits:2});
+  const signed=v=>v===null||v===undefined?"—":(Number(v)>0?"+":"")+inr(v);
   const pnlCls=v=>v===null||v===undefined?"":(Number(v)>=0?"pos":"neg");
   let dashData=null,dashView="deployed";
   const pct=v=>v===null||v===undefined||!isFinite(v)?"—":(v>=0?"+":"−")+Math.abs(v).toFixed(2)+"%";
@@ -253,7 +254,7 @@
     return `<article class="sx-strat">
       <span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode==="LIVE"?"Live":"Paper")}</span><span class="sx-chip">${esc(x.status||"Active")}</span>
       <h3>${esc(x.name)}</h3>
-      <div class="sx-pnl ${pnlCls(pnl)}">${pnl===null||pnl===undefined?"Portal PnL":inr(pnl)} <small style="font-size:.9rem">${pct(pp)}</small></div>
+      <div class="sx-pnl ${pnlCls(pnl)}">${pnl===null||pnl===undefined?"Portal PnL":signed(pnl)} <small style="font-size:.9rem">${pct(pp)}</small></div>
       <div class="sx-meta">${esc(x.pnl_label||"")}${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}<br>
       ${x.capital_inr?inr(x.capital_inr)+" capital":"Capital in portal"} · ${esc(snap.multiplier||1)}× multiplier${x.broker?" · "+esc(x.broker):""}<br>
       SID ${esc(snap.sid||x.strategy_key)}${snap.exchange?" · "+esc(snap.exchange):""}<br>${esc(x.description||"")}</div>
@@ -275,7 +276,7 @@
       const greeks=d.greeks?`<div class="sx-greeks">${["delta","gamma","theta","vega"].map(k=>`<div class="sx-greek"><small>${k[0].toUpperCase()+k.slice(1)}</small><b>${esc(d.greeks[k]??"—")}</b></div>`).join("")}</div>`:'<p class="empty">Greeks unavailable — Stratexa does not publish option Greeks for this strategy yet.</p>';
       const summaryRows=[["Strategy ID",snap.sid||x.strategy_key],["Deployed",snap.deployed_at||"—"],["Execution",x.mode],["Status",x.status||"Active"],["Broker",x.broker||"Linked in portal"],["Exchange",snap.exchange||"—"],["Capital",x.capital_inr?inr(x.capital_inr):"—"],["Run counter",snap.run_counter??snap.cycle??"—"],["Open positions",snap.open_positions??(d.positions||[]).length]];
       const panels={
-        overview:`<div class="sx-summary"><small>Session / run P&amp;L</small><div class="sx-pnl ${pnlCls(x.pnl_inr)}" style="font-size:2.2rem">${x.pnl_inr===null||x.pnl_inr===undefined?"Portal PnL":inr(x.pnl_inr)}</div>
+        overview:`<div class="sx-summary"><small>Session / run P&amp;L</small><div class="sx-pnl ${pnlCls(x.pnl_inr)}" style="font-size:2.2rem">${x.pnl_inr===null||x.pnl_inr===undefined?"Portal PnL":signed(x.pnl_inr)}</div>
           <p class="sx-meta">${pct(x.capital_inr&&x.pnl_inr!==null&&x.pnl_inr!==undefined?100*x.pnl_inr/x.capital_inr:null)} of deployed capital · before charges · ${esc(x.pnl_label||"")}${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}</p>
           <div class="sx-summary-grid"><div><small>Capital</small><div class="sx-pnl">${x.capital_inr?inr(x.capital_inr):"—"}</div></div><div><small>Open legs · Multiplier</small><div class="sx-pnl">${esc(snap.open_positions??(d.positions||[]).length)} · ${esc(snap.multiplier||1)}×</div></div></div>
           <h3>Greeks</h3>${greeks}</div><h3>Summary</h3><div class="sx-scroll"><table class="sx-table"><tbody>${summaryRows.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table></div>`,
@@ -383,9 +384,9 @@
     const sessionLabel=agg.as_of?`Last session · ${agg.as_of}`:"Today / last session";
     $("todayHead").innerHTML=`<div class="sx-today"><div><h2>${esc(sessionLabel.split(" · ")[0])} <small style="font-size:.95rem;color:var(--mut)">· ${agg.open_positions??"—"} open</small></h2>
       <p class="sx-meta">${esc(sessionLabel)} · ${esc(agg.execution_mode||"—")} · as of ${esc(agg.as_of||"portal sync pending")}</p></div>
-      <div><div class="big ${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":inr(agg.known_pnl_inr)}</div><div class="${pnlCls(agg.pnl_pct)}" style="text-align:right;font-family:'JetBrains Mono',monospace">${pct(agg.pnl_pct)}</div></div></div>`;
+      <div><div class="big ${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":signed(agg.known_pnl_inr)}</div><div class="${pnlCls(agg.pnl_pct)}" style="text-align:right;font-family:'JetBrains Mono',monospace">${pct(agg.pnl_pct)}</div></div></div>`;
     $("summaryCard").innerHTML=`<div class="sx-summary"><small>SUMMARY · ${esc(sessionLabel)}</small>
-      <div class="sx-pnl ${pnlCls(agg.known_pnl_inr)}" style="font-size:2.3rem">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":inr(agg.known_pnl_inr)} <small style="font-size:1rem">${pct(agg.pnl_pct)}</small></div>
+      <div class="sx-pnl ${pnlCls(agg.known_pnl_inr)}" style="font-size:2.3rem">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":signed(agg.known_pnl_inr)} <small style="font-size:1rem">${pct(agg.pnl_pct)}</small></div>
       <p class="sx-meta">as of ${esc(agg.as_of||"portal sync pending")} · ${esc(agg.execution_mode||"—")}</p>
       <div class="sx-summary-grid"><div><small>Capital</small><div class="sx-pnl">${agg.capital_inr?inr(agg.capital_inr):"—"}</div></div>
       <div><small>Position value</small><div class="sx-pnl">${agg.position_value_inr===null||agg.position_value_inr===undefined?"—":inr(agg.position_value_inr)}</div><p class="sx-meta">${agg.open_positions??"—"} open positions</p></div></div>
@@ -394,7 +395,7 @@
       :`<div class="sx-summary" style="margin:0"><p class="sx-meta" style="margin:0">${agg.open_positions?"Greeks unavailable — portal sync does not publish option Greeks yet.":"No open option positions in the last snapshot."}</p></div>`;
     const maxAbs=Math.max(1,...strategies.map(x=>Math.abs(x.pnl_inr||0)));
     $("pnlBars").innerHTML=strategies.length?strategies.map(x=>{const v=x.pnl_inr||0,w=Math.min(50,50*Math.abs(v)/maxAbs);
-      return `<div class="sx-bar-row"><span><b>${esc(x.name)}</b> <span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode)}</span></span><b class="${pnlCls(x.pnl_inr)}" style="text-align:right">${x.pnl_inr===null||x.pnl_inr===undefined?"Portal":inr(x.pnl_inr)}</b>
+      return `<div class="sx-bar-row"><span><b>${esc(x.name)}</b> <span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode)}</span></span><b class="${pnlCls(x.pnl_inr)}" style="text-align:right">${x.pnl_inr===null||x.pnl_inr===undefined?"Portal":signed(x.pnl_inr)}</b>
       <div class="sx-bar-track"><div class="sx-bar-fill" style="${v>=0?`left:50%;width:${w}%;background:var(--gr2)`:`right:50%;width:${w}%;background:var(--bad)`}"></div></div></div>`}).join("")
       :'<p class="empty">No deployed strategies yet.</p>';
     renderSections();
