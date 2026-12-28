@@ -17,68 +17,104 @@
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261228f"></script>
+  <script defer src="/live-ticker.js?v=20261228g"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
-    :root{--bg:#0a0e1a;--card:#111726;--line:rgba(255,255,255,.09);--tx:#f3f4f6;--mut:#9ca3af;--gr:#10b981;--gr2:#34d399;--bad:#fb7185}
-    :root[data-theme=light]{--bg:#faf8f2;--card:#fff;--line:rgba(15,23,42,.12);--tx:#0f172a;--mut:#475569;--gr2:#059669}
-    *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:radial-gradient(900px 500px at 20% 0,rgba(16,185,129,.14),transparent 60%),var(--bg);color:var(--tx);min-height:100vh}
-    a{color:var(--gr2)} .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
-    header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:42px}
-    .logo{display:flex;gap:12px;align-items:center;color:var(--tx);text-decoration:none}.logo svg{width:42px;height:42px}.brand{font-family:Outfit;font-weight:800;letter-spacing:.05em}.tag{font-size:.58rem;letter-spacing:.16em;color:var(--gr2);font-weight:700}
-    .theme{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:999px;padding:9px 14px;cursor:pointer}
-    .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:start}@media(max-width:820px){.grid{grid-template-columns:1fr}}
-    h1{font-family:Outfit;font-size:clamp(2rem,5vw,3.4rem);line-height:1.05;margin:0 0 16px}h1 span{color:var(--gr2)} .lead{color:var(--mut);font-size:1.05rem;line-height:1.7}
-    .perks{display:grid;gap:12px;margin-top:26px}.perk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}.perk b{display:block;margin-bottom:4px}.perk span{color:var(--mut);font-size:.92rem}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
-    .tabs{display:grid;grid-template-columns:1fr 1fr;background:rgba(127,127,127,.12);border-radius:12px;padding:4px;margin-bottom:20px}.tabs button{border:0;background:transparent;color:var(--mut);padding:11px;border-radius:9px;font-weight:700;cursor:pointer}.tabs button.active{background:var(--gr);color:#04120c}
-    label{display:block;font-size:.86rem;color:var(--mut);margin:14px 0 7px}input{width:100%;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--tx);font-size:1rem}
-    .primary{width:100%;margin-top:20px;padding:14px;border:0;border-radius:10px;background:var(--gr);color:#04120c;font-weight:800;cursor:pointer}.primary:disabled{opacity:.55;cursor:wait}
-    .google{width:100%;margin-top:12px;padding:13px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--tx);font-weight:700;cursor:pointer}.google:disabled{opacity:.55;cursor:not-allowed}
+    :root{--bg:#111a2e;--card:#182338;--line:rgba(148,176,214,.18);--tx:#e8eef7;--mut:#a8b6c8;--gr:#2fbf8f;--gr2:#4cc9a0;--bad:#f08aa0}
+    :root[data-theme=light]{--bg:#faf8f2;--card:#fff;--line:rgba(87,83,78,.16);--tx:#0f172a;--mut:#475569;--gr:#059669;--gr2:#059669;--bad:#e11d48}
+    *{box-sizing:border-box}html,body{max-width:100%}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+    a{color:var(--gr2)}
+    .navbar{position:fixed;top:40px;left:0;right:0;z-index:1000}
+    .nav-container{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .nav-logo{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--tx);min-width:0}
+    .nav-menu{display:flex;align-items:center}
+    .nav-actions{display:flex;align-items:center;gap:10px}
+    .nav-toggle{display:none;width:52px;height:52px;border-radius:13px;background:var(--card);border:1px solid var(--line);cursor:pointer;padding:14px}
+    .nav-toggle .bar{display:block;height:2px;background:var(--tx);margin:5px 0;border-radius:2px}
+    @media(max-width:1180px){.nav-toggle{display:block}.nav-menu{display:none!important;position:absolute;top:calc(100% + 8px);left:16px;right:16px;flex-direction:column;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 24px 55px rgba(0,0,0,.18);z-index:1001}
+      .nav-menu.active{display:flex!important}.nav-menu .nav-link{display:block;text-align:left}.nav-menu .sx-nav-cta{margin:8px 0 0!important;text-align:center}}
+    .sx-login-main{position:relative;overflow:hidden;padding:132px 16px 56px!important}
+    .sx-login-main::before{content:"";position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--tx) 7%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--tx) 7%,transparent) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse 90% 80% at 50% 25%,#000 55%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 90% 80% at 50% 25%,#000 55%,transparent 100%);pointer-events:none}
+    .sx-login-shell{position:relative;z-index:1;width:min(520px,100%);margin:0 auto}
+    .sx-login-head{text-align:center;margin-bottom:22px}
+    .sx-login-head .sx-kicker{display:inline-block;padding:7px 14px;border:1px solid color-mix(in srgb,var(--gr) 45%,transparent);background:rgba(5,150,105,.09);border-radius:8px}
+    h1{font-family:Outfit,system-ui,sans-serif;font-size:clamp(2rem,6vw,2.7rem);line-height:1.05;margin:16px 0 10px;letter-spacing:-.03em}h1 span{color:var(--gr2)}
+    .lead{color:var(--mut);font-size:1rem;line-height:1.65;margin:0}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 24px 55px rgba(87,83,78,.13);width:100%}
+    .tabs{display:grid;grid-template-columns:1fr 1fr;background:rgba(127,127,127,.12);border-radius:12px;padding:4px;margin-bottom:20px}.tabs button{border:0;background:transparent;color:var(--mut);padding:11px;border-radius:9px;font-weight:700;cursor:pointer;font-family:Outfit,sans-serif}.tabs button.active{background:var(--gr);color:#fff}
+    label{display:block;font-size:.88rem;color:var(--mut);margin:14px 0 7px;font-weight:600}
+    input{width:100%;min-width:0;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:1rem}
+    .primary{width:100%;margin-top:20px;padding:15px;border:0;border-radius:12px;background:linear-gradient(180deg,#0aa873,#059669);color:#fff;font-weight:800;cursor:pointer;font-family:Outfit,sans-serif;font-size:1rem}.primary:disabled{opacity:.55;cursor:wait}
+    .google{width:100%;margin-top:0;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-weight:700;cursor:pointer}.google:disabled{opacity:.55;cursor:not-allowed}
+    #googleBtn{display:flex;justify-content:center;width:100%}#googleBtn>div{width:100%!important}
+    .sx-or{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:.82rem;margin:18px 0 4px}.sx-or::before,.sx-or::after{content:"";flex:1;height:1px;background:var(--line)}
+    .sx-forgot{display:block;margin:12px 0 0;text-align:right;font-size:.9rem;font-weight:600;text-decoration:none}
     .msg{display:none;margin-top:16px;padding:12px;border-radius:10px;font-size:.92rem}.msg.show{display:block}.msg.err{background:rgba(244,63,94,.12);color:var(--bad)}.msg.ok{background:rgba(16,185,129,.13);color:var(--gr2)}
-    .fine{color:var(--mut);font-size:.82rem;line-height:1.6;margin-top:16px}.hidden{display:none!important}
-    .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
+    .fine{color:var(--mut);font-size:.84rem;line-height:1.6;margin-top:16px}.hidden{display:none!important}
+    .perks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(920px,100%);margin:26px auto 0;position:relative;z-index:1}
+    .perk{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(87,83,78,.06)}.perk b{display:block;margin-bottom:5px;font-family:Outfit,sans-serif}.perk span{color:var(--mut);font-size:.9rem;line-height:1.55}
+    @media(max-width:720px){.perks{grid-template-columns:1fr}.card{padding:22px 18px}.sx-login-main{padding:118px 16px 44px!important}}
+    .wrap{width:100%;padding:132px clamp(16px,3vw,48px) 56px}
+    .theme{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:700}
+    .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261228f" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261228g" />
   </head>
 <body>
-<div class="wrap">
-  <header>
-    <a class="logo" href="/" aria-label="Stratexa home">
-      <svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 45V75H55" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span><span class="brand">STRATEXA.IN</span><br><span class="tag">AUTOMATE. EXECUTE. ELEVATE.</span></span>
-    </a>
-    <button class="theme" id="themeBtn" type="button">Dark / Light</button>
+<header class="navbar" id="main-header">
+    <div class="nav-container">
+      <a href="/" class="nav-logo" aria-label="Stratexa home">
+        <div class="logo-icon"><svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 45V75H55" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="logo-text"><span class="brand-name">STRATEXA.IN</span><span class="brand-tagline">AUTOMATE. EXECUTE. ELEVATE.</span></div>
+      </a>
+      <nav class="nav-menu" id="nav-menu" aria-label="Main menu"></nav>
+      <div class="nav-actions">
+        <button class="theme-toggle-btn" id="theme-toggle-btn" type="button" aria-label="Toggle theme">☾</button>
+        <button class="nav-toggle sx-nav-toggle" id="nav-toggle" type="button" aria-label="Toggle menu" aria-expanded="false"><span class="bar"></span><span class="bar"></span><span class="bar"></span></button>
+      </div>
+    </div>
   </header>
-  <main class="grid" id="authView">
-    <section>
-      <h1>Your strategies, payments and reports in <span>one account.</span></h1>
-      <p class="lead">Create a customer account to track Razorpay payments, keep ₹99 backtest-history unlocks across devices, and access the live dashboard for strategies entitled to you.</p>
-      <div class="perks">
-        <div class="perk"><b>Payments tracked</b><span>Unlocks and deployments are verified by the Stratexa backend — a payment ID alone never unlocks history.</span></div>
-        <div class="perk"><b>Reports stay unlocked</b><span>Monthly Gross P&amp;L before the current month and full backtest reports follow your account.</span></div>
-        <div class="perk"><b>Live dashboard</b><span>Open positions, LTPs and intraday MTM for your entitled strategies during market hours.</span></div>
+  <main class="sx-login-main" id="authView">
+    <div class="sx-login-shell">
+      <div class="sx-login-head">
+        <span class="sx-kicker">Customer Login</span>
+        <h1>Welcome to <span>Stratexa</span></h1>
+        <p class="lead">Your strategies, payments and reports in one account.</p>
       </div>
-    </section>
-    <section class="card" aria-label="Customer login">
-      <div class="tabs" role="tablist">
-        <button id="tabLogin" class="active" type="button">Sign in</button>
-        <button id="tabRegister" type="button">Create account</button>
-      </div>
-      <form id="authForm">
-        <div id="nameRow" class="hidden"><label for="name">Full name</label><input id="name" autocomplete="name"></div>
-        <label for="email" id="emailLabel">Username or email</label><input id="email" type="text" autocomplete="username" required>
-        <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required>
-        <button class="primary" id="submitBtn" type="submit">Sign in</button>
-      </form>
-      <div id="googleBtn"></div>
-      <button class="google" id="googleFallback" type="button" disabled>Continue with Google — being set up</button>
-      <div class="msg" id="msg" role="status"></div>
-      <p class="fine">Account sessions are issued by the Stratexa backend on OVHcloud. If the backend is not reachable yet, sign-in will say so honestly instead of creating a local fake account. Need help? <a href="mailto:hello@stratexa.in">hello@stratexa.in</a></p>
-      <p class="fine"><a href="/strategies.html">← Strategies hub</a> · <a href="/portal.html">Live Marketplace</a></p>
-    </section>
+      <section class="card" aria-label="Customer login">
+        <div class="tabs" role="tablist">
+          <button id="tabLogin" class="active" type="button">Sign in</button>
+          <button id="tabRegister" type="button">Create account</button>
+        </div>
+        <div id="googleBtn"></div>
+        <button class="google" id="googleFallback" type="button" disabled>Continue with Google — being set up</button>
+        <div class="sx-or">or continue with username / email</div>
+        <form id="authForm">
+          <div id="nameRow" class="hidden"><label for="name">Full name</label><input id="name" autocomplete="name"></div>
+          <div id="usernameRow" class="hidden"><label for="username">Choose a username</label><input id="username" autocomplete="username" minlength="3" maxlength="80" placeholder="e.g. krishna_trades"></div>
+          <label for="email" id="emailLabel">Username or email</label><input id="email" type="text" autocomplete="username" required>
+          <div id="phoneRow" class="hidden"><label for="phone">Phone (WhatsApp) <span style="font-weight:400">— optional</span></label><input id="phone" type="tel" autocomplete="tel" placeholder="+91 …"><p class="fine" style="margin-top:7px">No OTP is sent at signup. We verify this number on WhatsApp when you deploy a strategy.</p></div>
+          <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required>
+          <a class="sx-forgot" href="#" id="forgotLink">Forgot password?</a>
+          <button class="primary" id="submitBtn" type="submit">Sign in</button>
+        </form>
+        <form id="resetForm" class="hidden">
+          <label for="resetEmail">Account email</label><input id="resetEmail" type="email" autocomplete="email" required>
+          <button class="primary" id="resetBtn" type="submit">Email me a reset link</button>
+          <a class="sx-forgot" href="#" id="backToLogin">← Back to sign in</a>
+        </form>
+        <div class="msg" id="msg" role="status"></div>
+        <p class="fine">Payments, ₹99 history unlocks and your live dashboard follow this account across devices. Need help? <a href="mailto:hello@stratexa.in">hello@stratexa.in</a></p>
+      </section>
+    </div>
+    <div class="perks">
+      <div class="perk"><b>Payments tracked</b><span>Unlocks and deployments are verified by the Stratexa backend — a payment ID alone never unlocks history.</span></div>
+      <div class="perk"><b>Reports stay unlocked</b><span>Monthly Gross P&amp;L before the current month and full backtest reports follow your account.</span></div>
+      <div class="perk"><b>Live dashboard</b><span>Open positions, LTPs and intraday MTM for your entitled strategies during market hours.</span></div>
+    </div>
   </main>
+<div class="wrap">
   <main class="card hidden" id="dashView">
     <div style="display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap">
       <div><h1 style="font-size:2rem;margin:0">Customer dashboard</h1><p class="lead" id="dashUser"></p></div>
@@ -98,8 +134,7 @@
   "use strict";
   const $=id=>document.getElementById(id);
   let mode="login";
-  $("themeBtn").onclick=()=>{const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;localStorage.setItem("theme",n)};
-  function setMode(m){mode=m;$("email").type=m==="login"?"text":"email";$("emailLabel").textContent=m==="login"?"Username or email":"Email";$("tabLogin").classList.toggle("active",m==="login");$("tabRegister").classList.toggle("active",m==="register");$("nameRow").classList.toggle("hidden",m==="login");$("submitBtn").textContent=m==="login"?"Sign in":"Create account";$("password").autocomplete=m==="login"?"current-password":"new-password"}
+  function setMode(m){mode=m;const reg=m==="register";$("email").type=reg?"email":"text";$("email").autocomplete=reg?"email":"username";$("emailLabel").textContent=reg?"Email":"Username or email";$("tabLogin").classList.toggle("active",!reg);$("tabRegister").classList.toggle("active",reg);["nameRow","usernameRow","phoneRow"].forEach(id=>$(id).classList.toggle("hidden",!reg));$("forgotLink").classList.toggle("hidden",reg);$("submitBtn").textContent=reg?"Create account":"Sign in";$("password").autocomplete=reg?"new-password":"current-password";$("authForm").classList.remove("hidden");$("resetForm").classList.add("hidden")}
   $("tabLogin").onclick=()=>setMode("login");$("tabRegister").onclick=()=>setMode("register");
   function show(text,ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"ok":"err")}
   function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -119,12 +154,18 @@
   $("authForm").addEventListener("submit",async e=>{
     e.preventDefault();const btn=$("submitBtn");btn.disabled=true;
     try{
-      if(mode==="register")await window.StratexaCustomer.register($("name").value.trim(),$("email").value.trim(),$("password").value);
+      if(mode==="register")await window.StratexaCustomer.register($("name").value.trim(),$("email").value.trim(),$("password").value,$("username").value.trim(),$("phone").value.trim());
       else await window.StratexaCustomer.login($("email").value.trim(),$("password").value);
       show("Signed in.",true);await loadDashboard();
     }catch(err){show(err.status?err.message:"Customer backend is not reachable yet. Please try again after go-live, or email hello@stratexa.in.");}
     finally{btn.disabled=false}
   });
+  $("forgotLink").onclick=e=>{e.preventDefault();$("authForm").classList.add("hidden");$("resetForm").classList.remove("hidden");const v=$("email").value.trim();if(v.includes("@"))$("resetEmail").value=v;$("resetEmail").focus()};
+  $("backToLogin").onclick=e=>{e.preventDefault();setMode("login")};
+  $("resetForm").addEventListener("submit",async e=>{e.preventDefault();const btn=$("resetBtn");btn.disabled=true;
+    try{await window.StratexaCustomer.requestPasswordReset($("resetEmail").value.trim());show("If an account exists for that email, a reset link is on its way. Check your inbox.",true)}
+    catch(err){show(err.message||"Could not request a reset right now. Email hello@stratexa.in.")}
+    finally{btn.disabled=false}});
   $("squareAll").onclick=async()=>{if(!confirm("Square off ALL assigned strategy positions?"))return;if(!confirm("Final confirmation: submit square-off request now?"))return;try{const r=await window.StratexaCustomer.squareOff(null);alert(r.message||"Square-off submitted.")}catch(err){const urls=(err.data&&err.data.portal_urls)||[];alert((err.message||"Open your customer portal to confirm square-off.")+(urls.length?"\n"+urls.join("\n"):""));if(urls[0])window.open(urls[0],"_blank","noopener")}};
   $("logoutBtn").onclick=async()=>{try{await window.StratexaCustomer.logout()}catch{}location.reload()};
   async function initGoogle(){
@@ -134,11 +175,14 @@
     if(!window.google)return;
     $("googleFallback").classList.add("hidden");
     google.accounts.id.initialize({client_id:id,callback:async r=>{try{await window.StratexaCustomer.google(r.credential);await loadDashboard()}catch(err){show(err.message||"Google sign-in failed.")}}});
-    google.accounts.id.renderButton($("googleBtn"),{theme:"outline",size:"large",width:320,text:"continue_with"});
+    google.accounts.id.renderButton($("googleBtn"),{theme:"outline",size:"large",width:Math.min(440,Math.max(260,document.querySelector(".card").clientWidth-56)),text:"continue_with"});
   }
-  window.addEventListener("load",async()=>{initGoogle();try{await loadDashboard()}catch{}});
+  window.addEventListener("load",async()=>{initGoogle();
+    const rt=new URLSearchParams(location.search).get("reset_token");
+    if(rt){const pw=prompt("Set a new password (minimum 8 characters)");if(pw){try{await window.StratexaCustomer.confirmPasswordReset(rt,pw);show("Password updated. Sign in with your new password.",true);history.replaceState(null,"","/login.html")}catch(err){show(err.message||"Reset link is invalid or expired.")}}return}
+    try{await loadDashboard()}catch{}});
 })();
 </script>
-    <script defer src="/space-redesign.js?v=20261228f"></script>
+    <script defer src="/space-redesign.js?v=20261228g"></script>
   </body>
 </html>

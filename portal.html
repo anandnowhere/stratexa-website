@@ -24,7 +24,7 @@
   </script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261228f"></script>
+  <script defer src="/live-ticker.js?v=20261228g"></script>
 
   <style>
     /* =========================================================================
@@ -638,7 +638,7 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261228f" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261228g" />
   </head>
 <body>
 
@@ -1081,6 +1081,7 @@
               if (Array.isArray(full.monthly_returns)) strat.monthly_returns = full.monthly_returns;
               if (Array.isArray(full.equity_curve)) strat.equity_curve = full.equity_curve;
               if (Array.isArray(full.drawdown_curve)) strat.drawdown_curve = full.drawdown_curve;
+              if (full.stats) strat.stats = { ...strat.stats, ...full.stats };
             }
             if (r.history) state.historyCache[id] = r.history;
           } catch { /* backend/private data unavailable; locked UI remains */ }
@@ -1234,7 +1235,7 @@
 
       const sortList = (arr) => {
         const copy = arr.slice();
-        if (state.sort === "pnl_desc") copy.sort((a, b) => (b.stats.gross_pnl || -1e9) - (a.stats.gross_pnl || -1e9));
+        if (state.sort === "pnl_desc") copy.sort((a, b) => (b.stats.roc_pct || -1e9) - (a.stats.roc_pct || -1e9));
         else if (state.sort === "dd_asc") copy.sort((a, b) => (a.has_csv ? a.stats.max_dd_pct : 999) - (b.has_csv ? b.stats.max_dd_pct : 999));
         else if (state.sort === "wr_desc") copy.sort((a, b) => (b.stats.win_rate_pct || 0) - (a.stats.win_rate_pct || 0));
         else if (state.sort === "fee_asc") copy.sort((a, b) => a.monthly_license - b.monthly_license);
@@ -1264,9 +1265,10 @@
               ? `<span class="chip paper"><span class="dot paper"></span>Paper</span>`
               : `<span class="chip ${hasLive ? "live" : ""}"><span class="dot ${hasLive ? "live" : (market.isOpen ? "live" : "idle")}"></span>${hasLive ? "Live" : "Verified"}</span>`);
 
-        let pnlLbl = s.has_csv ? "3Y Verified Gross" : `<span class="dot paper"></span>Paper Incubation`;
-        let pnlVal = s.has_csv ? fmtSigned(s.stats.gross_pnl, s.currency, 0) : "Live Desk";
-        let pnlCls = s.has_csv ? tone(s.stats.gross_pnl) : "amber";
+        const curM = (s.monthly_returns || [])[0];
+        let pnlLbl = s.has_csv ? "Current Month · Gross" : `<span class="dot paper"></span>Paper Incubation`;
+        let pnlVal = s.has_csv ? (curM ? fmtSigned(curM.pnl, s.currency, 0) : "—") : "Live Desk";
+        let pnlCls = s.has_csv ? tone(curM ? curM.pnl : 0) : "amber";
         let pnlSub = s.has_csv ? `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions` : "Forward tracking active setups";
 
         const dailyStripHtml = hasLive
@@ -1292,7 +1294,7 @@
                 <div class="mc-pnl-val ${pnlCls}">${pnlVal}</div>
                 <div class="mc-pnl-sub">${pnlSub}</div>
               </div>
-              ${sparkLarge(s.equity_curve, (s.stats.gross_pnl || 0) >= 0, s.id)}
+              ${sparkLarge(s.equity_curve, (s.stats.roc_pct || 0) >= 0, s.id)}
             </div>
             <div class="mc-stats">
               <div class="mc-stat"><span>Capital</span><b class="cyan">${esc(s.capital_label.replace(" (~₹85,000)", ""))}</b></div>
@@ -1364,10 +1366,10 @@
       document.getElementById("kLotInfo").textContent = `${s.base_lots} base lot${s.base_lots > 1 ? "s" : ""} · ${s.complexity} complexity`;
       const kG = document.getElementById("kGross"), kcG = document.getElementById("kcGross");
       if (s.has_csv) {
-        const gt = tone(s.stats.gross_pnl);
+        const gt = tone(s.stats.roc_pct);
         kG.className = `kpi-val ${gt}`;
         kcG.className = `kpi ${gt === "neg" ? "kpi-neg" : "kpi-pos"}`;
-        kG.textContent = fmtSigned(s.stats.gross_pnl, s.currency);
+        kG.textContent = s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency) : `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC`;
         document.getElementById("kRange").textContent = `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions`;
       } else {
         kG.className = "kpi-val amber"; kcG.className = "kpi kpi-amber";
@@ -1380,7 +1382,7 @@
         kD.className = `kpi-val ${dt}`;
         kcD.className = `kpi kpi-${dt}`;
         kD.textContent = `−${s.stats.max_dd_pct.toFixed(1)}%`;
-        document.getElementById("kDDAmt").textContent = fmtMoney(-s.stats.max_dd, s.currency);
+        document.getElementById("kDDAmt").textContent = s.stats.max_dd != null ? fmtMoney(-s.stats.max_dd, s.currency) : "₹ detail in ₹99 unlock";
       } else {
         kD.className = "kpi-val flat"; kcD.className = "kpi kpi-cyan";
         kD.textContent = "—"; document.getElementById("kDDAmt").textContent = "Pending audit";
@@ -1931,6 +1933,6 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261228f"></script>
+    <script defer src="/space-redesign.js?v=20261228g"></script>
   </body>
 </html>

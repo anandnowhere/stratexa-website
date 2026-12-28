@@ -19,6 +19,7 @@ def err(status: int, message: str): raise HTTPException(status, detail={"error":
 
 class RegisterIn(BaseModel):
     name: str = Field(default="", max_length=120); email: EmailStr; password: str = Field(min_length=8, max_length=200)
+    username: str = Field(default="", max_length=80); phone: str = Field(default="", max_length=40)
 class LoginIn(BaseModel):
     email: EmailStr | None = None; username: str | None = Field(default=None, max_length=80)
     identifier: str | None = Field(default=None, max_length=160); password: str = Field(max_length=200)
@@ -150,12 +151,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/auth/register")
     def register(body: RegisterIn, response: Response):
-        email = body.email.lower()
+        email = body.email.lower(); username = body.username.strip() or None
+        if username and not re.fullmatch(r"[A-Za-z0-9_.-]{3,80}", username): err(422, "Username must be 3-80 letters, numbers, dot, dash or underscore")
         if db.one("SELECT id FROM customers WHERE email=?", (email,)): err(409, "An account with this email already exists")
-        cur = db.execute("INSERT INTO customers(name,email,password_hash,created_at,updated_at) VALUES(?,?,?,?,?)",
-                         (body.name.strip(), email, hash_password(body.password), iso(now()), iso(now())))
-        start_session(response, cur.lastrowid); audit(email, "auth.register", "customer", cur.lastrowid)
-        return {"customer": {"id": cur.lastrowid, "name": body.name.strip(), "email": email, "is_admin": False}}
+        if username and db.one("SELECT id FROM customers WHERE lower(username)=lower(?)", (username,)): err(409, "That username is already taken")
+        cur = db.execute("INSERT INTO customers(name,email,username,phone,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                         (body.name.strip(), email, username, body.phone.strip(), hash_password(body.password), iso(now()), iso(now())))
+        start_session(response, cur.lastrowid); audit(username or email, "auth.register", "customer", cur.lastrowid)
+        return {"customer": {"id": cur.lastrowid, "name": body.name.strip(), "email": email, "username": username, "is_admin": False}}
     @app.post("/auth/login")
     def login(body: LoginIn, response: Response):
         ident=(body.identifier or body.username or (str(body.email) if body.email else "")).strip()
@@ -377,9 +380,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if history is None:
             return JSONResponse({"status": "private_data_unavailable",
                 "error": "Full report history has not been imported to the backend yet"}, status_code=503)
+        stats = strat.get("stats") or {}
+        rows = strat.get("monthly_returns") or []
+        worst_month = min(rows, key=lambda r: r.get("pnl", 0), default=None)
+        # Recovery time: longest peak-to-recovery span on the equity curve.
+        recovery = None
+        curve = [float(pt[1]) for pt in (strat.get("equity_curve") or []) if len(pt) > 1]
+        if len(curve) > 1:
+            peak, peak_i, worst_span = curve[0], 0, 0
+            for i, v in enumerate(curve):
+                if v >= peak:
+                    worst_span = max(worst_span, i - peak_i); peak, peak_i = v, i
+            recovery = max(worst_span, len(curve) - 1 - peak_i)
+        risk_detail = {
+            "worst_day": stats.get("worst_day"), "best_day": stats.get("best_day"),
+            "worst_month": worst_month, "max_dd": stats.get("max_dd"),
+            "max_dd_pct": stats.get("max_dd_pct"),
+            "max_consec_losses": stats.get("max_consec_losses"),
+            "max_consec_wins": stats.get("max_consec_wins"),
+            "recovery_sessions": recovery,
+        }
         return {"strategy": {k: strat.get(k) for k in ("id", "code", "name", "stats", "monthly_returns",
                         "recent_sessions", "equity_curve", "drawdown_curve")},
-                "history": history}
+                "risk_detail": risk_detail, "history": history}
     @app.get("/reports/{strategy_id}/files/{kind}")
     def report_file(strategy_id: str, kind: str, request: Request):
         row = current_customer(request)
