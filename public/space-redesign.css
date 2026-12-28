@@ -858,3 +858,10 @@ select option:disabled{color:#7c8aa0}
 .sx-eq-op{display:flex;align-items:center;justify-content:center;font:800 22px Outfit,sans-serif;color:var(--sx-accent)}
 .sx-example-note{margin:16px 0 0;font-size:13.5px;line-height:1.65;color:var(--sx-dim)}
 @media(max-width:760px){.sx-eq{grid-template-columns:1fr}.sx-eq-op{padding:2px 0}.sx-example-total{padding:20px 16px}}
+
+/* Broker cards: logo + clean name only */
+.sx-broker-chip{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;align-content:center;column-gap:10px;row-gap:0;min-height:58px}
+.sx-broker-chip:not(:has(.sx-broker-rank)){grid-template-columns:auto minmax(0,1fr)}
+.sx-broker-rank,.sx-broker-logo{grid-row:auto;align-self:center}
+.sx-broker-chip strong{align-self:center;line-height:1.25}
+@media(max-width:720px){.sx-broker-chip{grid-template-columns:auto minmax(0,1fr);min-height:54px}.sx-broker-chip:not(:has(.sx-broker-rank)){grid-template-columns:auto minmax(0,1fr)}}

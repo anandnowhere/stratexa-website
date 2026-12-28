@@ -110,13 +110,13 @@
    function money(n){return '₹'+Number(n||0).toLocaleString('en-IN')}
    function timelineHTML(){return `<section class="sx-conv"><span class="sx-kicker">After you pay</span><h2>What happens next</h2>
      <ol class="sx-timeline">
-      <li><strong>1 · Sign up</strong><span>Create your account with Google, email or chosen username.</span></li>
+      <li><strong>1 · Sign up + verify phone</strong><span>Create your account with Google, email or chosen username, then verify your WhatsApp number — mandatory for every account. No OTP is sent; you send the dashboard code to Stratexa on WhatsApp and the desk confirms it.</span></li>
       <li><strong>2 · Pay</strong><span>License/setup via Razorpay; payment is verified server-side.</span></li>
       <li><strong>3 · Broker API + IP whitelist</strong><span>Desk-assisted today: we confirm broker API access and static-IP whitelisting with you.</span></li>
       <li><strong>4 · VPS + dashboard link</strong><span>Your server slot is queued after payment verification and linked to your dashboard; provisioning is desk-assisted until full automation is enabled.</span></li>
       <li><strong>5 · First session</strong><span>Paper/watch first if you prefer, then live with square-off control in your dashboard.</span></li>
      </ol>
-     <div class="sx-risk"><strong>Risk, plainly:</strong> Past performance does not guarantee future returns. Published records are gross (0 brokerage, 0 slippage, 0 taxes) unless labelled otherwise; max drawdown and worst day are shown on each strategy. You keep square-off / kill-switch control. Stratexa provides software and automation tools, not investment advice, and is not a SEBI-registered investment advisor or research analyst.</div></section>`}
+     <div class="sx-risk"><strong>Risk, plainly:</strong> Past performance does not guarantee future returns. Published records are gross (0 brokerage, 0 slippage, 0 taxes) unless labelled otherwise; basic risk and overall returns are free, while worst day/month ₹ and exact history are in the ₹99 unlock. You keep square-off / kill-switch control. Stratexa provides software and automation tools, not investment advice, and is not a SEBI-registered investment advisor or research analyst.</div></section>`}
    if(location.pathname.endsWith('pricing.html')){
      const main=document.querySelector('main');
      if(main){const wrap=document.createElement('div');wrap.className='container';
@@ -173,11 +173,11 @@
    const quote=document.querySelector('.hero-quote');
    if(quote)quote.innerHTML='&ldquo;You define the strategy. We build the automation.&rdquo;';
    const actions=document.querySelector('.hero-actions');
-   if(actions)actions.innerHTML='<a href="/portal.html" class="btn btn-primary btn-lg">Run a proven strategy <span aria-hidden="true">→</span></a><a href="/strategies.html" class="btn btn-secondary btn-lg">Automate my strategy</a><div class="sx-hero-funnel"><a href="/portal.html">Watch live free</a><span>→</span><a href="/portal.html">₹99 full history</a><span>→</span><a href="/login.html">Create account &amp; watchlist</a><span>→</span><a href="/portal.html">Subscribe</a></div><div class="sx-proof-strip"><span>19 strategies</span><span>Live positions feed</span><span>100% code ownership</span><span>Mutual NDA</span></div>';
+   if(actions)actions.innerHTML='<a href="/portal.html" class="btn btn-primary btn-lg">Run a proven strategy <span aria-hidden="true">→</span></a><a href="/strategies.html" class="btn btn-secondary btn-lg">Automate my strategy</a><div class="sx-hero-funnel"><a href="/portal.html">Watch live free</a><span>→</span><a href="/portal.html">₹99 full history</a><span>→</span><a href="/login.html">Create account &amp; watchlist</a><span>→</span><a href="/portal.html">Subscribe</a></div><div class="sx-proof-strip"><span>19 strategies</span><span>Live positions feed</span><span>100% code ownership · pre-built/custom</span><span>Mutual NDA</span></div>';
    const heroContent=document.querySelector('.hero-content');
    if(heroContent&&!heroContent.querySelector('.sx-hero-stats')){
      const stats=document.createElement('div');stats.className='sx-hero-stats';
-     stats.innerHTML='<div><span>DEPLOY IN</span><strong>48 hrs</strong><small>Pre-built library</small></div><div><span>EXECUTION</span><strong>Sub-150ms</strong><small>Direct API bindings</small></div><div><span>CODE OWNERSHIP</span><strong>100%</strong><small>No vendor lock-in</small></div>';
+     stats.innerHTML='<div><span>DEPLOY IN</span><strong>48 hrs</strong><small>Pre-built library</small></div><div><span>EXECUTION</span><strong>Sub-150ms</strong><small>Direct API bindings</small></div><div><span>CODE OWNERSHIP</span><strong>100%</strong><small>Pre-built/custom · marketplace licensed</small></div>';
      heroContent.appendChild(stats);
    }
    const main=document.querySelector('main');
@@ -259,7 +259,7 @@
            <div><span>Max DD</span><strong class="sx-neg">${dd}%</strong></div>
            <div><span>License</span><strong>${lic}</strong><small>per month</small></div>
          </div>
-         <div class="sx-method">Risk level ${Number(stats.max_dd_pct||0)<=5?'Low':Number(stats.max_dd_pct||0)<=12?'Moderate':Number(stats.max_dd_pct||0)<=25?'Elevated':'High'} · Current month ${esc(((st.monthly_returns||[])[0]||{}).ym||'')} ₹${Number(((st.monthly_returns||[])[0]||{}).pnl||0).toLocaleString('en-IN')} gross · ${esc(stats.date_from||'')} – ${esc(stats.date_to||'')} · ${esc(stats.sessions||'')} sessions · Capital base ${esc(st.capital_label||'')} · ${esc(st.base_lots||1)} lot · Backtest-verified + live feed · Gross (0 brokerage/slippage/taxes) · Past performance ≠ future returns</div>
+         <div class="sx-method">Risk level ${Number(stats.max_dd_pct||0)<=5?'Low':Number(stats.max_dd_pct||0)<=12?'Moderate':Number(stats.max_dd_pct||0)<=25?'Elevated':'High'} · Current month ${esc(((st.monthly_returns||[])[0]||{}).ym||'')} ₹${Number(((st.monthly_returns||[])[0]||{}).pnl||0).toLocaleString('en-IN')} gross · ${esc(stats.date_from||'')} – ${esc(stats.date_to||'')} · ${esc(stats.sessions||'')} sessions · Capital required ${esc(st.capital_label||'')} · ${esc(st.base_lots||1)} base lot(s) · Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin · Backtest-verified + live feed · Gross (0 brokerage/slippage/taxes) · Past performance ≠ future returns</div>
          <div class="sx-card-ctas"><a class="sx-cta-primary" href="/portal.html?strategy=${encodeURIComponent(st.id)}#deploy">Subscribe</a><a href="/portal.html?strategy=${encodeURIComponent(st.id)}">Watch live</a><a href="https://wa.me/919150087233" target="_blank" rel="noopener noreferrer">Talk to us</a></div>
          </article>`;
      }).join('');
@@ -275,7 +275,7 @@
      if(sel){sel.innerHTML=list.map(x=>`<option value="${x.monthly_license}">${x.code} — ${money(x.monthly_license)}/month</option>`).join('');if(window.__sxCalcUpd)window.__sxCalcUpd();}
      const rv=document.getElementById('sxRiskVals');
      if(rv){const code=(document.getElementById('heroCode')||{}).textContent;const st=list.find(x=>x.code===code)||list[0];
-       if(st)rv.textContent=`${st.code}: max drawdown ${Number(st.stats.max_dd_pct||0).toFixed(1)}%, capital base ${st.capital_label} · ${st.base_lots} lot, ${st.stats.date_from} – ${st.stats.date_to} (${st.stats.sessions} sessions).`; }
+       if(st)rv.textContent=`${st.code}: max drawdown ${Number(st.stats.max_dd_pct||0).toFixed(1)}%, capital required ${st.capital_label} · ${st.base_lots} base lot(s); exchange margin as applicable in your broker account, keep buffer for MTM/peak margin, ${st.stats.date_from} – ${st.stats.date_to} (${st.stats.sessions} sessions).`; }
    }).catch(()=>{});
    window.addEventListener('sx:live-data',renderLiveBar);
    setTimeout(()=>{const f=document.getElementById('sxFeedNote');
@@ -393,7 +393,7 @@
    calc();
    fetch('/portal_summary.json',{cache:'no-store'}).then(r=>r.json()).then(data=>{
      const list=data.strategies||[];const g=$('sxEstMarket');if(!g)return;
-     g.innerHTML=list.map(s=>`<option data-kind="marketplace" data-setup="0" data-license="${s.monthly_license||0}" value="${esc(s.code)} — ${esc(s.name)}">${esc(s.code)} — ${esc(s.name)} · ${money(s.monthly_license)}/month</option>`).join('');
+     g.innerHTML=list.map(s=>`<option data-kind="marketplace" data-setup="0" data-license="${s.monthly_license||0}" data-capital="${esc(s.capital_label||'')}" data-lots="${s.base_lots||1}" value="${esc(s.code)} — ${esc(s.name)}">${esc(s.code)} — ${esc(s.name)} · ${money(s.monthly_license)}/month</option>`).join('');
      calc();
    }).catch(()=>{const g=$('sxEstMarket');if(g)g.innerHTML='<option value="">Marketplace list unavailable — see Live Marketplace</option>';});
  });
@@ -423,7 +423,7 @@
    }
  }
  /* Brokers & platforms (popularity order, approx. NSE active clients) */
- const BROKERS=[['Groww','groww','API available'],['Angel One','angel-one','API available'],['Zerodha','zerodha','API available'],['ICICI Direct','icici-direct','API available'],['Upstox','upstox','API available'],['Kotak Neo','kotak-neo','API available'],['HDFC Sky','hdfc-sky','API available'],['Dhan','dhan','API available'],['SBI Securities','sbi-securities','On request'],['Motilal Oswal','motilal-oswal','API available'],['Sharekhan','sharekhan','On request'],['IIFL Securities','iifl-securities','API available'],['5paisa','5paisa','API available'],['Paytm Money','paytm-money','API available'],['Axis Direct','axis-direct','On request'],['Geojit','geojit','On request'],['Fyers','fyers','API available'],['Alice Blue','alice-blue','API available'],['Shoonya by Finvasia','shoonya','API available'],['SMC','smc','On request'],['Anand Rathi','anand-rathi','On request'],['Choice','choice','API available'],['Zebu','zebu','On request'],['Tradejini','tradejini','On request'],['Firstock','firstock','API available'],['Flattrade','flattrade','API available'],['mStock','mstock','On request'],['Rupeezy','rupeezy','On request'],['Jainam','jainam','On request']];
+ const BROKERS=[['Groww','groww'],['Angel One','angel-one'],['Zerodha','zerodha'],['ICICI Direct','icici-direct'],['Upstox','upstox'],['Kotak Neo','kotak-neo'],['HDFC Sky','hdfc-sky'],['Dhan','dhan'],['SBI Securities','sbi-securities'],['Motilal Oswal','motilal-oswal'],['Sharekhan','sharekhan'],['IIFL Securities','iifl-securities'],['5paisa','5paisa'],['Paytm Money','paytm-money'],['Axis Direct','axis-direct'],['Geojit','geojit'],['Fyers','fyers'],['Alice Blue','alice-blue'],['Shoonya by Finvasia','shoonya'],['SMC','smc'],['Anand Rathi','anand-rathi'],['Choice','choice'],['Zebu','zebu'],['Tradejini','tradejini'],['Firstock','firstock'],['Flattrade','flattrade'],['mStock','mstock'],['Rupeezy','rupeezy'],['Jainam','jainam']];
  if(location.pathname.endsWith('strategies.html')){
    const main=document.querySelector('main');
    if(main&&!document.getElementById('sxBrokers')){
@@ -431,7 +431,7 @@
      sec.innerHTML=`<div class="container"><span class="sx-kicker">Supported brokers &amp; platforms</span>
      <h2>Connect your existing broker account</h2>
      <p class="sx-scenario-sub">Listed roughly by popularity (NSE active clients). Connect via broker API where available; API access, static IP and charges depend on broker. Broker names are shown for compatibility only — no official partnership or endorsement is claimed.</p>
-     <div class="sx-broker-grid">${BROKERS.map(([n,s,l],i)=>`<div class="sx-broker-chip"><span class="sx-broker-rank">${i+1}</span><span class="sx-broker-logo"><img src="${(window.SX_BROKER_LOGOS||{})[s]||''}" alt="${n} logo" width="28" height="28" loading="lazy"></span><strong>${n}</strong><small class="${l==='API available'?'sx-api-yes':'sx-api-req'}">${l}</small></div>`).join('')}</div>
+     <div class="sx-broker-grid">${BROKERS.map(([n,s],i)=>`<div class="sx-broker-chip"><span class="sx-broker-rank">${i+1}</span><span class="sx-broker-logo"><img src="${(window.SX_BROKER_LOGOS||{})[s]||''}" alt="${n} logo" width="28" height="28" loading="lazy"></span><strong>${n}</strong></div>`).join('')}</div>
      <p class="sx-est-note">Don’t see your broker? Ask on WhatsApp — if it offers an API or webhook, we can usually automate it.</p></div>`;
      const anchor=document.getElementById('roi-calculator')||document.getElementById('consultation');
      if(anchor)main.insertBefore(sec,anchor);else main.appendChild(sec);
