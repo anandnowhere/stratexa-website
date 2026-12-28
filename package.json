@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "guard:private-data": "python3 scripts/private_data_guard.py check --root dist --strict",
+    "prepare:public": "python3 scripts/private_data_guard.py prepare-public --root ."
   },
   "devDependencies": {
     "vite": "^8.1.1"

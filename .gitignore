@@ -14,3 +14,20 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Backend local/runtime artifacts
+backend/.venv/
+backend/*.db
+backend/*.db-*
+__pycache__/
+.pytest_cache/
+
+# Private report/customer data — OVH only, never commit
+private-data/
+**/portal_history/
+public/reports/
+public/billing/
+public/downloads/*.csv
+public/downloads/*.pdf
+public/downloads/*.xlsx
+public/portal_data.json

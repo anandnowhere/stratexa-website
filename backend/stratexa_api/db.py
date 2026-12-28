@@ -1,0 +1,83 @@
+from __future__ import annotations
+import sqlite3, threading
+from contextlib import contextmanager
+from pathlib import Path
+
+SCHEMA = """
+PRAGMA journal_mode=WAL;
+PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY);
+INSERT OR IGNORE INTO schema_version(version) VALUES (1);
+CREATE TABLE IF NOT EXISTS customers(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL DEFAULT '', email TEXT NOT NULL UNIQUE,
+ password_hash TEXT, google_sub TEXT UNIQUE, is_admin INTEGER NOT NULL DEFAULT 0,
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, created_at TEXT NOT NULL, last_seen_at TEXT);
+CREATE TABLE IF NOT EXISTS password_resets(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL,
+ delivery_status TEXT NOT NULL DEFAULT 'pending_owner');
+CREATE TABLE IF NOT EXISTS payments(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER REFERENCES customers(id),
+ strategy_id TEXT, purpose TEXT NOT NULL DEFAULT 'unlock', amount_paise INTEGER NOT NULL,
+ currency TEXT NOT NULL DEFAULT 'INR', status TEXT NOT NULL DEFAULT 'created',
+ razorpay_order_id TEXT UNIQUE, razorpay_payment_id TEXT UNIQUE, receipt TEXT,
+ raw_status TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, captured_at TEXT);
+CREATE TABLE IF NOT EXISTS entitlements(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ strategy_id TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'history_unlock', payment_id INTEGER REFERENCES payments(id),
+ granted_by TEXT NOT NULL DEFAULT 'payment', created_at TEXT NOT NULL, revoked_at TEXT,
+ UNIQUE(customer_id,strategy_id,kind));
+CREATE TABLE IF NOT EXISTS webhook_events(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, event_id TEXT NOT NULL,
+ event_type TEXT, payload_hash TEXT NOT NULL, processed_at TEXT NOT NULL, UNIQUE(provider,event_id));
+CREATE TABLE IF NOT EXISTS leads(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT DEFAULT '',
+ strategy_interest TEXT DEFAULT '', message TEXT NOT NULL, source TEXT DEFAULT 'website',
+ status TEXT NOT NULL DEFAULT 'new', notification_status TEXT NOT NULL DEFAULT 'stored',
+ created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS audit_log(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, action TEXT NOT NULL,
+ entity TEXT DEFAULT '', entity_id TEXT DEFAULT '', detail TEXT DEFAULT '', created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_sessions_customer ON sessions(customer_id);
+CREATE INDEX IF NOT EXISTS idx_payments_customer ON payments(customer_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_entitlements_customer ON entitlements(customer_id,revoked_at);
+CREATE TABLE IF NOT EXISTS customer_strategies(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ strategy_key TEXT NOT NULL, name TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'PAPER',
+ portal_url TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0,
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(customer_id,strategy_key));
+CREATE INDEX IF NOT EXISTS idx_customer_strategies_customer ON customer_strategies(customer_id,sort_order);
+"""
+
+class Database:
+    def __init__(self, path: str):
+        self.path = path
+        self._lock = threading.RLock()
+        if path != ":memory:":
+            Path(path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        with self._lock:
+            self._conn.executescript(SCHEMA)
+            cols={r[1] for r in self._conn.execute("PRAGMA table_info(customers)")}
+            if "username" not in cols:
+                self._conn.execute("ALTER TABLE customers ADD COLUMN username TEXT")
+            self._conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_username ON customers(username) WHERE username IS NOT NULL")
+            self._conn.commit()
+    @contextmanager
+    def tx(self):
+        with self._lock:
+            try:
+                yield self._conn
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback(); raise
+    def one(self, sql, params=()):
+        with self._lock: return self._conn.execute(sql, params).fetchone()
+    def all(self, sql, params=()):
+        with self._lock: return self._conn.execute(sql, params).fetchall()
+    def execute(self, sql, params=()):
+        with self.tx() as c: return c.execute(sql, params)

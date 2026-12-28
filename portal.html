@@ -22,6 +22,8 @@
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
+  <script defer src="/config.js"></script>
+  <script defer src="/customer-auth.js"></script>
   <script defer src="/live-ticker.js"></script>
 
   <style>
@@ -663,7 +665,7 @@
         <a href="/about.html" class="nav-link">About</a>
         <a href="/blogs.html" class="nav-link">Blogs</a>
         <a href="https://razorpay.me/@stratexa" target="_blank" rel="noopener noreferrer" class="nav-link" style="color: #10b981; font-weight: 600;"><i class="fa-solid fa-bolt" style="margin-right: 4px;"></i> Quick Pay</a>
-        <a href="/portal.html" class="btn btn-primary btn-nav" aria-current="page"><i class="fa-solid fa-store" style="margin-right: 6px;"></i> Marketplace</a>
+        <a href="/login.html" class="btn btn-primary btn-nav"><i class="fa-solid fa-user" style="margin-right: 6px;"></i> Customer Login</a>
       </nav>
 
       <div class="nav-actions">
@@ -688,6 +690,11 @@
         <span class="ipill amber"><i class="fa-solid fa-shield-halved"></i> Non-Advisory</span>
       </div>
     </div>
+  </div>
+
+  <div class="hub-switch" role="tablist" aria-label="Strategies hub" style="max-width:1440px;margin:18px auto 0;padding:0 24px;display:flex;gap:8px;flex-wrap:wrap">
+    <a href="/portal.html" aria-current="page" style="padding:10px 16px;border-radius:999px;background:#10b981;color:#04120c;font-weight:800;text-decoration:none">Live Marketplace · Monthly license</a>
+    <a href="/strategies.html" style="padding:10px 16px;border-radius:999px;border:1px solid rgba(148,163,184,.35);color:inherit;font-weight:700;text-decoration:none">Pre-built &amp; Custom · One-time setup</a>
   </div>
 
   <!-- VIEW 1: CLEAN MARKETPLACE CARD GRID (DEFAULT) -->
@@ -937,7 +944,7 @@
       </div>
       <div class="footer-links">
         <h4>Navigation</h4>
-        <a href="/#services">Solutions</a><a href="/strategies.html">Strategies</a><a href="/portal.html">Marketplace</a>
+        <a href="/#services">Solutions</a><a href="/strategies.html">Strategies</a><a href="/portal.html">Live Marketplace</a>
         <a href="/pricing.html">Pricing</a><a href="/faq.html">FAQ</a><a href="/about.html">About Us</a><a href="/blogs.html">Blogs</a>
       </div>
       <div class="footer-links">
@@ -1017,7 +1024,6 @@
     };
 
     const WA_PHONE = "919150087233";
-    const STORAGE_KEY = "stratexa_unlocked_strategies_v2";
     const PAGE_SIZE = 20;
 
     const EXIT_META = {
@@ -1034,6 +1040,10 @@
       "Expiry Settlement": { cls: "pill--expiry", tip: "Contract held cleanly through scheduled expiry." },
       "Flat Exit": { cls: "pill--flat", tip: "Closed near entry price with flat gross outcome." },
       "Open Position": { cls: "pill--open", tip: "Active leg currently monitored by the execution engine." },
+      "Closed for Day": { cls: "pill--eod", tip: "Strategy has closed its session positions for today." },
+      "Waiting Entry": { cls: "pill--flat", tip: "Strategy is armed and waiting for its entry window or trigger." },
+      "Scanning": { cls: "pill--flat", tip: "Strategy is scanning for a valid setup; no position is open." },
+      "No Position": { cls: "pill--flat", tip: "No position is currently open for this strategy." },
     };
 
     const state = {
@@ -1049,7 +1059,7 @@
       mode: "live",
       lots: 2,
       firstStrategy: true,
-      unlocked: loadUnlocked(),
+      unlocked: {},
       historyCache: {},
       ledgerPage: 1,
       ledgerFilter: "all",
@@ -1058,9 +1068,27 @@
       liveConnected: false,
     };
 
+    async function loadEntitlements() {
+      try {
+        const data = await window.StratexaCustomer.entitlements();
+        const list = data.unlocks || data.entitlements || data.strategies || [];
+        list.forEach(x => { const id = typeof x === "string" ? x : (x.strategy_id || x.id); if (id) state.unlocked[id] = x; });
+        await Promise.all(Object.keys(state.unlocked).map(async id => {
+          try { const r = await window.StratexaCustomer.fullReport(id);
+            const strat = state.byId[id], full = r.strategy || {};
+            if (strat) {
+              if (Array.isArray(full.monthly_returns)) strat.monthly_returns = full.monthly_returns;
+              if (Array.isArray(full.equity_curve)) strat.equity_curve = full.equity_curve;
+              if (Array.isArray(full.drawdown_curve)) strat.drawdown_curve = full.drawdown_curve;
+            }
+            if (r.history) state.historyCache[id] = r.history;
+          } catch { /* backend/private data unavailable; locked UI remains */ }
+        }));
+        if (state.view === "detail") { renderAnalytics(); renderLedger(); }
+        if (state.view === "grid") renderMarketplaceGrid();
+      } catch { /* signed out or backend pending */ }
+    }
     function isIndia(s) { return s.category !== "crypto"; }
-    function loadUnlocked() { try { const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; } }
-    function saveUnlocked() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.unlocked)); } catch {} }
     function fmtMoney(v, cur = "INR", d = 0) { const n = Number(v || 0), a = Math.abs(n); return cur === "USD" ? `${n < 0 ? "−" : ""}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}` : `${n < 0 ? "−" : ""}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`; }
     function fmtSigned(v, cur = "INR", d = 0) { const n = Number(v || 0), sg = n > 0 ? "+" : (n < 0 ? "−" : ""), a = Math.abs(n); return cur === "USD" ? `${sg}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}` : `${sg}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`; }
     function fmtCompact(v, cur = "INR") { const n = Number(v || 0), sg = n < 0 ? "−" : (n > 0 ? "+" : ""), a = Math.abs(n); if (cur === "USD") return `${sg}$${a.toFixed(0)}`; if (a >= 1e5) return `${sg}₹${(a / 1e5).toFixed(2)}L`; if (a >= 1e3) return `${sg}₹${(a / 1e3).toFixed(1)}k`; return `${sg}₹${a.toFixed(0)}`; }
@@ -1387,8 +1415,11 @@
         sUnrlEl.className = tone(lv.unrealized);
         sUnrlEl.textContent = fmtSigned(lv.unrealized, s.currency, 2);
         sLegsEl.className = "cyan";
-        sLegsEl.textContent = `${(lv.positions || []).filter(p => p.status === "open").length} / ${(lv.positions || []).filter(p => p.status === "closed").length}`;
-        sExitEl.innerHTML = renderExitPill("Open Position");
+        const openCount = (lv.positions || []).filter(p => p.status === "open").length;
+        const closedCount = (lv.positions || []).filter(p => p.status === "closed").length;
+        sLegsEl.textContent = `${openCount} / ${closedCount}`;
+        const liveStatus = String(lv.status || "").toUpperCase();
+        sExitEl.innerHTML = renderExitPill(openCount > 0 ? "Open Position" : (liveStatus === "CLOSED_FOR_DAY" || closedCount > 0 ? "Closed for Day" : (liveStatus.includes("WAITING") ? "Waiting Entry" : (liveStatus === "SCANNING" ? "Scanning" : "No Position"))));
       } else if (latestCsv) {
         document.getElementById("mtmDot").className = "dot idle";
         document.getElementById("mtmHeading").textContent = `${s.code} · Latest Recorded Session`;
@@ -1415,7 +1446,8 @@
         sRealEl.className = "flat"; sRealEl.textContent = "₹0.00";
         sUnrlEl.className = "flat"; sUnrlEl.textContent = "₹0.00";
         sLegsEl.className = "flat"; sLegsEl.textContent = "0 / 0";
-        sExitEl.innerHTML = renderExitPill("Open Position");
+        const standbyStatus = String(lv.status || "").toUpperCase();
+        sExitEl.innerHTML = renderExitPill(standbyStatus === "CLOSED_FOR_DAY" ? "Closed for Day" : (standbyStatus === "SCANNING" ? "Scanning" : "Waiting Entry"));
       }
 
       renderMtmChart(s, lv);
@@ -1477,7 +1509,14 @@
       document.getElementById("curveSessionsBadge").textContent = s.has_csv ? `${s.stats.sessions} Sessions · ${s.stats.trades.toLocaleString("en-IN")} Legs` : "Live Tracking";
       document.getElementById("exitDistMini").textContent = Object.entries(s.stats.exit_reasons || {}).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join("  ·  ");
       const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), bgC = cssVar("--d-surface", "#0f1626"), emC = cssVar("--d-em", "#10b981"), rdC = cssVar("--d-rd", "#fb7185");
-      if (!s.has_csv || !s.equity_curve.length) { eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Paper incubation bot — historical curve publishes after full Lakehouse audit.</text>`; ddSvg.innerHTML = ""; document.getElementById("heatmapGrid").innerHTML = `<div style="grid-column:1/-1;color:var(--d-tx3);padding:10px 0;font-size:12px;">Monthly matrix activates once multi-month verified history is available.</div>`; return; }
+      if (!s.has_csv || !s.equity_curve.length) {
+        const locked = s.has_csv && !state.unlocked[s.id];
+        eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">${locked ? "Equity & drawdown history is locked — sign in and unlock this strategy for ₹99. Current month below stays free." : "Paper incubation bot — historical curve publishes after full Lakehouse audit."}</text>`;
+        ddSvg.innerHTML = "";
+        if (s.has_csv) renderHeatmap(s);
+        else document.getElementById("heatmapGrid").innerHTML = `<div style="grid-column:1/-1;color:var(--d-tx3);padding:10px 0;font-size:12px;">Monthly matrix activates once multi-month verified history is available.</div>`;
+        return;
+      }
 
       const eq = s.equity_curve, dd = s.drawdown_curve, W = 960, PL = 68, PR = 20, EQ_H = 220, EQ_PT = 16, EQ_PB = 24, DD_H = 76, DD_PT = 8, DD_PB = 18;
       const evs = eq.map(p => Number(p[1])), emin = Math.min(...evs, 0), emax = Math.max(...evs, 100), span = emax - emin || 1;
@@ -1523,7 +1562,12 @@
     function renderHeatmap(s) {
       const grid = document.getElementById("heatmapGrid"), months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const byYm = {}, years = new Set(); let maxAbs = 1;
-      (s.monthly_returns || []).forEach(m => { byYm[m.ym] = m; years.add(m.ym.slice(0, 4)); maxAbs = Math.max(maxAbs, Math.abs(Number(m.pnl || 0))); });
+      const entitled = !!state.unlocked[s.id];
+      const istNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const currentYm = `${istNow.getFullYear()}-${String(istNow.getMonth() + 1).padStart(2, "0")}`;
+      const visible = m => entitled || m.ym === currentYm;
+      (s.monthly_returns || []).forEach(m => { byYm[m.ym] = m; years.add(m.ym.slice(0, 4)); if (visible(m)) maxAbs = Math.max(maxAbs, Math.abs(Number(m.pnl || 0))); });
+      years.add(currentYm.slice(0, 4));
       const ys = Array.from(years).sort().reverse(); if (!ys.length) { grid.innerHTML = ""; return; }
       const light = document.documentElement.getAttribute("data-theme") === "light";
       let h = `<div></div>` + months.map(m => `<div class="hc">${m}</div>`).join("") + `<div class="hc">YR TOTAL</div>`;
@@ -1531,10 +1575,12 @@
         h += `<div class="hy">${y}</div>`; let fy = 0;
         for (let mi = 1; mi <= 12; mi++) {
           const ym = `${y}-${String(mi).padStart(2, "0")}`, r = byYm[ym];
-          if (!r) h += `<div class="cell empty">—</div>`;
+          if (!r && !entitled && ym < currentYm) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
+          else if (!r) h += `<div class="cell empty">—</div>`;
+          else if (!visible(r)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
           else { fy += Number(r.pnl || 0); const a = Math.min(light ? 0.36 : 0.62, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.28 : 0.48)); h += `<div class="cell" style="background:${r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`};" title="${ym}: ${fmtSigned(r.pnl, s.currency)} · ${r.days} sessions · ${r.days ? Math.round(r.wins / r.days * 100) : 0}% WR">${fmtCompact(r.pnl, s.currency)}</div>`; }
         }
-        h += `<div class="cell fy ${tone(fy)}">${fmtCompact(fy, s.currency)}</div>`;
+        h += entitled ? `<div class="cell fy ${tone(fy)}">${fmtCompact(fy, s.currency)}</div>` : `<div class="cell empty" title="Year total locked with earlier months">🔒</div>`;
       });
       grid.innerHTML = h;
 
@@ -1545,13 +1591,15 @@
           let fy = 0;
           const cells = months.map((mn, i) => {
             const ym = `${y}-${String(i + 1).padStart(2, "0")}`, r = byYm[ym];
+            if (!r && !entitled && ym < currentYm) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             if (!r) return `<div class="hm-cell empty"><span>${mn}</span><strong>—</strong></div>`;
+            if (!visible(r)) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             fy += Number(r.pnl || 0);
             const a = Math.min(light ? 0.34 : 0.50, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.24 : 0.36));
             const bg = r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`;
             return `<div class="hm-cell" style="background:${bg};"><span>${mn}</span><strong class="${tone(r.pnl)}">${fmtCompact(r.pnl, s.currency)}</strong></div>`;
           }).join("");
-          return `<div class="hm-card"><div class="hm-head"><span>${y}</span><span class="${tone(fy)}">${fmtCompact(fy, s.currency)}</span></div><div class="hm-grid">${cells}</div></div>`;
+          return `<div class="hm-card"><div class="hm-head"><span>${y}</span><span class="${entitled ? tone(fy) : ""}">${entitled ? fmtCompact(fy, s.currency) : "🔒"}</span></div><div class="hm-grid">${cells}</div></div>`;
         }).join("");
       }
     }
@@ -1564,7 +1612,9 @@
     async function ensureHistoryLoaded(id) {
       if (state.historyCache[id]) return state.historyCache[id];
       const s = state.byId[id]; if (!s || !s.has_csv) return null;
-      try { const res = await fetch(`/portal_history/${id}.json`, { cache: "no-store" }); if (!res.ok) throw new Error(); const j = await res.json(); state.historyCache[id] = j; if (state.view === "detail" && state.activeId === id) renderLedger(); return j; } catch { return null; }
+      try { const r = await window.StratexaCustomer.fullReport(id); const j = r.history || r;
+        state.historyCache[id] = j; if (state.view === "detail" && state.activeId === id) renderLedger(); return j;
+      } catch { return null; }
     }
 
     function renderLedger() {
@@ -1579,8 +1629,10 @@
         if (!full) { older.innerHTML = `<div style="padding:20px;text-align:center;color:var(--d-em-hi);font:12px var(--f-mono);">Loading full verified ledger…</div>`; pager.style.display = "none"; ensureHistoryLoaded(s.id); return; }
         const pdfB = document.getElementById("btnDlPdf"), csvB = document.getElementById("btnDlCsv");
         const waB = document.getElementById("btnUnlockWaDeliver");
-        pdfB.style.display = full.pdf_url ? "inline-flex" : "none"; if (full.pdf_url) pdfB.href = full.pdf_url;
-        csvB.style.display = full.csv_url ? "inline-flex" : "none"; if (full.csv_url) csvB.href = full.csv_url;
+        pdfB.style.display = full.has_pdf_file ? "inline-flex" : "none";
+        if (full.has_pdf_file) pdfB.href = window.StratexaCustomer.reportFileUrl(s.id, "pdf");
+        csvB.style.display = full.has_csv_file ? "inline-flex" : "none";
+        if (full.has_csv_file) csvB.href = window.StratexaCustomer.reportFileUrl(s.id, "csv");
         if (waB) waB.href = buildUnlockWaUrl(s, state.unlocked[s.id]?.ref || "");
         const q = state.ledgerSearch.trim().toLowerCase();
         const all = (full.sessions || []).slice(3).filter(x => (state.ledgerFilter !== "win" || x.pnl > 0) && (state.ledgerFilter !== "loss" || x.pnl < 0) && (!q || `${x.iso_date} ${x.date} ${x.exit_reason}`.toLowerCase().includes(q)));
@@ -1645,14 +1697,17 @@
       if (window.Razorpay) return true;
       return new Promise(res => { const s = document.createElement("script"); s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); });
     }
-    async function unlockStrategyNow(id, ref) {
+    async function unlockStrategyNow(id, ref, orderId, signature) {
       const s = state.byId[id]; if (!s) return;
-      state.unlocked[id] = { ref: ref || "razorpay", at: new Date().toISOString().slice(0, 10) }; saveUnlocked();
-      openStrategyDetail(id, false);
-      await ensureHistoryLoaded(id);
-      renderLedger(); renderConfigurator(); renderHero();
-      showToast(`${s.code} unlocked · ${s.stats.sessions} sessions open · ₹99 credit applied`);
-      document.getElementById("history")?.scrollIntoView({ behavior: "smooth" });
+      try {
+        await window.StratexaCustomer.verifyUnlock(id, ref, orderId, signature);
+        state.unlocked[id] = { ref, verified: true };
+        ensureHistoryLoaded(id); renderHeatmap(s); renderLedger(); renderMarketplaceGrid();
+        showToast(`${s.code} unlocked · ₹99 credit applied`);
+      } catch (e) {
+        showToast(e && e.status === 401 ? "Sign in first — unlocks are tied to your customer account." : "Payment not verified yet. Unlock activates after backend Razorpay verification.");
+        if (e && e.status === 401) setTimeout(() => { location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.search); }, 900);
+      }
     }
     function openUnlockModal() {
       const s = state.byId[state.activeId]; if (!s) return;
@@ -1675,16 +1730,27 @@
     async function launchPayment(purpose) {
       const s = state.byId[state.activeId]; if (!s) return;
       const isU = purpose === "unlock", amt = isU ? 99 : computeInvoice(s).total;
-      if (RAZORPAY_CONFIG.keyId && await loadRazorpaySdk()) {
+      let unlockOrder = null;
+      if (isU) {
+        try { unlockOrder = await window.StratexaCustomer.createUnlockOrder(s.id); }
+        catch (e) {
+          if (e && e.status === 401) { showToast("Sign in first — unlocks are tied to your customer account."); setTimeout(() => { location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.search); }, 900); return; }
+          if (e && e.status === 503) showToast("Razorpay checkout is being configured; payment will need backend verification to unlock.");
+        }
+        if (unlockOrder && unlockOrder.status === "already_unlocked") { state.unlocked[s.id] = { verified: true }; renderHeatmap(s); renderLedger(); return; }
+      }
+      const checkoutKey = (unlockOrder && unlockOrder.key_id) || RAZORPAY_CONFIG.keyId;
+      if (checkoutKey && await loadRazorpaySdk()) {
         new window.Razorpay({
-          key: RAZORPAY_CONFIG.keyId, amount: amt * 100, currency: "INR", name: "STRATEXA",
+          key: checkoutKey, amount: amt * 100, currency: "INR", name: "STRATEXA",
+          ...(unlockOrder && unlockOrder.order_id ? { order_id: unlockOrder.order_id } : {}),
           description: isU ? `${s.code} Historical Archive` : `${s.code} Deployment (${state.mode})`,
           notes: { strategy_id: s.id, strategy_code: s.code, purpose }, theme: { color: "#10b981" },
           handler: async r => {
             const pid = r.razorpay_payment_id || "";
             if (isU) {
               document.getElementById("unlockDialog").close();
-              await unlockStrategyNow(s.id, pid);
+              await unlockStrategyNow(s.id, pid, r.razorpay_order_id || (unlockOrder && unlockOrder.order_id), r.razorpay_signature);
               window.open(buildUnlockWaUrl(s, pid), "_blank", "noopener,noreferrer");
             }
             else { document.getElementById("deployRefInput").value = pid; const wa = buildDeployWaUrl(s, pid); document.getElementById("btnSendDeployWa").href = wa; window.open(wa, "_blank", "noopener,noreferrer"); }
@@ -1705,19 +1771,19 @@
       const map = { strat_1:"strategy_1", strat_2:"strategy_2", strat_3:"strategy_3", strat_4a:"strategy_4a", strat_4b:"strategy_4b", strat_5:"strategy_5", strat_6:"strategy_6", strat_7:"strategy_7", strat_7b:"strategy_8", strat_8:"strategy_9", strat_9:"strategy_10", strat_10:"strategy_11", strat_11:"strategy_12", strat_btc:"strategy_btc" };
       Object.entries(map).forEach(([id, k]) => {
         const sd = d[k]; if (!sd) return;
-        const open = (Array.isArray(sd.positions) ? sd.positions : []).map(p => ({ instrument: stripTs(p.tsym || p.symbol || p.instrument || id), expiry: p.expiry || "—", order_type: p.side || "SELL", status: "open", qty: p.qty || 1, entry_price: Number(p.entry_price || p.entry || 0), spot_at_entry: Number(p.spot_at_entry || d.spots?.NIFTY || 0), ltp: Number(p.current_price || p.ltp || p.entry_price || 0), exit_price: null, spot_at_exit: null, pnl: p.side === "SELL" ? (Number(p.entry_price || 0) - Number(p.current_price || p.entry_price || 0)) * Number(p.qty || 1) : (Number(p.current_price || p.entry_price || 0) - Number(p.entry_price || 0)) * Number(p.qty || 1), exit_reason: "Open Position" }));
+        const open = (String(sd.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (Array.isArray(sd.positions) ? sd.positions : []).filter(p => p.active !== false)).map(p => ({ instrument: stripTs(p.tsym || p.symbol || p.instrument || id), expiry: p.expiry || "—", order_type: p.side || "SELL", status: "open", qty: p.qty || 1, entry_price: Number(p.entry_price || p.entry || 0), spot_at_entry: Number(p.spot_at_entry || d.spots?.NIFTY || 0), ltp: Number(p.current_price || p.ltp || p.entry_price || 0), exit_price: null, spot_at_exit: null, pnl: p.side === "SELL" ? (Number(p.entry_price || 0) - Number(p.current_price || p.entry_price || 0)) * Number(p.qty || 1) : (Number(p.current_price || p.entry_price || 0) - Number(p.entry_price || 0)) * Number(p.qty || 1), exit_reason: "Open Position" }));
         const closed = (Array.isArray(sd.closed_positions) ? sd.closed_positions : []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || p.tsym || p.symbol || id), expiry: p.expiry || "—", order_type: p.order_type || p.side || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), spot_at_entry: Number(p.spot_at_entry || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), spot_at_exit: Number(p.spot_at_exit || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
         const real = closed.reduce((a, p) => a + p.pnl, 0), unrl = Number(sd.pnl || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
-        state.liveState[id] = { realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
+        state.liveState[id] = { status: sd.status || "", realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
       });
       const smap = { big_candle_itm1_h400:"strat_bc", opt_orb30_step2010:"strat_orb", short_4lot_r2_notp:"strat_4l", hw_buy_ce:"strat_hw", decay_momentum:"strat_dm" };
       if (Array.isArray(d.standalone_bots)) {
         d.standalone_bots.forEach(bot => {
           const id = smap[bot.id]; if (!id) return;
-          const open = (bot.open_legs || []).map(l => ({ instrument: stripTs(l.symbol || bot.name), expiry: "—", order_type: l.side || "SELL", status: "open", qty: l.qty || 1, entry_price: Number(l.entry || 0), spot_at_entry: Number(d.spots?.NIFTY || 0), ltp: Number(l.ltp || l.entry || 0), exit_price: null, spot_at_exit: null, pnl: l.side === "SELL" ? (Number(l.entry || 0) - Number(l.ltp || l.entry || 0)) * Number(l.qty || 1) : (Number(l.ltp || l.entry || 0) - Number(l.entry || 0)) * Number(l.qty || 1), exit_reason: "Open Position" }));
+          const open = (String(bot.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (bot.open_legs || []).filter(l => l.active !== false)).map(l => ({ instrument: stripTs(l.symbol || bot.name), expiry: "—", order_type: l.side || "SELL", status: "open", qty: l.qty || 1, entry_price: Number(l.entry || 0), spot_at_entry: Number(d.spots?.NIFTY || 0), ltp: Number(l.ltp || l.entry || 0), exit_price: null, spot_at_exit: null, pnl: l.side === "SELL" ? (Number(l.entry || 0) - Number(l.ltp || l.entry || 0)) * Number(l.qty || 1) : (Number(l.ltp || l.entry || 0) - Number(l.entry || 0)) * Number(l.qty || 1), exit_reason: "Open Position" }));
           const closed = (bot.closed_positions || []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || bot.name), expiry: p.expiry || "—", order_type: p.order_type || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), spot_at_entry: Number(p.spot_at_entry || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), spot_at_exit: Number(p.spot_at_exit || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
           const real = Number(bot.realized_today != null ? bot.realized_today : closed.reduce((a, p) => a + p.pnl, 0)), unrl = Number(bot.unrealized || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
-          state.liveState[id] = { realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
+          state.liveState[id] = { status: bot.status || "", realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
         });
       }
       if (state.view === "grid") renderMarketplaceGrid();
@@ -1765,7 +1831,7 @@
         const payId = params.get("razorpay_payment_id") || params.get("payment_id") || params.get("ref") || "";
 
         if ((params.get("unlock") || params.get("unlocked")) && state.byId[deepId]) {
-          await unlockStrategyNow(deepId, payId || "razorpay_redirect");
+          if (payId) await unlockStrategyNow(deepId, payId);
           window.history.replaceState({ view: "detail", id: deepId }, "", `/portal.html?strategy=${encodeURIComponent(deepId)}`);
         } else if (params.get("deploy_paid") && state.byId[deepId]) {
           openStrategyDetail(deepId, false);
@@ -1786,6 +1852,7 @@
       state.activeMarket = b.dataset.mkt;
       document.querySelectorAll(".mtab").forEach(t => t.setAttribute("aria-selected", String(t === b)));
       renderMarketplaceGrid();
+      loadEntitlements();
     }));
     document.querySelectorAll("#styleTabs .stab").forEach(b => b.addEventListener("click", () => {
       state.activeStyle = b.dataset.style;

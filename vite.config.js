@@ -27,8 +27,8 @@ export default defineConfig({
         straddle_guide: resolve(__dirname, '920-straddle-automated-trailing-sl-guide.html'),
         server_execution: resolve(__dirname, 'server-side-execution-vs-browser-terminal-freezes.html'),
         login: resolve(__dirname, 'login.html'),
-        analytics_dashboard: resolve(__dirname, 'analytics-dashboard.html'),
-        business_ops: resolve(__dirname, 'business-ops.html'),
+        // analytics-dashboard.html / business-ops.html are internal-only and
+        // intentionally excluded from the public GitHub Pages build.
         portal: resolve(__dirname, 'portal.html'),
       }
     }

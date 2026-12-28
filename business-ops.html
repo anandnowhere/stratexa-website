@@ -746,11 +746,11 @@
         </div>
         <div class="form-group">
           <label>Quote PDF URL</label>
-          <input type="text" id="bQuoteUrl" class="input" placeholder="/billing/Stratexa_Quote_....pdf" />
+          <input type="text" id="bQuoteUrl" class="input" placeholder="Private quote reference" />
         </div>
         <div class="form-group">
           <label>Invoice PDF URL</label>
-          <input type="text" id="bInvoiceUrl" class="input" placeholder="/billing/Stratexa_Invoice_....pdf" />
+          <input type="text" id="bInvoiceUrl" class="input" placeholder="Private invoice reference" />
         </div>
         <div class="modal-actions full">
           <button type="button" class="btn btn-secondary" onclick="closeModal('billingModal')">Cancel</button>
@@ -827,7 +827,7 @@
         </div>
         <div class="form-group">
           <label>Broker / Account ID</label>
-          <input type="text" id="lBroker" class="input" placeholder="Shoonya FN234755" />
+          <input type="text" id="lBroker" class="input" placeholder="Broker account reference" />
         </div>
         <div class="form-group">
           <label>Server IP / Domain</label>
@@ -862,8 +862,9 @@
   <script>
     const STORAGE_KEY = 'stratexa_business_ops_v1';
     const PASS_HASH_KEY = 'stratexa_ops_pass_hash';
-    // Default SHA-256 of "stratexa2026"
-    const DEFAULT_PASS_HASH = '48b1d25ec17eb3e8a562f0e8dcad70ae11b973ff4f3253aff39ed50574f3f484';
+    // No default passcode. Set one locally on first use; this page is
+    // internal-only and excluded from the public build.
+    const DEFAULT_PASS_HASH = '';
 
     async function sha256(str) {
       const buf = new TextEncoder().encode(str);
@@ -871,131 +872,9 @@
       return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    // Seed Data grounded in Stratexa Invoices & Client Tracker
-    const SEED_DATA = {
-      billing: [
-        {
-          id: 'b-0001',
-          ref: 'STX-2026-0001',
-          date: '2026-07-10',
-          customer: 'Initial Client (0001)',
-          scope: 'Algorithmic Trading Implementation & Setup',
-          amount: 5000,
-          stage: 'Direct Invoice',
-          paymentStatus: 'Paid',
-          quoteUrl: '',
-          invoiceUrl: '/billing/Stratexa _ 0001.pdf'
-        },
-        {
-          id: 'b-101',
-          ref: 'STX-2611-101',
-          date: '2026-11-01',
-          customer: 'Mr. Sandip Chandrakant',
-          scope: '9:20 Short Straddle License + Alice Blue Setup + Month 1 VPS',
-          amount: 7498,
-          stage: 'Direct Invoice',
-          paymentStatus: 'Paid',
-          quoteUrl: '',
-          invoiceUrl: '/billing/Stratexa_Invoice_STX-2611-101_Sandip_Chandrakant.pdf'
-        },
-        {
-          id: 'b-102',
-          ref: 'STX-2611-102',
-          date: '2026-11-14',
-          customer: 'Mr. Krishnakumar G',
-          scope: '9:20 Short Straddle + Broker API & VPS + Month 1 (Promo Discount)',
-          amount: 5000,
-          stage: 'Direct Invoice',
-          paymentStatus: 'Paid',
-          quoteUrl: '',
-          invoiceUrl: '/billing/Stratexa_Invoice_STX-2611-102_Krishnakumar_G.pdf'
-        },
-        {
-          id: 'b-103',
-          ref: 'STX-2611-103',
-          date: '2026-11-22',
-          customer: 'Mr. Krishnakumar G',
-          scope: 'Quantitative ML Parameter Optimization (1-Leg ITM) & VPS Deploy',
-          amount: 1999,
-          stage: 'Converted to Invoice',
-          paymentStatus: 'Pending',
-          quoteUrl: '/billing/Stratexa_Quote_STX-2611-103_Krishnakumar_G.pdf',
-          invoiceUrl: '/billing/Stratexa_Invoice_STX-2611-103_Krishnakumar_G.pdf'
-        },
-        {
-          id: 'b-104',
-          ref: 'STX-2611-104',
-          date: '2026-11-27',
-          customer: 'Mr. Srinivasan',
-          scope: '3-Strategy Custom Build + 3-Year 1-Min Backtest Package',
-          amount: 25000,
-          stage: 'Quote Shared',
-          paymentStatus: 'Quote Only',
-          quoteUrl: '/billing/Stratexa_Quote_STX-2611-104_Srinivasan.pdf',
-          invoiceUrl: ''
-        },
-        {
-          id: 'b-105',
-          ref: 'STX-2611-105',
-          date: '2026-11-27',
-          customer: 'Mr. Srinivasan',
-          scope: 'Monthly Managed Cloud Server (3 Users) & Platform Support',
-          amount: 12000,
-          stage: 'Quote Shared',
-          paymentStatus: 'Quote Only',
-          quoteUrl: '/billing/Stratexa_Quote_STX-2611-105_Srinivasan_Monthly.pdf',
-          invoiceUrl: ''
-        }
-      ],
-      expenses: [
-        { id: 'e-1', date: '2026-11-01', category: 'Server Costs', desc: 'DigitalOcean BLR1 Droplets (Sandip / Krishna)', type: 'Recurring', amount: 1800 },
-        { id: 'e-2', date: '2026-11-05', category: 'Internet Charges', desc: 'High-Speed Fiber & Backup Broadband', type: 'Recurring', amount: 1200 },
-        { id: 'e-3', date: '2026-11-10', category: 'Domain Charges', desc: 'stratexa.in Domain & Cloudflare DNS', type: 'One-Time', amount: 999 },
-        { id: 'e-4', date: '2026-11-15', category: 'Software & APIs', desc: 'Market Data & Cloud Tooling', type: 'Recurring', amount: 1500 }
-      ],
-      leads: [
-        {
-          id: 'l-1',
-          name: 'Sandip Chandrakant',
-          contact: '+91 99252 09747',
-          broker: 'Shoonya (FN246011)',
-          infra: '139.59.43.98 · sandip.stratexa.in',
-          stage: 'Active Client',
-          value: '₹1,00,000 Capital · ₹7,498 Billed',
-          notes: '10AM: LIVE / 920: PAPER'
-        },
-        {
-          id: 'l-2',
-          name: 'Krishna Mohan (Krishnakumar G)',
-          contact: '+91 97501 77185',
-          broker: 'Fyers / Shoonya (FN234755)',
-          infra: '139.59.75.68 · krishna.stratexa.in',
-          stage: 'Active Client',
-          value: '₹17,593 Capital · ₹6,999 Billed',
-          notes: 'LIVE EXECUTION'
-        },
-        {
-          id: 'l-3',
-          name: 'Mohan Kumar',
-          contact: 'FA286644',
-          broker: 'Shoonya (FA286644)',
-          infra: '139.59.43.98:8001 · mohan.stratexa.in',
-          stage: 'Active Client',
-          value: '₹1,50,000 Capital',
-          notes: 'PAPER SIMULATION'
-        },
-        {
-          id: 'l-4',
-          name: 'Mr. Srinivasan',
-          contact: 'Pending Contact Details',
-          broker: 'Multi-User Desk (3 Users)',
-          infra: 'Proposed Hub + 3 Static IPs',
-          stage: 'Quote Sent',
-          value: '₹25,000 Setup + ₹12,000/mo',
-          notes: 'Quotes STX-2611-104 & STX-2611-105 shared on 27-Nov-2026'
-        }
-      ]
-    };
+    // No seeded client/billing data in source. Internal records belong in
+    // the OVH backend/private store, never in this static file.
+    const SEED_DATA = { billing: [], expenses: [], leads: [] };
 
     let state = loadState();
 

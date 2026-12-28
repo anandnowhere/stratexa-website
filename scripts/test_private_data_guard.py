@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Unit tests for the private-data guard. Run: python3 -m unittest discover -s scripts -p 'test_*.py'"""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from private_data_guard import PLACEHOLDER, check_tree, prepare_public, redact_summary
+
+SUMMARY = {"strategies": [{
+    "id": "strat_2", "code": "APEX",
+    "monthly_returns": [{"ym": "2026-11", "pnl": 1}, {"ym": "2026-12", "pnl": 2}],
+    "equity_curve": [["2026-01-01", 1]], "drawdown_curve": [["2026-01-01", -1]],
+    "locked_preview": [{"month": "2026-11"}], "recent_sessions": [{}, {}, {}, {}],
+    "pdf_url": "/reports/x.pdf",
+}]}
+
+
+class RedactTest(unittest.TestCase):
+    def test_current_month_only(self):
+        out = redact_summary(SUMMARY, "2026-12")
+        strat = out["strategies"][0]
+        self.assertEqual([r["ym"] for r in strat["monthly_returns"]], ["2026-12"])
+        self.assertEqual(strat["locked_months_count"], 1)
+        self.assertEqual(strat["equity_curve"], [])
+        self.assertEqual(strat["drawdown_curve"], [])
+        self.assertEqual(len(strat["recent_sessions"]), 3)
+        self.assertNotIn("pdf_url", strat)
+
+
+class CheckTest(unittest.TestCase):
+    def _tree(self, files):
+        tmp = tempfile.TemporaryDirectory()
+        root = Path(tmp.name)
+        for rel, content in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        self.addCleanup(tmp.cleanup)
+        return root
+
+    def test_locked_month_fails(self):
+        root = self._tree({"portal_summary.json": json.dumps(SUMMARY)})
+        problems = check_tree(root, "2026-12")
+        self.assertTrue(any("locked months" in p for p in problems), problems)
+        self.assertTrue(any("equity_curve" in p for p in problems), problems)
+
+    def test_redacted_passes(self):
+        root = self._tree({"portal_summary.json": json.dumps(redact_summary(SUMMARY, "2026-12"))})
+        self.assertEqual(check_tree(root, "2026-12"), [])
+
+    def test_private_paths_and_placeholder(self):
+        root = self._tree({"reports/x.csv": "date,pnl\n2026-01-01,1\n",
+                           "portal_history/strat_2.json": PLACEHOLDER})
+        problems = check_tree(root, "2026-12")
+        self.assertEqual(len(problems), 1, problems)  # placeholder allowed
+        strict = check_tree(root, "2026-12", strict=True)
+        self.assertEqual(len(strict), 2, strict)
+
+    def test_prepare_public(self):
+        root = self._tree({
+            "public/portal_summary.json": json.dumps(SUMMARY),
+            "public/portal_history/strat_2.json": "{}",
+            "public/reports/x.csv": "a,b",
+            "public/downloads/model.xlsx": "x",
+            "public/downloads/index.html": "redirect",
+            "public/billing/invoice.pdf": "x",
+            "business-ops.html": "ops",
+        })
+        prepare_public(root, "2026-12")
+        self.assertFalse((root / "public/portal_history").exists())
+        self.assertFalse((root / "public/reports").exists())
+        self.assertFalse((root / "public/billing").exists())
+        self.assertFalse((root / "business-ops.html").exists())
+        self.assertTrue((root / "public/downloads/index.html").exists())
+        data = json.loads((root / "public/portal_summary.json").read_text())
+        self.assertEqual([r["ym"] for r in data["strategies"][0]["monthly_returns"]], ["2026-12"])
+
+
+if __name__ == "__main__":
+    unittest.main()

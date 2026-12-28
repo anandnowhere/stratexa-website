@@ -1,0 +1,50 @@
+# Stratexa customer API — separate Nginx server block for api.stratexa.in.
+#
+# Install as /etc/nginx/sites-available/api.stratexa.in and symlink into
+# sites-enabled. Do NOT edit or replace the existing default site
+# (anand.stratexa.in -> 127.0.0.1:8000, anand_dashboard.service), and do not
+# stop/modify any anand_* service. This API is a separate systemd service
+# (stratexa-api) with its own venv, bound to 127.0.0.1:8010.
+#
+# TLS: issue with Let's Encrypt/Certbot while the api DNS record is
+# DNS-only (grey cloud), then verify staging directly. See DEPLOY_OVH.md.
+# This file is the final HTTPS state; Certbot's --nginx installer can
+# generate equivalent ssl_certificate lines from an HTTP-only block.
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name api.stratexa.in;
+
+    ssl_certificate /etc/letsencrypt/live/api.stratexa.in/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.stratexa.in/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 1m;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+
+    location / {
+        proxy_pass http://127.0.0.1:8010;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+        # API responses and webhooks must never be cached by a proxy/CDN.
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+        add_header Cache-Control "no-store" always;
+    }
+}
+
+server {
+    listen 80;
+    server_name api.stratexa.in;
+    # Certbot HTTP-01 challenges are handled by certbot --nginx during
+    # issuance; after issuance everything redirects to HTTPS.
+    return 301 https://$host$request_uri;
+}
