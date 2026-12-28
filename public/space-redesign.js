@@ -119,24 +119,7 @@
    if(location.pathname.endsWith('pricing.html')){
      const main=document.querySelector('main');
      if(main){const wrap=document.createElement('div');wrap.className='container';
-       wrap.innerHTML=`<section class="sx-conv" id="sxCalc"><span class="sx-kicker">Total cost</span><h2>Estimate your first month</h2>
-       <p>Published prices only. Broker charges, taxes/GST (if applicable) and trading capital are excluded — capital &amp; margin are confirmed before subscription.</p>
-       <div class="sx-calc-grid">
-        <label>Marketplace strategy license<select id="sxCalcLicense"><option value="2500">Loading strategies…</option></select></label>
-        <label class="sx-check"><input type="checkbox" id="sxCalcSetup" checked> Strategy setup (pre-built/custom from ${money(5000)}, one-time)</label>
-        <label class="sx-check"><input type="checkbox" id="sxCalcOnboard" checked> Onboarding (${money(999)}, one-time)</label>
-        <label class="sx-check"><input type="checkbox" id="sxCalcVps" checked> VPS + static-IP first slot (${money(1500)}/month)</label>
-        <label class="sx-check"><input type="checkbox" id="sxCalcCare" checked> Pro Care (${money(1499)}/month)</label>
-       </div>
-       <div class="sx-calc-totals"><div><span>First month estimate</span><strong id="sxCalcFirst">—</strong></div><div><span>Then monthly</span><strong id="sxCalcMonthly">—</strong></div></div>
-       <p class="sx-conv-note">Estimate only, using the published prices above. Custom complexity, extra strategies (+${money(500)} slot) and paper mode (${money(1000)}) can change the total and are confirmed before payment.</p></section>`+timelineHTML();
-       main.appendChild(wrap);
-       const upd=()=>{const lic=+document.getElementById('sxCalcLicense').value||0;
-         const monthly=lic+(document.getElementById('sxCalcVps').checked?1500:0)+(document.getElementById('sxCalcCare').checked?1499:0);
-         const first=monthly+(document.getElementById('sxCalcSetup').checked?5000:0)+(document.getElementById('sxCalcOnboard').checked?999:0);
-         document.getElementById('sxCalcFirst').textContent=money(first);
-         document.getElementById('sxCalcMonthly').textContent=money(monthly)+'/month';};
-       wrap.addEventListener('change',upd);wrap.dataset.upd='1';window.__sxCalcUpd=upd;upd();}
+       wrap.innerHTML=timelineHTML();main.appendChild(wrap);}
    }
    fetch('/portal_summary.json',{cache:'no-store'}).then(r=>r.json()).then(data=>{
      const list=data.strategies||[];
@@ -183,21 +166,23 @@
    if(main){bar=document.createElement('div');bar.className='sx-livebar';
      bar.innerHTML=`<div class="sx-livebar-inner">
        <div class="sx-livebar-row"><span class="sx-standby-dot"></span><strong class="sx-standby" id="sxStandby">STANDBY</strong><span class="sx-dim" id="sxSessionNote">Checking market session…</span><span class="sx-mono sx-clock" id="sxLiveClock">${clock()}</span>
-       <span class="sx-livebar-total">Today · <span id="sxStratCount">19</span> strategies <strong class="sx-mono" id="sxTotalMtm">—</strong></span></div>
-       <div class="sx-livebar-row sx-livebar-sub"><span class="sx-feed-note" id="sxFeedNote">Live positions feed connecting</span></div>
+       <span class="sx-livebar-total sx-aggregate">All <span id="sxStratCount">19</span> strategies today <strong class="sx-mono" id="sxTotalMtm">—</strong></span></div>
+       <div class="sx-livebar-row sx-livebar-sub"><span class="sx-top-performers" id="sxTopPerformers">Top today: awaiting feed</span><span class="sx-feed-note" id="sxFeedNote">Live positions feed connecting</span></div>
      </div>`;
      main.prepend(bar);
      setInterval(()=>{const c=document.getElementById('sxLiveClock');if(c)c.textContent=clock();
        const pc=document.getElementById('sxPanelClock');if(pc)pc.textContent=clock();},1000);
    }
    const panel=document.querySelector('.chart-card-wrapper,.chart-card');
-   let featured=[];
+   let featured=[];let codeById={};
    function renderPanel(){
      if(!panel||!featured.length)return;
      const totals=window.__sxLiveTotals||{};
      panel.classList.add('sx-market-panel');
-     panel.innerHTML=`<div class="sx-panel-head"><span class="sx-panel-dot"></span><h3>Strategy marketplace</h3><span class="sx-mono sx-panel-clock" id="sxPanelClock">${clock()}</span></div>`+
-       featured.map(s=>{const has=Object.prototype.hasOwnProperty.call(totals,s.id);const v=has?Number(totals[s.id]):null;
+     const rankedIds=Object.keys(totals).sort((a,b)=>Number(totals[b])-Number(totals[a]));
+     const rows=rankedIds.length?rankedIds.slice(0,5).map(id=>featured.find(x=>x.id===id)||{id,code:codeById[id]||id,name:'',has_csv:true}).filter(Boolean):featured;
+     panel.innerHTML=`<div class="sx-panel-head"><span class="sx-panel-dot"></span><h3>Strategy marketplace${rankedIds.length?' · top today':''}</h3><span class="sx-mono sx-panel-clock" id="sxPanelClock">${clock()}</span></div>`+
+       rows.map(s=>{const has=Object.prototype.hasOwnProperty.call(totals,s.id);const v=has?Number(totals[s.id]):null;
          return `<a class="sx-market-row" href="/portal.html?strategy=${encodeURIComponent(s.id)}"><span class="sx-row-main"><strong>${s.code}</strong><small>${s.name||''}</small></span><span class="sx-row-mtm ${v===null?'':v>=0?'sx-pos':'sx-neg'}">${v===null?(s.has_csv?'Awaiting':'Paper'):fmt(v)}</span></a>`}).join('')+
        `<a class="sx-panel-open" href="/portal.html">Open the Live Marketplace <span aria-hidden="true">→</span></a>
         <p class="sx-panel-foot">Gross basis (0 brokerage, 0 slippage, 0 taxes) · past performance ≠ future returns</p>`;
@@ -212,6 +197,10 @@
      if(total&&vals.length){const sum=vals.reduce((a,b)=>a+b,0);total.textContent=fmt(sum);total.className='sx-mono '+(sum>=0?'sx-pos':'sx-neg');}
      const feed=document.getElementById('sxFeedNote');
      if(feed&&window.__sxLivePayload)feed.textContent='Live positions feed connected';
+     const topEl=document.getElementById('sxTopPerformers');
+     if(topEl){const ranked=Object.entries(totals).map(([id,v])=>[codeById[id]||id,Number(v)]).sort((a,b)=>b[1]-a[1]).slice(0,3);
+       if(ranked.length){topEl.innerHTML='Top today: '+ranked.map(([c,v])=>`<strong>${c}</strong> <span class="${v>=0?'sx-pos':'sx-neg'}">${fmt(v)}</span>`).join(' · ');
+         topEl.dataset.pill=ranked[0][0]+' '+fmt(ranked[0][1]);}}
      renderPanel();
    }
    function renderFeatured(list){
@@ -259,7 +248,8 @@
 
    fetch('/portal_summary.json',{cache:'no-store'}).then(r=>r.json()).then(data=>{
      const list=(data.strategies||[]).filter(s=>s&&s.code);
-     featured=list.slice(0,5);
+     featured=list.slice(0,5);codeById={};list.forEach(x=>codeById[x.id]=x.code);
+     window.__sxCodeById=codeById;
      const count=document.getElementById('sxStratCount');if(count)count.textContent=list.length;
      renderPanel();renderLiveBar();renderFeatured(list);
      const sel=document.getElementById('sxCalcLicense');
@@ -273,4 +263,186 @@
      if(f&&!window.__sxLivePayload)f.textContent='Live positions feed reconnecting';},12000);
    renderLiveBar();
  }
+})();
+/* Ten-fixes pass: estimator, pricing scenarios, brokers, consultation, LiveBar pill */
+(function(){
+ const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+ const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ /* 8. Book Free Consultation -> form section, offset + focus */
+ function goConsultation(prefill){
+   const form=document.getElementById('consultation-form');
+   if(!form){location.href='/#consultation';return;}
+   if(prefill){const m=document.getElementById('form-message');if(m&&!m.value)m.value=prefill;}
+   const card=form.closest('.consultation-form-card')||form;
+   const y=card.getBoundingClientRect().top+window.scrollY-118;
+   window.scrollTo({top:y,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+   history.replaceState(null,'','#consultation');
+   setTimeout(()=>{const f=document.getElementById('form-name');if(f)f.focus({preventScroll:true});},650);
+ }
+ document.addEventListener('click',e=>{
+   const a=e.target.closest('a[href]');if(!a)return;
+   let u;try{u=new URL(a.href,location.href)}catch{return}
+   if(u.hash==='#consultation'&&(u.pathname==='/'||u.pathname===location.pathname)){
+     e.preventDefault();goConsultation(a.dataset.prefill||'');
+   }
+ });
+ if(location.hash==='#consultation')setTimeout(()=>goConsultation(''),350);
+ /* 9. Consultation / WhatsApp compact professional */
+ (function(){
+   const sec=document.getElementById('consultation');if(!sec)return;
+   sec.classList.add('sx-consult');
+   sec.querySelectorAll('.contact-item').forEach(item=>{
+     if(/call us/i.test(item.textContent)){
+       item.innerHTML='<i class="fa-brands fa-whatsapp"></i><div><h5>Connect via WhatsApp</h5><a href="https://wa.me/919150087233?text=Hi%20Stratexa%2C%20I%20would%20like%20to%20book%20a%20free%20strategy%20consultation." target="_blank" rel="noopener">+91 91500 87233 · Chat now</a></div>';
+     }
+   });
+   const head=sec.querySelector('.whatsapp-booking-header');
+   if(head)head.textContent='Connect via WhatsApp';
+   const label=sec.querySelector('.qr-label-large');
+   if(label)label.innerHTML='<span>Scan to chat on WhatsApp</span><span>Open your camera or WhatsApp to scan</span>';
+ })();
+ /* 1+2. Estimator rebuild: grouped full list, aligned panel, breakdown */
+ const PREBUILT=['Supertrend Strategy — Trend-Following','9:20 AM Short Straddle / Strangle — Theta Decay','ADX Slope & Momentum Strategy','Server-Side Stop Loss & Target Engine','Opening Range Breakout (ORB 15/30 Min)','Call-Only Systematic Sell Strategy','Multi-EMA Trend Rider (9/21/50 EMA)'];
+ const BYOS=[['Custom Simple — Single Indicator / Webhook',5000,'₹5,000'],['Custom Medium — Multi-Indicator / Trailing SL',8000,'₹8,000–₹10,000'],['Custom Advanced — Multi-Leg Options & Hedging',12000,'₹12,000–₹15,000+'],['Custom Institutional — Portfolio Router & Mirroring',15000,'₹15,000+']];
+ document.querySelectorAll('.calculator-card').forEach(card=>{
+   card.classList.add('sx-estimator');
+   card.innerHTML=`
+   <div class="calculator-inputs">
+     <div class="calc-group"><label for="sxEstStrategy"><span>Strategy</span><i class="fa-solid fa-code"></i></label>
+       <select id="sxEstStrategy" class="calc-select">
+         <optgroup label="Live Marketplace — monthly license" id="sxEstMarket"><option value="">Loading marketplace strategies…</option></optgroup>
+         <optgroup label="Pre-built templates — one-time setup">${PREBUILT.map(n=>`<option data-kind="prebuilt" data-setup="5000" data-license="0" value="${esc(n)}">${esc(n)} · ${money(5000)} setup</option>`).join('')}</optgroup>
+         <optgroup label="Bring Your Own Strategy — custom">${BYOS.map(([n,v,l])=>`<option data-kind="byos" data-setup="${v}" data-license="0" value="${esc(n)}">${esc(n)} · ${l}</option>`).join('')}</optgroup>
+       </select><p class="sx-est-hint" id="sxEstKind">Pre-built template · one-time setup · 100% code ownership</p></div>
+     <div class="calc-group"><label for="sxEstMarketSel"><span>Target Market &amp; Horizon</span><i class="fa-solid fa-chart-line"></i></label>
+       <select id="sxEstMarketSel" class="calc-select"><option>Indian Equities / F&amp;O — Intraday</option><option>Indian Equities / F&amp;O — Positional / Swing</option><option>24x7 Cryptocurrency</option><option>Currency Derivatives &amp; Multi-Asset</option></select></div>
+     <div class="calc-group"><label for="sxEstBrokers"><span>Broker Accounts</span><i class="fa-solid fa-plug"></i></label>
+       <select id="sxEstBrokers" class="calc-select"><option value="1">Single broker account</option><option value="2">2 broker accounts · +${money(2000)} one-time</option><option value="3">3+ broker accounts · +${money(4000)} one-time</option></select></div>
+     <div class="calc-group"><label for="sxEstHosting"><span>Deployment &amp; Hosting</span><i class="fa-solid fa-server"></i></label>
+       <select id="sxEstHosting" class="calc-select">
+         <option value="managed" selected>Stratexa managed server · Recommended</option>
+         <option value="assisted">Assisted setup on your PC / self-hosted</option>
+         <option value="local">Run locally on your PC</option>
+       </select><p class="sx-est-hint" id="sxEstHostingHint"></p></div>
+   </div>
+   <div class="calculator-results">
+     <div class="result-box-hero sx-est-result">
+       <div class="result-label">Estimated Total First-Month Investment</div>
+       <div class="result-cost-val" id="sxEstFirst">—</div>
+       <div class="sx-est-monthly">Then <strong id="sxEstMonthly">—</strong> / month</div>
+       <ul class="sx-est-breakdown" id="sxEstBreakdown"></ul>
+       <p class="sx-est-note" id="sxEstNote"></p>
+     </div>
+     <div class="calc-actions">
+       <a href="#" id="sxEstWa" target="_blank" rel="noopener" class="btn btn-primary btn-block"><i class="fa-brands fa-whatsapp"></i> Send Spec via WhatsApp</a>
+       <a href="/#consultation" id="sxEstConsult" class="btn btn-secondary btn-block"><i class="fa-solid fa-calendar-check"></i> Book Free Consultation for This Spec</a>
+     </div>
+   </div>`;
+   const $=id=>card.querySelector('#'+id);
+   function calc(){
+     const opt=$('sxEstStrategy').selectedOptions[0];if(!opt)return;
+     const kind=opt.dataset.kind||'prebuilt',setup=+opt.dataset.setup||0,license=+opt.dataset.license||0;
+     const brokers=+$('sxEstBrokers').value||1,extraBroker=brokers>1?(brokers-1)*2000:0;
+     const hosting=$('sxEstHosting').value;
+     const onboarding=hosting==='local'?0:999;
+     const vps=(kind==='marketplace'&&hosting==='managed')?1500:0;
+     const care=hosting==='managed'?1499:0;
+     const monthly=license+vps+care;
+     const first=setup+license+onboarding+vps+care+extraBroker;
+     $('sxEstFirst').textContent=money(first);
+     $('sxEstMonthly').textContent=money(monthly);
+     const lines=[];
+     if(setup)lines.push([kind==='byos'?'Custom strategy setup (from)':'Pre-built setup',money(setup)+' one-time']);
+     if(license)lines.push(['Marketplace license',money(license)+'/month']);
+     if(onboarding)lines.push(['Onboarding',money(onboarding)+' one-time']);
+     if(vps)lines.push(['VPS + static IP slot',money(vps)+'/month']);
+     if(care)lines.push(['Pro Care (managed hosting & monitoring)',money(care)+'/month']);
+     if(extraBroker)lines.push(['Extra broker accounts',money(extraBroker)+' one-time']);
+     if(!lines.length)lines.push(['Local run','₹0']);
+     $('sxEstBreakdown').innerHTML=lines.map(([a,b])=>`<li><span>${a}</span><strong>${b}</strong></li>`).join('');
+     $('sxEstKind').textContent=kind==='marketplace'?'Live Marketplace · monthly license · no code ownership (licensed strategy)':
+       kind==='byos'?'Bring Your Own Strategy · custom build · 100% code ownership · final quote after consultation':
+       'Pre-built template · one-time setup · 100% code ownership';
+     $('sxEstHostingHint').textContent=hosting==='managed'?(kind==='marketplace'?'Onboarding ₹999 + VPS/static IP ₹1,500/mo + Pro Care ₹1,499/mo':'Onboarding ₹999 + Pro Care ₹1,499/mo (managed server included)'):
+       hosting==='assisted'?'Onboarding ₹999 one-time · no monthly care':'Free · you run the source code yourself';
+     $('sxEstNote').textContent='Published prices only. Broker charges, taxes/GST (if applicable) and trading capital excluded; capital & margin confirmed before subscription.';
+     const spec=`Hi Stratexa, I estimated my deployment cost:\n• Strategy: ${opt.textContent.trim()}\n• Market: ${$('sxEstMarketSel').value}\n• Brokers: ${brokers}\n• Hosting: ${$('sxEstHosting').selectedOptions[0].textContent.trim()}\n• First month: ${money(first)} · Then ${money(monthly)}/month\nI'd like to discuss and get started!`;
+     $('sxEstWa').href='https://wa.me/919150087233?text='+encodeURIComponent(spec);
+     $('sxEstConsult').dataset.prefill=`[Spec Estimate] ${opt.value} | First month ${money(first)}, then ${money(monthly)}/month.`;
+   }
+   card.addEventListener('change',calc);
+   // default to first pre-built (marketplace loads async)
+   const pre=card.querySelector('optgroup[label^="Pre-built"] option');if(pre)pre.selected=true;
+   calc();
+   fetch('/portal_summary.json',{cache:'no-store'}).then(r=>r.json()).then(data=>{
+     const list=data.strategies||[];const g=$('sxEstMarket');if(!g)return;
+     g.innerHTML=list.map(s=>`<option data-kind="marketplace" data-setup="0" data-license="${s.monthly_license||0}" value="${esc(s.code)} — ${esc(s.name)}">${esc(s.code)} — ${esc(s.name)} · ${money(s.monthly_license)}/month</option>`).join('');
+     calc();
+   }).catch(()=>{const g=$('sxEstMarket');if(g)g.innerHTML='<option value="">Marketplace list unavailable — see Live Marketplace</option>';});
+ });
+ /* 4. Pricing scenarios */
+ if(location.pathname.endsWith('pricing.html')){
+   const main=document.querySelector('main');
+   if(main&&!document.getElementById('sxScenarios')){
+     const sec=document.createElement('section');sec.id='sxScenarios';sec.className='sx-scenarios';
+     const card=(kicker,title,first,monthly,rows,cta,href)=>`<article class="sx-scenario-card"><span class="sx-kicker">${kicker}</span><h3>${title}</h3>
+       <div class="sx-scenario-totals"><div><span>First month from</span><strong>${first}</strong></div><div><span>Then monthly</span><strong>${monthly}</strong></div></div>
+       <ul>${rows.map(r=>`<li>${r}</li>`).join('')}</ul><a class="btn btn-secondary btn-block" href="${href}">${cta}</a></article>`;
+     sec.innerHTML=`<div class="container"><span class="sx-kicker">Three ways to run a strategy</span><h2>Pick your scenario</h2>
+     <p class="sx-scenario-sub">Published prices only. Broker charges, taxes/GST (if applicable) and trading capital are excluded everywhere; capital &amp; margin are confirmed before subscription.</p>
+     <div class="sx-scenario-grid">
+     ${card('Monthly license','Marketplace subscription','₹4,997','from ₹3,999/mo',
+       ['Strategy license <b>₹1,000–₹2,500/mo</b> (per strategy)','Onboarding <b>₹999</b> one-time','VPS + static IP slot <b>₹1,500/mo</b>','Pro Care <b>₹1,499/mo</b>','Licensed strategy — <b>no code ownership</b>','Included: live dashboard, square-off control, ₹99 history unlock credited per portal terms','Excluded: broker charges, capital, taxes/GST if applicable'],
+       'Browse Live Marketplace →','/portal.html')}
+     ${card('One-time setup','Pre-built template','₹7,498','₹1,499/mo',
+       ['Template setup <b>₹5,000</b> flat, one-time','Onboarding <b>₹999</b> one-time','Managed server + Pro Care <b>₹1,499/mo</b> (cancel anytime)','No monthly license','<b>100% code ownership</b> · mutual NDA','Included: backtest validation, broker API setup, paper test','Excluded: broker charges, capital, taxes/GST if applicable'],
+       'See Pre-built & Custom →','/strategies.html')}
+     ${card('Bring your own','Custom strategy','from ₹7,498','₹1,499/mo',
+       ['Custom build <b>from ₹5,000</b> (Simple) · Medium ₹8,000–₹10,000 · Advanced ₹12,000–₹15,000+','Onboarding <b>₹999</b> one-time','Managed server + Pro Care <b>₹1,499/mo</b> (cancel anytime)','Extra broker accounts +₹2,000 each, one-time','<b>100% code ownership</b> · mutual NDA · zero profit share','Included: fixed-milestone quote before code, paper test, deployment','Excluded: broker charges, capital, taxes/GST if applicable'],
+       'Book Free Consultation →','/#consultation')}
+     </div></div>`;
+     const hero=main.querySelector('.pricing-hero');
+     if(hero&&hero.nextSibling)main.insertBefore(sec,hero.nextSibling);else main.prepend(sec);
+   }
+ }
+ /* Brokers & platforms (popularity order, approx. NSE active clients) */
+ const BROKERS=[['Groww','API available'],['Angel One','API available'],['Zerodha','API available'],['ICICI Direct','API available'],['Upstox','API available'],['Kotak Neo','API available'],['HDFC Sky','API available'],['Dhan','API available'],['SBI Securities','On request'],['Motilal Oswal','API available'],['Sharekhan','On request'],['IIFL Securities','API available'],['5paisa','API available'],['Paytm Money','API available'],['Axis Direct','On request'],['Geojit','On request'],['Fyers','API available'],['Alice Blue','API available'],['Shoonya by Finvasia','API available'],['SMC','On request'],['Anand Rathi','On request'],['Choice','API available'],['Zebu','On request'],['Tradejini','On request'],['Firstock','API available'],['Flattrade','API available'],['mStock','On request'],['Rupeezy','On request'],['Jainam','On request']];
+ if(location.pathname==='/'||location.pathname.endsWith('strategies.html')){
+   const main=document.querySelector('main');
+   if(main&&!document.getElementById('sxBrokers')){
+     const sec=document.createElement('section');sec.id='sxBrokers';sec.className='sx-brokers';
+     sec.innerHTML=`<div class="container"><span class="sx-kicker">Supported brokers &amp; platforms</span>
+     <h2>Connect your existing broker account</h2>
+     <p class="sx-scenario-sub">Listed roughly by popularity (NSE active clients). Connect via broker API where available; API access, static IP and charges depend on broker. Broker names are shown for compatibility only — no official partnership or endorsement is claimed.</p>
+     <div class="sx-broker-grid">${BROKERS.map(([n,l],i)=>`<div class="sx-broker-chip"><span class="sx-broker-rank">${i+1}</span><strong>${n}</strong><small class="${l==='API available'?'sx-api-yes':'sx-api-req'}">${l}</small></div>`).join('')}</div>
+     <p class="sx-est-note">Don’t see your broker? Ask on WhatsApp — if it offers an API or webhook, we can usually automate it.</p></div>`;
+     const anchor=document.getElementById('roi-calculator')||document.getElementById('consultation');
+     if(anchor)main.insertBefore(sec,anchor);else main.appendChild(sec);
+   }
+ }
+ /* 10. LiveBar collapses to side pill on scroll */
+ (function(){
+   const bar=document.querySelector('.sx-livebar');if(!bar)return;
+   const pill=document.createElement('button');pill.type='button';pill.className='sx-livebar-pill';pill.setAttribute('aria-label','Expand live market summary');
+   pill.innerHTML='<span class="sx-standby-dot"></span><span id="sxPillText">Live summary</span>';
+   document.body.appendChild(pill);
+   const sync=()=>{
+     const top=document.getElementById('sxTopPerformers');
+     const total=document.getElementById('sxTotalMtm');
+     const status=document.getElementById('sxStandby');
+     const t=document.getElementById('sxPillText');
+     if(t)t.textContent=`${status?status.textContent:''} · ${top&&top.dataset.pill?top.dataset.pill:''} ${total?'· All '+total.textContent:''}`.trim();
+   };
+   setInterval(sync,2000);sync();
+   let ticking=false;
+   const onScroll=()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;
+     const collapsed=window.scrollY>460;
+     document.body.classList.toggle('sx-livebar-collapsed',collapsed);
+     if(collapsed)sync();});};
+   window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+   pill.addEventListener('click',()=>{
+     document.body.classList.remove('sx-livebar-collapsed');
+     window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+   });
+ })();
 })();

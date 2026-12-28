@@ -76,6 +76,11 @@ def test_webhook_signature_idempotency_and_grant(client, settings):
 
 def test_unlock_verify_not_configured_and_leads(client):
     register(client)
+    # Phone verification gate comes before Razorpay configuration
+    assert client.post("/payments/unlock-order", json={"strategy_id": "strat_2"}).status_code == 403
+    code=client.post("/customer/phone/start",json={"phone":"+919999999999"}).json()["code"]
+    client.post("/admin/phone-verifications/confirm",headers={"X-Admin-Key":"test-admin-key"},
+                json={"customer_email":"a@example.com","code":code})
     assert client.post("/payments/unlock-order", json={"strategy_id": "strat_2"}).status_code == 503
     assert client.post("/payments/unlock-verify",
         json={"strategy_id": "strat_2", "razorpay_payment_id": "pay_fake123"}).status_code == 503
@@ -163,3 +168,38 @@ def test_register_with_chosen_username_and_phone(client):
     assert r.json()["customer"]["username"] == "new_trader"
     client.post("/auth/logout")
     assert client.post("/auth/login", json={"identifier": "new_trader", "password": "correct horse battery"}).status_code == 200
+    assert r.json()["customer"]["phone_verification_required"] is True
+
+def test_phone_mandatory_and_whatsapp_pending_flow(client):
+    # No phone -> cannot register
+    r=client.post("/auth/register",json={"name":"No Phone","email":"np@example.com","password":"correct horse battery"})
+    assert r.status_code==422
+    register(client,"phone@example.com")
+    me=client.get("/auth/me").json()
+    assert me["phone_verification_required"] is True and me["phone_verified"] is False
+    # Purchase blocked while unverified (before Razorpay config check)
+    assert client.post("/payments/unlock-order",json={"strategy_id":"strat_2"}).status_code==403
+    start=client.post("/customer/phone/start",json={"phone":"9999999999"})
+    assert start.status_code==200, start.text
+    body=start.json(); assert body["status"]=="pending" and len(body["code"])==6
+    assert "wa.me/919150087233" in body["whatsapp_url"] and "No OTP has been sent" in body["message"]
+    assert client.get("/customer/phone/status").json()["phone_verification_status"]=="pending"
+    h={"X-Admin-Key":"test-admin-key"}
+    assert client.post("/admin/phone-verifications/confirm",headers=h,
+        json={"customer_email":"phone@example.com","code":"000000" if body["code"]!="000000" else "111111"}).status_code==400
+    ok=client.post("/admin/phone-verifications/confirm",headers=h,
+        json={"customer_email":"phone@example.com","code":body["code"]})
+    assert ok.status_code==200 and ok.json()["customer"]["phone_verified"] is True
+    assert client.get("/auth/me").json()["phone_verification_required"] is False
+
+def test_google_new_account_phone_incomplete(client, settings, monkeypatch):
+    settings2=settings.__class__(**{**settings.__dict__,"google_client_id":"client-123"})
+    from fastapi.testclient import TestClient
+    async def fake_verify(s, credential): return {"sub":"g9","email":"g9@example.com","name":"G9"}
+    monkeypatch.setattr(main_mod,"verify_google_id_token",fake_verify)
+    with TestClient(main_mod.create_app(settings2)) as c:
+        r=c.post("/auth/google",json={"credential":"test-token-123"})
+        assert r.status_code==200
+        cust=r.json()["customer"]
+        assert cust["phone_verification_required"] is True and cust["phone_verified"] is False
+        assert c.get("/customer/dashboard").json()["profile"]["phone_verification_required"] is True

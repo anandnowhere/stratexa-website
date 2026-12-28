@@ -29,6 +29,6 @@ def client(settings):
     with TestClient(create_app(settings)) as c: yield c
 
 def register(client, email="a@example.com"):
-    r = client.post("/auth/register", json={"name": "A", "email": email, "password": "correct horse battery"})
+    r = client.post("/auth/register", json={"name": "A", "email": email, "password": "correct horse battery", "phone": "+919999999999"})
     assert r.status_code == 200, r.text
     return r

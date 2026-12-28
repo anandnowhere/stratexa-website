@@ -67,6 +67,19 @@ class Database:
                 self._conn.execute("ALTER TABLE customers ADD COLUMN username TEXT")
             if "phone" not in cols:
                 self._conn.execute("ALTER TABLE customers ADD COLUMN phone TEXT DEFAULT ''")
+            # Phone verification (mandatory for new accounts; existing rows grandfathered)
+            if "phone_verification_status" not in cols:
+                self._conn.execute("ALTER TABLE customers ADD COLUMN phone_verification_status TEXT DEFAULT 'unverified'")
+                # Accounts that existed before this migration keep portal/dashboard access;
+                # they are prompted to verify but not locked out.
+                self._conn.execute("UPDATE customers SET phone_verification_status='grandfathered'")
+            if "phone_verified_at" not in cols:
+                self._conn.execute("ALTER TABLE customers ADD COLUMN phone_verified_at TEXT")
+            self._conn.execute("""CREATE TABLE IF NOT EXISTS phone_verifications(
+             id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+             phone TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at TEXT NOT NULL,
+             attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, confirmed_at TEXT,
+             method TEXT NOT NULL DEFAULT 'whatsapp_manual')""")
             self._conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_username ON customers(username) WHERE username IS NOT NULL")
             self._conn.commit()
     @contextmanager

@@ -17,7 +17,7 @@
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261228h"></script>
+  <script defer src="/live-ticker.js?v=20261228i"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
@@ -47,7 +47,13 @@
     input{width:100%;min-width:0;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:1rem}
     .primary{width:100%;margin-top:20px;padding:15px;border:0;border-radius:12px;background:linear-gradient(180deg,#0aa873,#059669);color:#fff;font-weight:800;cursor:pointer;font-family:Outfit,sans-serif;font-size:1rem}.primary:disabled{opacity:.55;cursor:wait}
     .google{width:100%;margin-top:0;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-weight:700;cursor:pointer}.google:disabled{opacity:.55;cursor:not-allowed}
-    #googleBtn{display:flex;justify-content:center;width:100%}#googleBtn>div{width:100%!important}
+    #googleBtn{display:flex;justify-content:center;width:100%}#googleBtn>div{width:100%!important;display:flex!important;justify-content:center}
+    #googleBtn iframe{margin:0 auto!important;border-radius:12px!important}
+    .google{height:52px;display:flex;align-items:center;justify-content:center;gap:10px;font-family:Outfit,sans-serif;font-size:1rem;border-radius:12px}
+    .nav-menu .nav-link{text-decoration:none!important}
+    .sx-verify{border:1px solid color-mix(in srgb,var(--gr) 45%,transparent);background:rgba(5,150,105,.08);border-radius:14px;padding:18px;margin-bottom:16px}
+    .sx-verify h2{font-family:Outfit,sans-serif;margin:0 0 8px;font-size:1.25rem}
+    .sx-verify .code{font-family:"JetBrains Mono",monospace;font-size:1.8rem;letter-spacing:.25em;text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px;margin:14px 0;background:var(--card)}
     .sx-or{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:.82rem;margin:18px 0 4px}.sx-or::before,.sx-or::after{content:"";flex:1;height:1px;background:var(--line)}
     .sx-forgot{display:block;margin:12px 0 0;text-align:right;font-size:.9rem;font-weight:600;text-decoration:none}
     .msg{display:none;margin-top:16px;padding:12px;border-radius:10px;font-size:.92rem}.msg.show{display:block}.msg.err{background:rgba(244,63,94,.12);color:var(--bad)}.msg.ok{background:rgba(16,185,129,.13);color:var(--gr2)}
@@ -59,7 +65,7 @@
     .theme{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:700}
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261228h" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261228i" />
   </head>
 <body>
 <header class="navbar" id="main-header">
@@ -92,9 +98,9 @@
         <div class="sx-or">or continue with username / email</div>
         <form id="authForm">
           <div id="nameRow" class="hidden"><label for="name">Full name</label><input id="name" autocomplete="name"></div>
-          <div id="usernameRow" class="hidden"><label for="username">Choose a username</label><input id="username" autocomplete="username" minlength="3" maxlength="80" placeholder="e.g. krishna_trades"></div>
+          <div id="usernameRow" class="hidden"><label for="username">Choose a username</label><input id="username" autocomplete="username" minlength="3" maxlength="80" placeholder="your_username"></div>
           <label for="email" id="emailLabel">Username or email</label><input id="email" type="text" autocomplete="username" required>
-          <div id="phoneRow" class="hidden"><label for="phone">Phone (WhatsApp) <span style="font-weight:400">— optional</span></label><input id="phone" type="tel" autocomplete="tel" placeholder="+91 …"><p class="fine" style="margin-top:7px">No OTP is sent at signup. We verify this number on WhatsApp when you deploy a strategy.</p></div>
+          <div id="phoneRow" class="hidden"><label for="phone">Phone (WhatsApp) <span style="color:var(--bad)">*</span></label><input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210"><p class="fine" style="margin-top:7px">Required. After signup you’ll verify this number on WhatsApp — no OTP is sent to you.</p></div>
           <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required>
           <a class="sx-forgot" href="#" id="forgotLink">Forgot password?</a>
           <button class="primary" id="submitBtn" type="submit">Sign in</button>
@@ -121,7 +127,18 @@
       <button class="theme" id="logoutBtn" type="button">Sign out</button>
     </div>
     <div class="tabs" style="grid-template-columns:repeat(3,1fr)"><button class="active" type="button">My Strategies</button><button type="button" onclick="document.getElementById('reportsSection').scrollIntoView({behavior:'smooth'})">Reports &amp; Payments</button><button type="button" onclick="document.getElementById('profileSection').scrollIntoView({behavior:'smooth'})">Profile &amp; Security</button></div>
-    <div class="dash">
+    <div id="phoneVerify" class="sx-verify hidden">
+      <h2>Verify your WhatsApp number</h2>
+      <p class="lead" style="font-size:.95rem">Phone verification is required before dashboard purchases. We don’t send an OTP — you send us a code on WhatsApp from your number, and the Stratexa desk confirms it.</p>
+      <label for="verifyPhone">WhatsApp number</label><input id="verifyPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210">
+      <button class="primary" id="phoneStartBtn" type="button">Get verification code</button>
+      <div id="phoneCodeBox" class="hidden"><div class="code" id="phoneCode"></div>
+      <a class="primary" id="phoneWaBtn" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Send code via WhatsApp</a>
+      <p class="fine" id="phonePendingNote"></p>
+      <button class="google" id="phoneCheckBtn" type="button" style="margin-top:10px">I’ve sent it — check status</button></div>
+      <div class="msg" id="phoneMsg" role="status"></div>
+    </div>
+    <div class="dash" id="dashGrid">
       <section><h2>My Strategies</h2><p class="empty">Only strategies assigned to your account are shown. Live PnL, positions and LTPs stream in your authenticated customer portal during market hours.</p><div id="strategies" class="empty">Loading…</div><button class="primary" id="squareAll" type="button" style="background:#fb7185">Square Off All</button><div class="msg" id="dashMsg"></div></section>
       <section id="reportsSection"><h2>Reports &amp; Payments</h2><h3>Payments</h3><div id="payments" class="empty">Loading…</div><h3>Unlocked reports</h3><div id="unlocks" class="empty">Loading…</div></section>
       <section id="profileSection"><h2>Profile &amp; Security</h2><div id="profile" class="empty">Loading…</div><p class="empty">Use a unique password. Contact hello@stratexa.in to rotate credentials or update strategy assignment.</p></section>
@@ -134,7 +151,7 @@
   "use strict";
   const $=id=>document.getElementById(id);
   let mode="login";
-  function setMode(m){mode=m;const reg=m==="register";$("email").type=reg?"email":"text";$("email").autocomplete=reg?"email":"username";$("emailLabel").textContent=reg?"Email":"Username or email";$("tabLogin").classList.toggle("active",!reg);$("tabRegister").classList.toggle("active",reg);["nameRow","usernameRow","phoneRow"].forEach(id=>$(id).classList.toggle("hidden",!reg));$("forgotLink").classList.toggle("hidden",reg);$("submitBtn").textContent=reg?"Create account":"Sign in";$("password").autocomplete=reg?"new-password":"current-password";$("authForm").classList.remove("hidden");$("resetForm").classList.add("hidden")}
+  function setMode(m){mode=m;const reg=m==="register";$("email").type=reg?"email":"text";$("email").autocomplete=reg?"email":"username";$("emailLabel").textContent=reg?"Email":"Username or email";$("tabLogin").classList.toggle("active",!reg);$("tabRegister").classList.toggle("active",reg);["nameRow","usernameRow","phoneRow"].forEach(id=>$(id).classList.toggle("hidden",!reg));$("forgotLink").classList.toggle("hidden",reg);$("phone").required=reg;$("submitBtn").textContent=reg?"Create account":"Sign in";$("password").autocomplete=reg?"new-password":"current-password";$("authForm").classList.remove("hidden");$("resetForm").classList.add("hidden")}
   $("tabLogin").onclick=()=>setMode("login");$("tabRegister").onclick=()=>setMode("register");
   function show(text,ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"ok":"err")}
   function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -142,6 +159,10 @@
   async function loadDashboard(){
     const me=await window.StratexaCustomer.me();
     $("authView").classList.add("hidden");$("dashView").classList.remove("hidden");
+    const needsPhone=!!me.phone_verification_required;
+    $("phoneVerify").classList.toggle("hidden",!needsPhone);
+    $("dashGrid").classList.toggle("hidden",needsPhone);
+    if(needsPhone&&me.phone)$("verifyPhone").value=me.phone;
     $("dashUser").textContent=me?`Signed in as ${me.username||me.email}`:"Signed in";
     const d=await window.StratexaCustomer.dashboard().catch(()=>({}));
     const strategies=d.strategies||[];
@@ -154,6 +175,7 @@
   $("authForm").addEventListener("submit",async e=>{
     e.preventDefault();const btn=$("submitBtn");btn.disabled=true;
     try{
+      if(mode==="register"&&!$("phone").value.trim()){show("WhatsApp phone number is required to create an account.");btn.disabled=false;return}
       if(mode==="register")await window.StratexaCustomer.register($("name").value.trim(),$("email").value.trim(),$("password").value,$("username").value.trim(),$("phone").value.trim());
       else await window.StratexaCustomer.login($("email").value.trim(),$("password").value);
       show("Signed in.",true);await loadDashboard();
@@ -166,6 +188,18 @@
     try{await window.StratexaCustomer.requestPasswordReset($("resetEmail").value.trim());show("If an account exists for that email, a reset link is on its way. Check your inbox.",true)}
     catch(err){show(err.message||"Could not request a reset right now. Email hello@stratexa.in.")}
     finally{btn.disabled=false}});
+  function phoneShow(t,ok){const m=$("phoneMsg");m.textContent=t;m.className="msg show "+(ok?"ok":"err")}
+  $("phoneStartBtn").onclick=async()=>{const btn=$("phoneStartBtn");btn.disabled=true;
+    try{const r=await window.StratexaCustomer.phoneStart($("verifyPhone").value.trim());
+      if(r.phone_verified){phoneShow("Phone verified.",true);await loadDashboard();return}
+      $("phoneCode").textContent=r.code;$("phoneWaBtn").href=r.whatsapp_url;
+      $("phonePendingNote").textContent=r.message+" Status: pending confirmation.";
+      $("phoneCodeBox").classList.remove("hidden");phoneShow("Code ready — send it on WhatsApp from your number.",true);
+    }catch(err){phoneShow(err.message||"Could not start phone verification.")}finally{btn.disabled=false}};
+  $("phoneCheckBtn").onclick=async()=>{try{const r=await window.StratexaCustomer.phoneStatus();
+    if(r.phone_verified){phoneShow("Phone verified. Welcome!",true);await loadDashboard()}
+    else phoneShow("Still pending — the Stratexa desk confirms after receiving your WhatsApp code. Please wait a little and check again.");
+  }catch(err){phoneShow(err.message||"Could not check status.")}};
   $("squareAll").onclick=async()=>{if(!confirm("Square off ALL assigned strategy positions?"))return;if(!confirm("Final confirmation: submit square-off request now?"))return;try{const r=await window.StratexaCustomer.squareOff(null);alert(r.message||"Square-off submitted.")}catch(err){const urls=(err.data&&err.data.portal_urls)||[];alert((err.message||"Open your customer portal to confirm square-off.")+(urls.length?"\n"+urls.join("\n"):""));if(urls[0])window.open(urls[0],"_blank","noopener")}};
   $("logoutBtn").onclick=async()=>{try{await window.StratexaCustomer.logout()}catch{}location.reload()};
   async function initGoogle(){
@@ -183,6 +217,6 @@
     try{await loadDashboard()}catch{}});
 })();
 </script>
-    <script defer src="/space-redesign.js?v=20261228h"></script>
+    <script defer src="/space-redesign.js?v=20261228i"></script>
   </body>
 </html>
