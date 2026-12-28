@@ -44,6 +44,8 @@
     reportFileUrl: (strategyId, kind) =>
       `${apiBase}/reports/${encodeURIComponent(strategyId)}/files/${kind}`,
     live: () => api("/customer/live"),
+    phoneStart: (phone) => post("/customer/phone/start", { phone }),
+    phoneStatus: () => api("/customer/phone/status"),
     squareOff: (strategyKey) => post("/customer/square-off", { strategy_key: strategyKey || null, confirm: true }),
     lead: (payload) => post("/leads", payload),
     requestPasswordReset: (email) => post("/auth/password-reset/request", { email }),

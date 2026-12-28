@@ -48,6 +48,9 @@ class LeadIn(BaseModel):
     source: str = Field(default="website", max_length=80); website: str = Field(default="", max_length=200)  # honeypot
 class EntitlementIn(BaseModel):
     customer_email: EmailStr; strategy_id: str = Field(min_length=1, max_length=80); kind: str = "history_unlock"
+class PhoneStartIn(BaseModel): phone: str = Field(min_length=10, max_length=20)
+class AdminPhoneConfirmIn(BaseModel):
+    customer_id: int | None = None; customer_email: EmailStr | None = None; code: str = Field(min_length=6, max_length=6)
 class AdminConfirmIn(BaseModel):
     customer_email: EmailStr; strategy_id: str; razorpay_payment_id: str; amount_paise: int = 9900
 
@@ -89,9 +92,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def audit(actor, action, entity="", entity_id="", detail=""):
         db.execute("INSERT INTO audit_log(actor,action,entity,entity_id,detail,created_at) VALUES(?,?,?,?,?,?)",
                    (actor, action, entity, str(entity_id), detail[:500], iso(now())))
+    def normalize_phone(raw):
+        digits=re.sub(r"\D","",raw or "")
+        if len(digits)==10: digits="91"+digits
+        if len(digits)==12 and digits.startswith("91"): return "+"+digits
+        if 11<=len(digits)<=15: return "+"+digits
+        return None
+    def phone_state(row):
+        keys=row.keys(); status=row["phone_verification_status"] if "phone_verification_status" in keys and row["phone_verification_status"] else "unverified"
+        return status
     def public_customer(row):
-        keys=row.keys(); return {"id": row["id"], "name": row["name"], "email": row["email"],
-            "username": row["username"] if "username" in keys else None, "is_admin": bool(row["is_admin"])}
+        keys=row.keys(); status=phone_state(row)
+        return {"id": row["id"], "name": row["name"], "email": row["email"],
+            "username": row["username"] if "username" in keys else None, "is_admin": bool(row["is_admin"]),
+            "phone": row["phone"] if "phone" in keys else "",
+            "phone_verification_status": status,
+            "phone_verified": status=="verified",
+            "phone_verification_required": status in {"unverified","pending"}}
     def assigned_strategies(customer_id):
         return [dict(r) for r in db.all("""SELECT strategy_key,name,mode,portal_url,description,sort_order
             FROM customer_strategies WHERE customer_id=? ORDER BY sort_order,strategy_key""",(customer_id,))]
@@ -152,13 +169,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/auth/register")
     def register(body: RegisterIn, response: Response):
         email = body.email.lower(); username = body.username.strip() or None
+        phone = normalize_phone(body.phone)
+        if not phone: err(422, "A valid WhatsApp phone number is required to create an account")
         if username and not re.fullmatch(r"[A-Za-z0-9_.-]{3,80}", username): err(422, "Username must be 3-80 letters, numbers, dot, dash or underscore")
         if db.one("SELECT id FROM customers WHERE email=?", (email,)): err(409, "An account with this email already exists")
         if username and db.one("SELECT id FROM customers WHERE lower(username)=lower(?)", (username,)): err(409, "That username is already taken")
         cur = db.execute("INSERT INTO customers(name,email,username,phone,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
-                         (body.name.strip(), email, username, body.phone.strip(), hash_password(body.password), iso(now()), iso(now())))
+                         (body.name.strip(), email, username, phone, hash_password(body.password), iso(now()), iso(now())))
         start_session(response, cur.lastrowid); audit(username or email, "auth.register", "customer", cur.lastrowid)
-        return {"customer": {"id": cur.lastrowid, "name": body.name.strip(), "email": email, "username": username, "is_admin": False}}
+        return {"customer": public_customer(db.one("SELECT * FROM customers WHERE id=?", (cur.lastrowid,)))}
     @app.post("/auth/login")
     def login(body: LoginIn, response: Response):
         ident=(body.identifier or body.username or (str(body.email) if body.email else "")).strip()
@@ -233,7 +252,64 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"customer":public_customer(row),"strategies":assigned,"payments":payments,"unlocks":ents,
                 "reports":ents,"live":{"entitled_strategies":[e["strategy_id"] for e in ents],
                 "assigned_strategies":[x["strategy_key"] for x in assigned],"endpoint":"/customer/live"},
-                "profile":{"name":row["name"],"username":row["username"],"email":row["email"]}}
+                "profile":{"name":row["name"],"username":row["username"],"email":row["email"],"phone":row["phone"],
+                "phone_verification_status":phone_state(row),"phone_verified":phone_state(row)=="verified",
+                "phone_verification_required":phone_state(row) in {"unverified","pending"}}}
+    @app.post("/customer/phone/start")
+    def phone_start(body: PhoneStartIn, request: Request):
+        row=current_customer(request); phone=normalize_phone(body.phone)
+        if not phone: err(422,"Enter a valid WhatsApp phone number")
+        if phone_state(row)=="verified" and row["phone"]==phone:
+            return {"status":"verified","phone":phone,"phone_verified":True}
+        recent=db.one("SELECT COUNT(*) c FROM phone_verifications WHERE customer_id=? AND created_at>?",
+                      (row["id"], iso(now()-timedelta(hours=1))))["c"]
+        if recent>=3: err(429,"Too many verification codes requested. Try again in an hour.")
+        code=f"{secrets.randbelow(1000000):06d}"
+        db.execute("UPDATE customers SET phone=?,phone_verification_status='pending',updated_at=? WHERE id=?",
+                   (phone,iso(now()),row["id"]))
+        db.execute("""INSERT INTO phone_verifications(customer_id,phone,code_hash,expires_at,created_at,method)
+                      VALUES(?,?,?,?,?,'whatsapp_manual')""",
+                   (row["id"],phone,token_hash(code),iso(now()+timedelta(minutes=30)),iso(now())))
+        audit(row["username"] or row["email"],"customer.phone_verification_start","customer",row["id"],"pending")
+        text=f"Hi Stratexa, verify my phone {phone}. My verification code is {code}."
+        from urllib.parse import quote
+        return {"status":"pending","phone":phone,"phone_verified":False,"code":code,
+                "expires_in_minutes":30,
+                "whatsapp_url":"https://wa.me/919150087233?text="+quote(text),
+                "message":"No OTP has been sent to you. Send this code to Stratexa on WhatsApp from the number above; verification stays pending until the Stratexa desk confirms it."}
+    @app.get("/customer/phone/status")
+    def phone_status(request: Request):
+        row=current_customer(request); status=phone_state(row)
+        return {"phone":row["phone"],"phone_verification_status":status,
+                "phone_verified":status=="verified",
+                "phone_verification_required":status in {"unverified","pending"}}
+    @app.get("/admin/phone-verifications")
+    def admin_phone_pending(request: Request, admin=Depends(require_admin)):
+        rows=db.all("""SELECT c.id customer_id,c.name,c.email,c.username,c.phone,
+                       v.id verification_id,v.expires_at,v.created_at FROM customers c
+                       JOIN phone_verifications v ON v.customer_id=c.id
+                       WHERE c.phone_verification_status='pending' AND v.confirmed_at IS NULL
+                       ORDER BY v.created_at DESC LIMIT 100""")
+        return {"pending":[dict(r) for r in rows]}
+    @app.post("/admin/phone-verifications/confirm")
+    def admin_phone_confirm(body: AdminPhoneConfirmIn, request: Request, admin=Depends(require_admin)):
+        if body.customer_id: row=db.one("SELECT * FROM customers WHERE id=?",(body.customer_id,))
+        elif body.customer_email: row=db.one("SELECT * FROM customers WHERE email=?",(str(body.customer_email).lower(),))
+        else: err(422,"customer_id or customer_email required")
+        if not row: err(404,"Customer not found")
+        v=db.one("""SELECT * FROM phone_verifications WHERE customer_id=? AND confirmed_at IS NULL
+                    AND expires_at>? ORDER BY created_at DESC LIMIT 1""",(row["id"],iso(now())))
+        if not v: err(400,"No active verification code for this customer")
+        if v["attempts"]>=5: err(429,"Too many incorrect attempts; ask the customer to request a new code")
+        if not hmac.compare_digest(token_hash(body.code.strip()),v["code_hash"]):
+            db.execute("UPDATE phone_verifications SET attempts=attempts+1 WHERE id=?",(v["id"],))
+            err(400,"Verification code does not match")
+        with db.tx() as c:
+            c.execute("UPDATE phone_verifications SET confirmed_at=? WHERE id=?",(iso(now()),v["id"]))
+            c.execute("""UPDATE customers SET phone=?,phone_verification_status='verified',
+                         phone_verified_at=?,updated_at=? WHERE id=?""",(v["phone"],iso(now()),iso(now()),row["id"]))
+        audit(str(admin["email"]),"admin.phone_verified","customer",row["id"],"whatsapp_manual")
+        return {"status":"verified","customer":public_customer(db.one("SELECT * FROM customers WHERE id=?",(row["id"],)))}
     @app.post("/customer/square-off")
     async def square_off(body: SquareOffIn, request: Request):
         row=current_customer(request)
@@ -272,6 +348,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/payments/unlock-order")
     async def unlock_order(body: UnlockOrderIn, request: Request):
         row = current_customer(request)
+        if phone_state(row) in {"unverified","pending"}:
+            return JSONResponse({"error":"Verify your WhatsApp phone number before purchase",
+                "phone_verification_required":True,"phone_verification_status":phone_state(row)},status_code=403)
         if body.amount_paise != s.unlock_amount_paise: err(400, "Unlock amount must be ₹99")
         if has_entitlement(row["id"], body.strategy_id): return {"status": "already_unlocked", "strategy_id": body.strategy_id}
         if not s.razorpay_configured: err(503, "Razorpay checkout is not configured yet")
