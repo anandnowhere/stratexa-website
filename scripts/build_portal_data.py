@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build sanitized, timestamp-free portal JSON datasets directly from STRATEXA backtest CSVs.
+"""Build sanitized portal JSON datasets directly from STRATEXA backtest CSVs.
 
 Outputs (private-data lockdown):
   - $STRATEXA_PRIVATE_DATA_DIR/portal_summary.json   FULL summary (all monthly
@@ -9,7 +9,10 @@ Outputs (private-data lockdown):
     marketing aggregates, current IST month, latest-3-session free sample.
     Never write full monthly history/curves/history into public/ again.
 
-Zero third-party broker branding, zero internal trailing-stop math/thresholds, zero timestamps.
+Zero third-party broker branding, zero internal trailing-stop math/thresholds, zero spot in/out.
+Recorded leg-exit batch times are kept only as session exit_points (time +
+cumulative realised P&L + leg count) so charts never imply an unrecorded
+intraday MTM path.
 """
 
 from __future__ import annotations
@@ -680,9 +683,7 @@ def build_strategy(cfg: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, 
                     "expiry": str(r.get("expiry") or "—"),
                     "order_type": "SELL",
                     "entry_price": round(parse_float(r.get("credit_pts")), 2),
-                    "spot_at_entry": round(parse_float(r.get("spot_in")), 1),
                     "exit_price": round(parse_float(r.get("exit_pts")), 2),
-                    "spot_at_exit": round(parse_float(r.get("spot_out")), 1),
                     "qty": 1,
                     "pnl": pnl,
                     "exit_reason": reason,
@@ -706,14 +707,14 @@ def build_strategy(cfg: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, 
                 expiry = str(r.get("Expiry") or "—").strip()
                 order_type = str(r.get("Order Type") or "SELL").strip().upper()
                 total_trades += 1
+                _tm = re.search(r"(\d{1,2}):(\d{2})", str(ts_raw))
                 sessions_map[dt].append({
+                    "_exit_time": f"{int(_tm.group(1)):02d}:{_tm.group(2)}" if _tm else None,
                     "instrument": inst,
                     "expiry": expiry,
                     "order_type": order_type,
                     "entry_price": round(parse_float(r.get("Entry Price")), 2),
-                    "spot_at_entry": round(parse_float(r.get("Spot at Entry")), 2),
                     "exit_price": round(parse_float(r.get("Exit Price") or r.get("LTP")), 2),
-                    "spot_at_exit": round(parse_float(r.get("Spot at Exit")), 2),
                     "qty": qty,
                     "pnl": pnl,
                     "exit_reason": reason,
@@ -796,7 +797,23 @@ def build_strategy(cfg: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, 
         equity_pts.append([dt, cum])
         dd_pts.append([dt, dd_pct])
 
-        all_sessions_asc.append({
+        # Recorded leg-exit batches, chronological. Only emitted when every
+        # leg has a clock time; otherwise the frontend falls back to a
+        # leg-sequence chart with no clock axis.
+        exit_points = []
+        if legs and all(l.get("_exit_time") for l in legs):
+            batches: dict[str, list[float]] = {}
+            for l in legs:
+                batches.setdefault(l["_exit_time"], []).append(l["pnl"])
+            _acc = 0.0
+            for _t in sorted(batches):
+                _acc = round(_acc + sum(batches[_t]), 2)
+                exit_points.append({"time": _t, "cumulative_pnl": _acc, "legs": len(batches[_t])})
+            if abs(exit_points[-1]["cumulative_pnl"] - day_pnl) > 0.011:
+                exit_points = []
+        for l in legs:
+            l.pop("_exit_time", None)
+        session_obj = {
             "date": format_display_date(dt),
             "iso_date": dt,
             "kind": "BACKTEST VERIFIED",
@@ -805,7 +822,10 @@ def build_strategy(cfg: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, 
             "leg_count": len(legs),
             "pnl": day_pnl,
             "positions": legs,
-        })
+        }
+        if exit_points:
+            session_obj["exit_points"] = exit_points
+        all_sessions_asc.append(session_obj)
 
     sessions_desc = list(reversed(all_sessions_asc))
     n_sessions = len(dates_asc)

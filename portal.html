@@ -24,7 +24,7 @@
   </script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261229c"></script>
+  <script defer src="/live-ticker.js?v=20261229d"></script>
 
   <style>
     /* =========================================================================
@@ -638,7 +638,7 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229c" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229d" />
   </head>
 <body>
 
@@ -804,10 +804,10 @@
       </aside>
     </section>
 
-    <!-- Timestamp-Free Current Day Trades -->
+    <!-- Current Day Trades -->
     <section class="panel">
       <div class="sbar">
-        <div><span class="eyebrow" id="blotterEyebrow">Current Session Blotter · Timestamp-Free</span><h2 id="blotterTitle">Current Day Trades</h2></div>
+        <div><span class="eyebrow" id="blotterEyebrow">Current Session Blotter</span><h2 id="blotterTitle">Current Day Trades</h2></div>
         <div class="seg" id="todayFilters">
           <button class="active" data-f="all">All</button>
           <button data-f="open">Open</button>
@@ -1271,13 +1271,13 @@
         let pnlLbl = s.has_csv ? "Current Month · Gross" : `<span class="dot paper"></span>Paper Incubation`;
         let pnlVal = s.has_csv ? (curM ? fmtSigned(curM.pnl, s.currency, 0) : "—") : "Live Desk";
         let pnlCls = s.has_csv ? tone(curM ? curM.pnl : 0) : "amber";
-        let pnlSub = s.has_csv ? `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions` : "Forward tracking active setups";
+        let pnlSub = s.has_csv ? `${s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) + " gross PnL · " : ""}${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions` : "Forward tracking active setups";
 
         const dailyStripHtml = hasLive
           ? `<div class="mc-daily-strip"><span><i class="dot live" style="margin-right:5px;"></i>Today Live P&amp;L</span><strong class="${tone(lv.total)}">${fmtSigned(lv.total, s.currency, 2)}</strong></div>`
           : (latest
-              ? `<div class="mc-daily-strip"><span>Daily P&amp;L · ${esc(latest.date)}</span><strong class="${tone(latest.pnl)}">${fmtSigned(latest.pnl, s.currency, 2)}</strong></div>`
-              : `<div class="mc-daily-strip"><span>Today Live P&amp;L</span><strong class="flat">Standby · ₹0.00</strong></div>`);
+              ? `<div class="mc-daily-strip"><span>${market.isOpen?"Daily P&amp;L":"Last session P&amp;L"} · ${esc(latest.date)}</span><strong class="${tone(latest.pnl)}">${fmtSigned(latest.pnl, s.currency, 2)}</strong></div>`
+              : `<div class="mc-daily-strip"><span>${s.has_csv?"Last session":"Paper"}</span><strong class="flat">${s.has_csv?"No trade":"Paper"}</strong></div>`);
 
         return `
           <button type="button" class="mcard" data-open="${s.id}">
@@ -1371,8 +1371,9 @@
         const gt = tone(s.stats.roc_pct);
         kG.className = `kpi-val ${gt}`;
         kcG.className = `kpi ${gt === "neg" ? "kpi-neg" : "kpi-pos"}`;
-        kG.textContent = s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency) : `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC`;
-        document.getElementById("kRange").textContent = `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions`;
+        kG.textContent = s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) : `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC`;
+        const fmtD2 = d => { const q = String(d || "").split("-"); const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(q[1]) - 1]; return mn && q[0] ? `${mn} ${q[0]}` : ""; };
+        document.getElementById("kRange").textContent = `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${fmtD2(s.stats.date_from)}–${fmtD2(s.stats.date_to)} · ${s.stats.sessions} sessions · capital ${s.capital_label}`;
       } else {
         kG.className = "kpi-val amber"; kcG.className = "kpi kpi-amber";
         kG.textContent = "Incubating"; document.getElementById("kRange").textContent = "Forward paper testing";
@@ -1475,56 +1476,107 @@
       const wrap = document.getElementById("mtmChartWrap");
       const market = getMarketStatus(), closed = isIndia(s) && !market.isOpen;
       const latest = s.recent_sessions && s.recent_sessions[0];
-      const T0 = 555, T1 = 940; // 09:15–15:40 IST
+      const T0 = 555, T1 = 940; // 09:15–15:40 IST axis (display range only)
       const ticks = [[555,"09:15"],[630,"10:30"],[705,"11:45"],[780,"13:00"],[855,"14:15"],[930,"15:30"],[940,"15:40"]];
-      let feed = [], exits = [], finalV = 0, note = "", historical = false, legSeq = [];
+      const parseExitPoints = sess => {
+        const raw = Array.isArray(sess?.exit_points) ? sess.exit_points : [];
+        const pts = raw.map(x => {
+          const m = String(x?.time || "").match(/^(\d{1,2}):(\d{2})$/);
+          if (!m) return null;
+          const mins = Number(m[1]) * 60 + Number(m[2]);
+          const val = Number(x.cumulative_pnl), legs = Number(x.legs || 0);
+          return (mins >= T0 && mins <= T1 && Number.isFinite(val) && legs > 0) ? { t: mins, label: `${m[1].padStart(2,"0")}:${m[2]}`, v: val, legs } : null;
+        }).filter(Boolean).sort((a, b) => a.t - b.t);
+        if (!pts.length || Math.abs(pts.at(-1).v - Number(sess.pnl || 0)) > 0.011) return [];
+        if (sess.leg_count && pts.reduce((a, x) => a + x.legs, 0) !== Number(sess.leg_count)) return [];
+        return pts;
+      };
+      let mode = "empty", feed = [], exits = [], exitPts = [], legSeq = [], finalV = 0, note = "";
       if (!closed && lv.series && lv.series.length) {
+        mode = "live";
         feed = lv.series.filter(p => p[0] >= T0 && p[0] <= T1);
-        exits = lv.exits || [];
+        exits = (lv.exits || []).filter(p => p[0] >= T0 && p[0] <= T1);
         finalV = Number(lv.total || (feed.at(-1) || [0,0])[1]);
-        note = `Live feed MTM · ${feed.length} recorded point${feed.length === 1 ? "" : "s"}${exits.length ? ` · dots = ${exits.length} recorded leg exit${exits.length === 1 ? "" : "s"} (realised)` : ""} · IST`;
-      } else if (latest) {
-        historical = true;
+        note = `Live feed MTM · ${feed.length} recorded point${feed.length === 1 ? "" : "s"} joined in order (no smoothing)${exits.length ? ` · rings = recorded leg-exit realised P&L` : ""} · IST`;
+      } else if (latest && (exitPts = parseExitPoints(latest)).length) {
+        mode = "exits";
+        finalV = Number(latest.pnl || 0);
+        const batches = exitPts.map(x => `${x.legs} leg${x.legs === 1 ? "" : "s"} at ${x.label}`).join(" · ");
+        note = `Recorded realised P&L by leg-exit time · ${batches} IST · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date} · intraday MTM path was not recorded, so no MTM line is drawn`;
+      } else if (latest && (latest.positions || []).length) {
+        mode = "legs";
         finalV = Number(latest.pnl || 0);
         let acc = 0;
-        (latest.positions || []).forEach(p => { acc += Number(p.pnl || 0); legSeq.push(Math.round(acc * 100) / 100); });
-        note = `Final recorded ${fmtSigned(finalV, s.currency, 2)} · ${latest.date} · leg clock times not published — intraday path not drawn`;
+        (latest.positions || []).forEach(p => { acc = Math.round((acc + Number(p.pnl || 0)) * 100) / 100; legSeq.push(acc); });
+        note = `Recorded leg-by-leg cumulative realised P&L (sequence only — no clock times recorded) · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
       } else {
-        finalV = 0; note = "No recorded session points yet · IST";
+        finalV = 0;
+        note = s.has_csv ? "No recorded session points yet" : "Paper strategy — live session points appear during market hours";
       }
-      const allVals = [0, finalV, ...feed.map(p => p[1]), ...exits.map(p => p[1])];
-      let min = Math.min(...allVals), max = Math.max(...allVals);
-      const pad = Math.max(100, (max - min) * 0.16); min -= pad; max += pad;
+      const vals = [0, finalV, ...feed.map(p => p[1]), ...exits.map(p => p[1]), ...exitPts.map(p => p.v), ...legSeq];
+      let min = Math.min(...vals), max = Math.max(...vals);
+      const pad = Math.max(100, (max - min) * 0.18); min -= pad; max += pad;
       const span = (max - min) || 100;
-      const W = Math.max(320, wrap.clientWidth - 28 || 680), H = W < 520 ? 240 : 300, PL = 64, PR = 18, PT = 18, PB = 34;
-      const sx = t => PL + ((t - T0) / (T1 - T0)) * (W - PL - PR), sy = v => PT + ((max - v) / span) * (H - PT - PB), zy = sy(0);
+      const W = Math.max(320, wrap.clientWidth - 28 || 680), H = W < 520 ? 240 : 300, PL = 64, PR = 18, PT = 22, PB = 36;
+      const sy = v => PT + ((max - v) / span) * (H - PT - PB), zy = sy(0);
+      const sx = t => PL + ((t - T0) / (T1 - T0)) * (W - PL - PR);
+      const legX = i => legSeq.length === 1 ? PL + (W - PL - PR) / 2 : PL + (i / (legSeq.length - 1)) * (W - PL - PR);
       const gC = cssVar("--d-grid", "rgba(148,163,184,0.08)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.35)"), mC = cssVar("--d-tx3", "#64748b"), uC = cssVar("--d-em-hi", "#34d399"), dC = cssVar("--d-rd", "#fb7185");
       const endC = finalV >= 0 ? uC : dC;
-      const linePts = feed.map(p => [sx(p[0]), sy(p[1])]);
-      const line = linePts.length > 1 ? smoothPath(linePts) : "";
-      const area = line ? `${line} L${linePts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${linePts[0][0].toFixed(1)},${zy.toFixed(1)} Z` : "";
       const gridVals = [max - pad, (max + min) / 2, min + pad];
-      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;" role="img" aria-label="Session MTM chart, 09:15 to 15:40 IST, ending at ${fmtSigned(finalV, s.currency, 2)}">
-        <defs><linearGradient id="mUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${uC}" stop-opacity="0.22"/><stop offset="100%" stop-color="${uC}" stop-opacity="0"/></linearGradient>
-        <clipPath id="mcUp"><rect x="0" y="0" width="${W}" height="${Math.max(0, zy).toFixed(1)}"/></clipPath>
-        <clipPath id="mcDn"><rect x="0" y="${zy.toFixed(1)}" width="${W}" height="${Math.max(0, H - zy).toFixed(1)}"/></clipPath></defs>
-        ${ticks.map(([t]) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/>`).join("")}
+      const fmtT = t => `${String(Math.floor(t/60)).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`;
+      let body = "", xLabels = "";
+      if (mode === "live") {
+        const pts = feed.map(p => [sx(p[0]), sy(p[1])]);
+        const line = pts.map((q, i) => `${i === 0 ? "M" : "L"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
+        const area = pts.length > 1 ? `${line} L${pts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${pts[0][0].toFixed(1)},${zy.toFixed(1)} Z` : "";
+        body = `${area ? `<path d="${area}" fill="${finalV >= 0 ? uC : dC}" opacity="0.10"/>` : ""}
+          ${pts.length > 1 ? `<path d="${line}" fill="none" stroke="${endC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
+          ${feed.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="3" fill="${p[1] >= 0 ? uC : dC}"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+          ${exits.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="4.5" fill="none" stroke="${mC}" stroke-width="1.8"><title>Leg exit ${fmtT(p[0])} IST · realised ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+          ${feed.length ? `<text x="${sx(feed.at(-1)[0]).toFixed(1)}" y="${(sy(finalV) - 10).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="${feed.at(-1)[0] > 850 ? "end" : "middle"}">${fmtSigned(finalV, s.currency)}</text>` : ""}`;
+        xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
+      } else if (mode === "exits") {
+        // Step chart of recorded realised P&L: flat at prior realised value,
+        // vertical step only at each actual leg-exit batch time. Nothing is
+        // drawn beyond the final recorded exit.
+        let d = `M${sx(T0).toFixed(1)},${zy.toFixed(1)}`, prevV = 0;
+        exitPts.forEach(x => { d += ` L${sx(x.t).toFixed(1)},${sy(prevV).toFixed(1)} L${sx(x.t).toFixed(1)},${sy(x.v).toFixed(1)}`; prevV = x.v; });
+        const area = `${d} L${sx(exitPts.at(-1).t).toFixed(1)},${zy.toFixed(1)} L${sx(T0).toFixed(1)},${zy.toFixed(1)} Z`;
+        body = `<path d="${area}" fill="${endC}" opacity="0.10"/>
+          <path d="${d}" fill="none" stroke="${endC}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+          ${exitPts.map((x, i) => {
+            const last = i === exitPts.length - 1;
+            const anchor = x.t > 850 ? "end" : x.t < 620 ? "start" : "middle";
+            const lx = x.t > 850 ? sx(x.t) : x.t < 620 ? sx(x.t) + 6 : sx(x.t);
+            const ly = sy(x.v) + (x.v >= 0 ? -12 : 20);
+            return `<circle cx="${sx(x.t).toFixed(1)}" cy="${sy(x.v).toFixed(1)}" r="${last ? 5.5 : 4.5}" fill="${x.v >= 0 ? uC : dC}" stroke="var(--d-surface)" stroke-width="2"><title>${x.label} IST · ${x.legs} leg${x.legs === 1 ? "" : "s"} exited · cumulative realised ${fmtSigned(x.v, s.currency, 2)}</title></circle>
+            <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="${x.v >= 0 ? uC : dC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="${anchor}">${last ? "FINAL " : ""}${x.label} · ${fmtSigned(x.v, s.currency)}</text>`;
+          }).join("")}`;
+        xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
+      } else if (mode === "legs") {
+        let d = `M${PL},${zy.toFixed(1)}`, prevV = 0;
+        legSeq.forEach((v, i) => { d += ` L${legX(i).toFixed(1)},${sy(prevV).toFixed(1)} L${legX(i).toFixed(1)},${sy(v).toFixed(1)}`; prevV = v; });
+        body = `<path d="${d}" fill="none" stroke="${endC}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+          ${legSeq.map((v, i) => `<circle cx="${legX(i).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="${i === legSeq.length - 1 ? 5.5 : 4}" fill="${v >= 0 ? uC : dC}" stroke="var(--d-surface)" stroke-width="2"><title>After leg ${i + 1} · cumulative realised ${fmtSigned(v, s.currency, 2)}</title></circle>
+          ${(legSeq.length <= 8 || i === legSeq.length - 1) ? `<text x="${legX(i).toFixed(1)}" y="${(sy(v) + (v >= 0 ? -10 : 18)).toFixed(1)}" fill="${v >= 0 ? uC : dC}" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="${i === legSeq.length - 1 ? "end" : "middle"}">${fmtSigned(v, s.currency)}</text>` : ""}`).join("")}`;
+        xLabels = legSeq.map((v, i) => (legSeq.length <= 12 || i === 0 || i === legSeq.length - 1) ? `<text x="${legX(i).toFixed(1)}" y="${H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="middle">Leg ${i + 1}</text>` : "").join("");
+      } else {
+        body = `<text x="${(W / 2).toFixed(1)}" y="${(H / 2).toFixed(1)}" fill="${mC}" font-size="12" font-family="JetBrains Mono, monospace" text-anchor="middle">No recorded points to plot</text>`;
+        xLabels = ticks.map(([t, l], i) => `<text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
+      }
+      const aria = mode === "exits" ? `Recorded realised P&L step chart by leg-exit time, ending ${fmtSigned(finalV, s.currency, 2)} at ${exitPts.at(-1).label} IST`
+        : mode === "legs" ? `Recorded leg-by-leg cumulative realised P&L, ending ${fmtSigned(finalV, s.currency, 2)}`
+        : mode === "live" ? `Live recorded MTM points, currently ${fmtSigned(finalV, s.currency, 2)}`
+        : "No recorded session points";
+      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;" role="img" aria-label="${esc(aria)}">
         ${gridVals.map(v => `<line x1="${PL}" y1="${sy(v).toFixed(1)}" x2="${W - PR}" y2="${sy(v).toFixed(1)}" stroke="${gC}"/><text x="${PL - 8}" y="${(sy(v) + 4).toFixed(1)}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(v, s.currency)}</text>`).join("")}
         <line x1="${PL}" y1="${zy.toFixed(1)}" x2="${W - PR}" y2="${zy.toFixed(1)}" stroke="${zC}" stroke-dasharray="4 4"/>
-        ${historical ? `<line x1="${sx(T0).toFixed(1)}" y1="${zy.toFixed(1)}" x2="${sx(T1).toFixed(1)}" y2="${sy(finalV).toFixed(1)}" stroke="${endC}" stroke-width="2" stroke-dasharray="3 6" opacity="0.65"/>
-        <circle cx="${sx(T0).toFixed(1)}" cy="${zy.toFixed(1)}" r="4" fill="${mC}"/><text x="${(sx(T0) + 6).toFixed(1)}" y="${(zy - 8).toFixed(1)}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace">09:15 · ₹0</text>
-        <circle cx="${sx(T1).toFixed(1)}" cy="${sy(finalV).toFixed(1)}" r="5" fill="${endC}" stroke="var(--d-surface)" stroke-width="2"/>
-        <text x="${(W - PR).toFixed(1)}" y="${(sy(finalV) - 10).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">FINAL ${fmtSigned(finalV, s.currency)}</text>` : ""}
-        ${area ? `<path d="${area}" fill="url(#mUp)" opacity="0.7"/>` : ""}
-        ${line ? `<path d="${line}" fill="none" stroke="${uC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#mcUp)"/><path d="${line}" fill="none" stroke="${dC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#mcDn)"/>` : ""}
-        ${feed.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="3" fill="${p[1] >= 0 ? uC : dC}"><title>${String(Math.floor(p[0]/60)).padStart(2,"0")}:${String(p[0]%60).padStart(2,"0")} IST · ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
-        ${exits.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="4.5" fill="none" stroke="${mC}" stroke-width="1.8"><title>Leg exit ${String(Math.floor(p[0]/60)).padStart(2,"0")}:${String(p[0]%60).padStart(2,"0")} IST · realised ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
-        ${!historical && feed.length ? `<text x="${(W - PR).toFixed(1)}" y="${(sy(finalV) - 10).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtSigned(finalV, s.currency)}</text>` : ""}
-        ${ticks.map(([t, l], i) => `<text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("")}
+        ${body}
+        ${xLabels}
       </svg>
       <div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:2px 6px 4px;color:var(--d-tx3);font:500 10.5px var(--f-mono);">
         <span>${esc(note)}</span>
-        ${legSeq.length ? `<span>Recorded leg progression (order only): ${legSeq.map(v => fmtSigned(v, s.currency)).join(" → ")}</span>` : ""}
       </div>`;
     }
 
@@ -1536,7 +1588,7 @@
       const filtered = rows.filter(p => state.todayFilter === "all" || p.status === state.todayFilter);
       document.getElementById("todayMeta").textContent = note;
       const night = isIndia(s) && !getMarketStatus().isOpen;
-      document.getElementById("blotterEyebrow").textContent = night ? "Latest Recorded Session Blotter · Timestamp-Free" : "Current Session Blotter · Timestamp-Free";
+      document.getElementById("blotterEyebrow").textContent = night ? "Latest Recorded Session Blotter" : "Current Session Blotter";
       document.getElementById("blotterTitle").textContent = night ? "Latest Session Trades" : "Current Day Trades";
       const tb = document.getElementById("todayBody");
       if (!filtered.length) { tb.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px 16px;color:var(--d-tx3);">No ${state.todayFilter === "all" ? "" : state.todayFilter + " "}legs recorded yet.</td></tr>`; return; }
@@ -1558,7 +1610,7 @@
         if (s.has_csv && s.stats && s.stats.roc_pct != null) {
           const fmtD = d => { const p = String(d || "").split("-"); const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(p[1]) - 1]; return mn && p[0] ? `${mn} ${p[0]}` : ""; };
           const roc = Number(s.stats.roc_pct);
-          osEl.innerHTML = `<strong>${esc(s.code)} Overall ${roc >= 0 ? "+" : ""}${roc.toFixed(1)}% ROC</strong><span>${Number(s.stats.sessions).toLocaleString("en-IN")} sessions</span><span>${fmtD(s.stats.date_from)}–${fmtD(s.stats.date_to)}</span><span>gross basis (0 brokerage/slippage/taxes)</span><span>max DD ${Number(s.stats.max_dd_pct).toFixed(1)}%</span><span>Exact monthly &amp; equity values in ₹99 unlock</span><small>Past performance ≠ future returns.</small>`;
+          osEl.innerHTML = `<strong>${esc(s.code)} Overall ${s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) + " gross PnL · " : ""}${roc >= 0 ? "+" : ""}${roc.toFixed(1)}% ROC</strong><span>${fmtD(s.stats.date_from)}–${fmtD(s.stats.date_to)}</span><span>${Number(s.stats.sessions).toLocaleString("en-IN")} sessions</span><span>capital ${esc(s.capital_label)}</span><span>gross basis (0 brokerage/slippage/taxes)</span><span>max DD ${Number(s.stats.max_dd_pct).toFixed(1)}%</span><span>Exact monthly &amp; equity values in ₹99 unlock</span><small>Past performance ≠ future returns.</small>`;
           osEl.style.display = "flex";
         } else osEl.style.display = "none";
       }
@@ -1798,8 +1850,34 @@
         showToast(`${s.code} unlocked · ₹99 credit applied`);
       } catch (e) {
         showToast(e && e.status === 401 ? "Sign in first — unlocks are tied to your customer account." : "Payment not verified yet. Unlock activates after backend Razorpay verification.");
-        if (e && e.status === 401) setTimeout(() => { location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.search); }, 900);
+        if (e && e.status === 401) goLoginForUnlock(id, "Sign in first — unlocks are tied to your customer account.");
       }
+    }
+    function unlockIntentUrl(id) { return `/portal.html?strategy=${encodeURIComponent(id)}&intent=unlock#history`; }
+    function goLoginForUnlock(id, msg) {
+      showToast(msg);
+      setTimeout(() => { location.href = "/login.html?next=" + encodeURIComponent(unlockIntentUrl(id)); }, 700);
+    }
+    function openUnlockedHistory(id) {
+      const s = state.byId[id]; if (!s) return;
+      ensureHistoryLoaded(id); renderAnalytics(); renderHeatmap(s); renderLedger();
+      document.getElementById("history")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      showToast(`${s.code} history is already unlocked for your account.`);
+    }
+    async function startUnlock() {
+      const s = state.byId[state.activeId]; if (!s) return;
+      if (state.unlocked[s.id]) { openUnlockedHistory(s.id); return; }
+      let me = null;
+      try { me = await window.StratexaCustomer.me(); }
+      catch (e) {
+        if (e && e.status === 401) { goLoginForUnlock(s.id, `Sign in to unlock ${s.code} — we'll bring you straight back to the ₹99 checkout.`); return; }
+        showToast("Could not check your account. Please try again."); return;
+      }
+      if (me && me.phone_verification_required) {
+        goLoginForUnlock(s.id, `Verify your WhatsApp number first — then ${s.code} ₹99 checkout resumes automatically.`);
+        return;
+      }
+      await launchPayment("unlock");
     }
     function openUnlockModal() {
       const s = state.byId[state.activeId]; if (!s) return;
@@ -1826,10 +1904,13 @@
       if (isU) {
         try { unlockOrder = await window.StratexaCustomer.createUnlockOrder(s.id); }
         catch (e) {
-          if (e && e.status === 401) { showToast("Sign in first — unlocks are tied to your customer account."); setTimeout(() => { location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.search); }, 900); return; }
-          if (e && e.status === 503) showToast("Razorpay checkout is being configured; payment will need backend verification to unlock.");
+          if (e && e.status === 401) { goLoginForUnlock(s.id, `Sign in to unlock ${s.code} — we'll bring you straight back to the ₹99 checkout.`); return; }
+          if (e && e.status === 403) { goLoginForUnlock(s.id, `Verify your WhatsApp number first — then ${s.code} ₹99 checkout resumes automatically.`); return; }
+          if (e && e.status === 503) { showToast("Razorpay checkout is being configured. No payment was taken."); return; }
+          showToast("Could not start checkout. No payment was taken."); return;
         }
-        if (unlockOrder && unlockOrder.status === "already_unlocked") { state.unlocked[s.id] = { verified: true }; renderHeatmap(s); renderLedger(); return; }
+        if (unlockOrder && unlockOrder.status === "already_unlocked") { state.unlocked[s.id] = { verified: true }; openUnlockedHistory(s.id); return; }
+        if (!unlockOrder || !unlockOrder.order_id) { showToast("Checkout is unavailable right now. No payment was taken."); return; }
       }
       const checkoutKey = (unlockOrder && unlockOrder.key_id) || RAZORPAY_CONFIG.keyId;
       if (checkoutKey && await loadRazorpaySdk()) {
@@ -1850,9 +1931,10 @@
         }).open();
         return;
       }
-      const url = (isU ? RAZORPAY_CONFIG.unlockLinks : RAZORPAY_CONFIG.deployLinks)[s.id] || RAZORPAY_CONFIG.fallbackUrl;
+      if (isU) { showToast("Checkout could not open. No payment was taken — please retry."); return; }
+      const url = RAZORPAY_CONFIG.deployLinks[s.id] || RAZORPAY_CONFIG.fallbackUrl;
       window.open(url, "_blank", "noopener,noreferrer");
-      showToast(isU ? `Pay ₹99 on Razorpay, then enter Payment ID to unlock ${s.code}` : `Pay ₹${amt.toLocaleString("en-IN")}, then tap WhatsApp to confirm`);
+      showToast(`Pay ₹${amt.toLocaleString("en-IN")}, then tap WhatsApp to confirm`);
     }
 
 
@@ -1947,7 +2029,13 @@
         const deepId = params.get("strategy") || params.get("unlock") || params.get("unlocked") || params.get("deploy_paid");
         const payId = params.get("razorpay_payment_id") || params.get("payment_id") || params.get("ref") || "";
 
-        if ((params.get("unlock") || params.get("unlocked")) && state.byId[deepId]) {
+        await loadEntitlements();
+        if (params.get("intent") === "unlock" && state.byId[deepId]) {
+          openStrategyDetail(deepId, false);
+          window.history.replaceState({ view: "detail", id: deepId }, "", `/portal.html?strategy=${encodeURIComponent(deepId)}#history`);
+          await startUnlock();
+        } else if ((params.get("unlock") || params.get("unlocked")) && state.byId[deepId]) {
+          openStrategyDetail(deepId, false);
           if (payId) await unlockStrategyNow(deepId, payId);
           window.history.replaceState({ view: "detail", id: deepId }, "", `/portal.html?strategy=${encodeURIComponent(deepId)}`);
         } else if (params.get("deploy_paid") && state.byId[deepId]) {
@@ -2022,7 +2110,7 @@
 
     document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.close)?.close()));
     document.querySelectorAll("dialog.pmodal").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
-    document.getElementById("btnOpenUnlock").addEventListener("click", openUnlockModal);
+    document.getElementById("btnOpenUnlock").addEventListener("click", startUnlock);
     document.getElementById("btnPayUnlock").addEventListener("click", () => launchPayment("unlock"));
     document.getElementById("btnCopyUnlock").addEventListener("click", () => { navigator.clipboard?.writeText(`${state.byId[state.activeId].code} Archive - Rs 99`).catch(() => {}); showToast("Copied payment note!"); });
     document.getElementById("unlockRefInput").addEventListener("keydown", e => {
@@ -2047,6 +2135,6 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261229c"></script>
+    <script defer src="/space-redesign.js?v=20261229d"></script>
   </body>
 </html>
