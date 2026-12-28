@@ -279,11 +279,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row=current_customer(request); ents=entitlements_for(row["id"]); assigned=assigned_strategies(row["id"])
         payments=my_payments(request)["payments"]
         known=[x["pnl_inr"] for x in assigned if isinstance(x.get("pnl_inr"),(int,float))]
+        snaps=[x.get("snapshot") or {} for x in assigned]
+        capitals=[x["capital_inr"] for x in assigned if isinstance(x.get("capital_inr"),(int,float))]
+        open_counts=[snap.get("open_positions") for snap in snaps if isinstance(snap.get("open_positions"),(int,float))]
+        pos_values=[snap.get("position_value_inr") for snap in snaps if isinstance(snap.get("position_value_inr"),(int,float))]
+        greek_keys=("delta","gamma","theta","vega")
+        greeks={k:sum(float((snap.get("greeks") or {})[k]) for snap in snaps if isinstance((snap.get("greeks") or {}).get(k),(int,float))) for k in greek_keys}
+        has_greeks=any(isinstance((snap.get("greeks") or {}).get(k),(int,float)) for snap in snaps for k in greek_keys)
+        total_capital=sum(capitals) if capitals else None
+        total_pnl=sum(known) if known else None
         sections={k:[x for x in assigned if x.get("section")==k] for k in ("subscribed","prebuilt","own")}
         return {"customer":public_customer(row),"strategies":assigned,"sections":sections,
                 "aggregate":{"strategy_count":len(assigned),"live_count":sum(1 for x in assigned if x["mode"]=="LIVE"),
                 "paper_count":sum(1 for x in assigned if x["mode"]!="LIVE"),
-                "known_pnl_inr":sum(known) if known else None,"known_pnl_count":len(known),
+                "known_pnl_inr":total_pnl,"known_pnl_count":len(known),
+                "capital_inr":total_capital,"pnl_pct":(100*total_pnl/total_capital if total_pnl is not None and total_capital else None),
+                "open_positions":sum(open_counts) if open_counts else None,
+                "position_value_inr":sum(pos_values) if pos_values else None,
+                "as_of":max([x["snapshot_at"] for x in assigned if x.get("snapshot_at")],default=None),
+                "execution_mode":("Live" if assigned and all(x["mode"]=="LIVE" for x in assigned) else "Paper" if assigned and all(x["mode"]!="LIVE" for x in assigned) else "Live + Paper" if assigned else "—"),
+                "greeks":greeks if has_greeks else None,
                 "pnl_note":"Aggregate uses last-known portal snapshots; open the strategy portal for streaming MTM until portal tokens are linked." if len(known)<len(assigned) else "Aggregate of last-known strategy P&L snapshots."},
                 "payments":payments,"unlocks":ents,
                 "reports":ents,"live":{"entitled_strategies":[e["strategy_id"] for e in ents],
@@ -352,6 +367,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not x: err(404,"Strategy not assigned to this account")
         snap=x.get("snapshot") or {}
         return {"strategy":x,"metrics":snap.get("metrics") or {},"positions":snap.get("positions") or [],
+                "closed_positions":snap.get("closed_positions") or [],
+                "orders":snap.get("orders") or [],"alerts":snap.get("alerts") or [],
+                "notes":snap.get("notes") or [],"greeks":snap.get("greeks"),
                 "history":snap.get("history") or [],"trades":snap.get("trades") or [],
                 "reports":snap.get("reports") or [],
                 "data_status":"snapshot" if snap else "portal_link_required",

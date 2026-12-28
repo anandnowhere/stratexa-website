@@ -17,7 +17,7 @@
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261229c"></script>
+  <script defer src="/live-ticker.js?v=20261229e"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
@@ -91,9 +91,21 @@
     .sx-scroll{overflow-x:auto}
     dialog.sx-modal{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--tx);width:min(640px,94vw);padding:24px}
     dialog.sx-modal::backdrop{background:rgba(0,0,0,.45)}
+
+    .sx-today{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:1px solid var(--line);padding:6px 2px 16px;margin-bottom:16px}
+    .sx-today h2{font-family:Outfit,sans-serif;font-size:1.7rem;margin:0}.sx-today .big{font-family:"JetBrains Mono",monospace;font-size:1.7rem;font-weight:800;text-align:right}
+    .sx-summary{border:1px solid var(--line);border-radius:18px;padding:20px;background:linear-gradient(135deg,color-mix(in srgb,var(--gr) 9%,var(--card)),var(--card));margin-bottom:16px}
+    .sx-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.sx-summary-grid>div+div{border-left:1px solid var(--line);padding-left:16px}
+    .sx-bars{display:grid;gap:12px}.sx-bar-row{display:grid;grid-template-columns:minmax(130px,1fr) 90px;gap:10px;align-items:center}
+    .sx-bar-track{grid-column:1/-1;height:8px;background:rgba(127,127,127,.16);border-radius:99px;position:relative;overflow:hidden}.sx-bar-fill{position:absolute;top:0;bottom:0;border-radius:99px}
+    .sx-tools{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.sx-tools input,.sx-tools select{width:auto;flex:1;min-width:160px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
+    .sx-viewtabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.sx-viewtabs button{border:1px solid var(--line);background:var(--card);color:var(--mut);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}.sx-viewtabs button.active{background:var(--gr);color:#fff;border-color:var(--gr)}
+    .sx-greeks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sx-greek{border:1px solid var(--line);border-radius:14px;padding:14px}.sx-greek small{color:var(--mut);display:block}.sx-greek b{font-family:"JetBrains Mono",monospace;font-size:1.2rem}
+    .sx-bottomnav{display:none}
+    @media(max-width:720px){#dashView{padding-bottom:96px}.sx-bottomnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}.sx-bottomnav button{border:0;background:transparent;color:var(--mut);font:700 .72rem Outfit,sans-serif;padding:8px 2px}.sx-bottomnav button.active{color:var(--gr2)}.sx-greeks{grid-template-columns:repeat(2,1fr)}.sx-today h2,.sx-today .big{font-size:1.35rem}}
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229c" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229e" />
   </head>
 <body>
 <header class="navbar" id="main-header">
@@ -173,7 +185,16 @@
     </div>
     <div id="dashGrid">
       <section data-dpanel="deployed">
-        <div class="sx-agg" id="aggregate"></div>
+        <div id="todayHead"></div><div id="summaryCard"></div>
+        <div class="sx-sec"><h2>Greeks</h2><div id="greeksCard"></div></div>
+        <div class="sx-sec"><h2>Strategy-wise P&amp;L</h2><p class="sx-meta">Loss ← 0 → Profit · adds up to the known total</p><div class="sx-bars" id="pnlBars"></div></div>
+        <div class="sx-viewtabs" role="tablist" aria-label="Strategy views">
+          <button type="button" class="active" data-view="deployed">Deployed</button>
+          <button type="button" data-view="mine">My strategies</button>
+          <button type="button" data-view="backtests">Backtests</button>
+        </div>
+        <div class="sx-tools"><input id="dashSearch" type="search" placeholder="Search strategies, broker, SID…" aria-label="Search deployed strategies">
+        <select id="dashFilter" aria-label="Filter strategies"><option value="all">All modes</option><option value="LIVE">Live</option><option value="PAPER">Paper</option><option value="active">Active</option></select></div>
         <div id="sections"></div>
         <div class="msg" id="dashMsg"></div>
         <section id="detailSection" class="sx-sec hidden"></section>
@@ -191,6 +212,13 @@
       <section data-dpanel="profile" class="hidden" id="profileSection"><h2 style="font-family:Outfit,sans-serif">Profile &amp; Security</h2><div id="profile" class="empty">Loading…</div><p class="empty">Use a unique password. Contact hello@stratexa.in to rotate credentials or update strategy assignment.</p></section>
     </div>
     <dialog class="sx-modal" id="settingsModal" aria-label="Strategy settings"></dialog>
+    <nav class="sx-bottomnav" aria-label="Dashboard">
+      <button type="button" data-bottom="deployed" class="active">Today</button>
+      <button type="button" data-bottom="deployed">Strategies</button>
+      <button type="button" data-bottom="buy">Discover / Buy</button>
+      <button type="button" data-bottom="reports">Reports</button>
+      <button type="button" data-bottom="profile">Account</button>
+    </nav>
   </main>
 </div>
 <script>
@@ -198,6 +226,16 @@
   "use strict";
   const $=id=>document.getElementById(id);
   let mode="login";
+  const nextParam=new URLSearchParams(location.search).get("next")||"";
+  const safeNext=(nextParam.startsWith("/")&&!nextParam.startsWith("//"))?nextParam:"";
+  function maybeResume(me){
+    if(!safeNext)return false;
+    if(me&&me.phone_verification_required){
+      show("Verify your WhatsApp number to continue — your ₹99 unlock checkout will resume automatically after verification.",true);
+      return false;
+    }
+    location.href=safeNext;return true;
+  }
   function setMode(m){mode=m;const reg=m==="register";$("email").type=reg?"email":"text";$("email").autocomplete=reg?"email":"username";$("emailLabel").textContent=reg?"Email":"Username or email";$("tabLogin").classList.toggle("active",!reg);$("tabRegister").classList.toggle("active",reg);["nameRow","usernameRow","phoneRow"].forEach(id=>$(id).classList.toggle("hidden",!reg));$("forgotLink").classList.toggle("hidden",reg);$("phone").required=reg;$("submitBtn").textContent=reg?"Create account":"Sign in";$("password").autocomplete=reg?"new-password":"current-password";$("authForm").classList.remove("hidden");$("resetForm").classList.add("hidden")}
   $("tabLogin").onclick=()=>setMode("login");$("tabRegister").onclick=()=>setMode("register");
   function show(text,ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"ok":"err")}
@@ -205,15 +243,22 @@
   function renderList(el,items,empty){el.innerHTML=items&&items.length?items.map(x=>`<div class="perk" style="margin-bottom:10px"><b>${esc(x.title||x.strategy_id||x.id||"Item")}</b><span>${esc(x.detail||x.status||x.amount||"")}</span></div>`).join(""):`<span class="empty">${empty}</span>`}
   const inr=v=>v===null||v===undefined?"—":(v<0?"−₹":"₹")+Math.abs(Number(v)).toLocaleString("en-IN",{maximumFractionDigits:2});
   const pnlCls=v=>v===null||v===undefined?"":(Number(v)>=0?"pos":"neg");
-  let dashData=null;
+  let dashData=null,dashView="deployed";
+  const pct=v=>v===null||v===undefined||!isFinite(v)?"—":(v>=0?"+":"−")+Math.abs(v).toFixed(2)+"%";
+  const snapOf=x=>x.snapshot||{};
   function stratCard(x){
-    const pnl=x.pnl_inr;
+    const pnl=x.pnl_inr,snap=snapOf(x),positions=snap.positions||[];
+    const open=snap.open_positions??positions.length;
+    const pp=x.capital_inr&&pnl!==null&&pnl!==undefined?100*pnl/x.capital_inr:null;
     return `<article class="sx-strat">
-      <span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode)}</span><span class="sx-chip">${esc(x.status||"deployed")}</span>
+      <span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode==="LIVE"?"Live":"Paper")}</span><span class="sx-chip">${esc(x.status||"Active")}</span>
       <h3>${esc(x.name)}</h3>
-      <div class="sx-pnl ${pnlCls(pnl)}">${pnl===null||pnl===undefined?"Portal PnL":inr(pnl)}</div>
-      <div class="sx-meta">${esc(x.pnl_label||"")}${x.snapshot_at?" · "+esc(x.snapshot_at):""}<br>
-      ${x.broker?"Broker: "+esc(x.broker)+" · ":""}${x.capital_inr?"Capital: "+inr(x.capital_inr):""}<br>${esc(x.description||"")}</div>
+      <div class="sx-pnl ${pnlCls(pnl)}">${pnl===null||pnl===undefined?"Portal PnL":inr(pnl)} <small style="font-size:.9rem">${pct(pp)}</small></div>
+      <div class="sx-meta">${esc(x.pnl_label||"")}${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}<br>
+      ${x.capital_inr?inr(x.capital_inr)+" capital":"Capital in portal"} · ${esc(snap.multiplier||1)}× multiplier${x.broker?" · "+esc(x.broker):""}<br>
+      SID ${esc(snap.sid||x.strategy_key)}${snap.exchange?" · "+esc(snap.exchange):""}<br>${esc(x.description||"")}</div>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Positions · ${esc(open)} open / ${positions.length}</summary>
+      ${positions.length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Instrument</th><th>Qty</th><th>Entry</th><th>LTP</th><th>P&amp;L</th></tr></thead><tbody>${positions.map(r=>`<tr><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.entry_price??"—")}</td><td>${esc(r.ltp??r.current_ltp??"—")}</td><td class="${pnlCls(r.pnl_inr)}">${inr(r.pnl_inr)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No open-position snapshot yet — open the live portal for streaming positions.</p>'}</details>
       <div class="sx-actions">
         <button class="sx-btn primary2" type="button" data-detail="${esc(x.strategy_key)}">View details</button>
         ${x.settings_enabled?`<button class="sx-btn" type="button" data-settings="${esc(x.strategy_key)}">Settings</button>`:""}
@@ -225,16 +270,29 @@
     const box=$("detailSection");box.classList.remove("hidden");
     box.innerHTML="<p class='empty'>Loading strategy…</p>";box.scrollIntoView({behavior:"smooth"});
     try{
-      const d=await window.StratexaCustomer.strategyDetail(key),x=d.strategy;
-      const metrics=Object.entries(d.metrics||{}).map(([k,v])=>`<div class="sx-kpi"><small>${esc(k.replaceAll("_"," "))}</small><b>${esc(v)}</b></div>`).join("");
-      const pos=(d.positions||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Instrument</th><th>Side</th><th>Qty</th><th>Entry</th><th>LTP</th><th>P&amp;L</th></tr></thead><tbody>${d.positions.map(r=>`<tr><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.side||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.entry_price??"—")}</td><td>${esc(r.ltp??r.current_ltp??"—")}</td><td class="${pnlCls(r.pnl_inr)}">${inr(r.pnl_inr)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No open-position snapshot in the central dashboard yet.</p>';
-      const trades=(d.trades||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Date</th><th>Result</th><th>P&amp;L</th></tr></thead><tbody>${d.trades.map(r=>`<tr><td>${esc(r.date||"—")}</td><td>${esc(r.result||"—")}</td><td class="${pnlCls(r.pnl_inr)}">${inr(r.pnl_inr)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">Historical trade results open in your customer portal / unlocked report.</p>';
-      box.innerHTML=`<h2>${esc(x.name)}</h2><p class="sx-meta">${esc(x.mode)} · ${esc(x.broker||"Broker linked in portal")} · ${x.capital_inr?"Capital "+inr(x.capital_inr):""}</p>
+      const d=await window.StratexaCustomer.strategyDetail(key),x=d.strategy,snap=snapOf(x);
+      const posTable=rows=>rows&&rows.length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Instrument</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit / LTP</th><th>P&amp;L</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.side||r.order_type||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.entry_price??"—")}</td><td>${esc(r.exit_price??r.ltp??r.current_ltp??"—")}</td><td class="${pnlCls(r.pnl_inr??r.pnl)}">${inr(r.pnl_inr??r.pnl)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No recorded legs in the central snapshot yet.</p>';
+      const greeks=d.greeks?`<div class="sx-greeks">${["delta","gamma","theta","vega"].map(k=>`<div class="sx-greek"><small>${k[0].toUpperCase()+k.slice(1)}</small><b>${esc(d.greeks[k]??"—")}</b></div>`).join("")}</div>`:'<p class="empty">Greeks unavailable — Stratexa does not publish option Greeks for this strategy yet.</p>';
+      const summaryRows=[["Strategy ID",snap.sid||x.strategy_key],["Deployed",snap.deployed_at||"—"],["Execution",x.mode],["Status",x.status||"Active"],["Broker",x.broker||"Linked in portal"],["Exchange",snap.exchange||"—"],["Capital",x.capital_inr?inr(x.capital_inr):"—"],["Run counter",snap.run_counter??snap.cycle??"—"],["Open positions",snap.open_positions??(d.positions||[]).length]];
+      const panels={
+        overview:`<div class="sx-summary"><small>Session / run P&amp;L</small><div class="sx-pnl ${pnlCls(x.pnl_inr)}" style="font-size:2.2rem">${x.pnl_inr===null||x.pnl_inr===undefined?"Portal PnL":inr(x.pnl_inr)}</div>
+          <p class="sx-meta">${pct(x.capital_inr&&x.pnl_inr!==null&&x.pnl_inr!==undefined?100*x.pnl_inr/x.capital_inr:null)} of deployed capital · before charges · ${esc(x.pnl_label||"")}${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}</p>
+          <div class="sx-summary-grid"><div><small>Capital</small><div class="sx-pnl">${x.capital_inr?inr(x.capital_inr):"—"}</div></div><div><small>Open legs · Multiplier</small><div class="sx-pnl">${esc(snap.open_positions??(d.positions||[]).length)} · ${esc(snap.multiplier||1)}×</div></div></div>
+          <h3>Greeks</h3>${greeks}</div><h3>Summary</h3><div class="sx-scroll"><table class="sx-table"><tbody>${summaryRows.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table></div>`,
+        positions:`<h3>Open legs</h3>${posTable(d.positions)}<h3>Closed legs</h3>${posTable(d.closed_positions)}`,
+        orders:(d.orders||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Time</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Price</th><th>Status</th></tr></thead><tbody>${d.orders.map(r=>`<tr><td>${esc(r.time||r.timestamp||"—")}</td><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.side||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.price??"—")}</td><td>${esc(r.status||"—")}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No orders recorded in the central snapshot for the latest session. Order history opens in your customer portal.</p>',
+        alerts:(d.alerts||[]).length?d.alerts.map(a=>`<div class="perk" style="margin-bottom:10px"><b>${esc(a.time||a.timestamp||"Alert")}</b><span>${esc(a.message||a.event||"")}</span></div>`).join(""):'<p class="empty">No alerts recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>',
+        notes:(d.notes||[]).length?d.notes.map(n=>`<div class="perk" style="margin-bottom:10px"><b>${esc(n.title||"Note")}</b><span>${esc(n.body||n.text||"")}</span></div>`).join(""):'<p class="empty">No notes for this strategy yet.</p>'};
+      box.innerHTML=`<p class="sx-meta">${esc(x.broker||"STRATEXA")} · SID ${esc(snap.sid||x.strategy_key)} · ${esc(x.mode)}</p><h2>${esc(x.name)}</h2>
+        <p class="sx-meta"><span class="sx-chip live">${esc(x.status||"Active")}</span> ${esc(snap.multiplier||1)}× multiplier · ${esc(snap.open_positions??(d.positions||[]).length)} open legs${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}</p>
         ${d.message?`<p class="fine">${esc(d.message)}</p>`:""}
-        ${metrics?`<div class="sx-agg">${metrics}</div>`:""}
-        <h3>Open positions &amp; LTPs</h3>${pos}<h3>Historical trade results</h3>${trades}
+        <div class="sx-viewtabs">${Object.keys(panels).map((k,i)=>`<button type="button" data-detailtab="${k}" class="${i===0?"active":""}">${k[0].toUpperCase()+k.slice(1)}</button>`).join("")}
+        ${x.settings_enabled?`<button type="button" data-settings="${esc(x.strategy_key)}">Settings</button>`:""}</div>
+        ${Object.entries(panels).map(([k,v],i)=>`<section data-detailpanel="${k}" class="${i?"hidden":""}" style="margin-top:16px">${v}</section>`).join("")}
+        <h3>Historical trade results</h3>${(d.trades||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Date</th><th>Result</th><th>P&amp;L</th></tr></thead><tbody>${d.trades.map(r=>`<tr><td>${esc(r.date||"—")}</td><td>${esc(r.result||"—")}</td><td class="${pnlCls(r.pnl_inr??r.pnl)}">${inr(r.pnl_inr??r.pnl)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">Historical trade results open in your customer portal / unlocked report.</p>'}
         <div class="sx-actions">${x.portal_url?`<a class="sx-btn primary2" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Open live portal / reports</a>`:""}
-        ${x.settings_enabled?`<button class="sx-btn" type="button" data-settings="${esc(x.strategy_key)}">Settings</button>`:""}</div>`;
+        <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button></div>`;
+      box.querySelectorAll("[data-detailtab]").forEach(b=>b.onclick=()=>{box.querySelectorAll("[data-detailtab]").forEach(y=>y.classList.toggle("active",y===b));box.querySelectorAll("[data-detailpanel]").forEach(p=>p.classList.toggle("hidden",p.dataset.detailpanel!==b.dataset.detailtab))});
       bindDashButtons(box);
     }catch(err){box.innerHTML=`<p class="empty">${esc(err.message||"Could not load strategy.")}</p>`}
   }
@@ -277,33 +335,69 @@
     root.querySelectorAll("[data-settings]").forEach(b=>b.onclick=()=>showSettings(b.dataset.settings));
     root.querySelectorAll("[data-square]").forEach(b=>b.onclick=()=>squareOff(b.dataset.square,"this strategy"));
   }
-  document.querySelectorAll("[data-dtab]").forEach(b=>b.onclick=()=>{
-    document.querySelectorAll("[data-dtab]").forEach(x=>x.classList.toggle("active",x===b));
-    document.querySelectorAll("[data-dpanel]").forEach(p=>p.classList.toggle("hidden",p.dataset.dpanel!==b.dataset.dtab));
-  });
+  function showDashTab(tab){
+    document.querySelectorAll("[data-dtab]").forEach(x=>x.classList.toggle("active",x.dataset.dtab===tab));
+    document.querySelectorAll("[data-dpanel]").forEach(p=>p.classList.toggle("hidden",p.dataset.dpanel!==tab));
+    document.querySelectorAll("[data-bottom]").forEach(x=>x.classList.toggle("active",x.dataset.bottom===tab));
+  }
+  document.querySelectorAll("[data-dtab]").forEach(b=>b.onclick=()=>showDashTab(b.dataset.dtab));
+  document.querySelectorAll("[data-bottom]").forEach(b=>b.onclick=()=>{showDashTab(b.dataset.bottom);window.scrollTo({top:0,behavior:"smooth"})});
+  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{dashView=b.dataset.view;document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x===b));renderSections()});
+  $("dashSearch").addEventListener("input",renderSections);$("dashFilter").addEventListener("change",renderSections);
+  function renderSections(){
+    const d=dashData||{},q=($("dashSearch")?.value||"").toLowerCase(),f=$("dashFilter")?.value||"all";
+    if(dashView==="backtests"){
+      const items=d.unlocks||d.reports||[];
+      $("sections").innerHTML=`<section class="sx-sec"><h2>Backtests &amp; unlocked reports</h2><p class="sx-meta">Full history and backtest reports tied to this account.</p>${items.length?`<div class="sx-cards">${items.map(x=>`<article class="sx-strat"><h3>${esc(x.strategy_id)}</h3><p class="sx-meta">History unlocked · ${esc(x.created_at||"")}</p><div class="sx-actions"><a class="sx-btn primary2" href="/portal.html?strategy=${encodeURIComponent(x.strategy_id)}">Open report</a></div></article>`).join("")}</div>`:'<p class="empty" style="margin-top:12px">No unlocked backtest reports yet. Current-month results are free in the Live Marketplace; full history unlocks for ₹99.</p>'}</section>`;
+      return;
+    }
+    const titles={subscribed:"Subscribed",prebuilt:"Pre-Built",own:"My Own Strategy"};
+    const subs={subscribed:"Marketplace strategies you subscribe to.",prebuilt:"Pre-built templates deployed for you.",own:"Your custom strategies, built and maintained by Stratexa."};
+    const match=x=>{
+      const snap=snapOf(x),hay=`${x.name} ${x.broker||""} ${snap.sid||""} ${x.strategy_key}`.toLowerCase();
+      if(q&&!hay.includes(q))return false;
+      if(f==="LIVE"&&x.mode!=="LIVE")return false;
+      if(f==="PAPER"&&x.mode==="LIVE")return false;
+      if(f==="active"&&!/active|deployed|running/i.test(x.status||"deployed"))return false;
+      if(dashView==="deployed"&&!/active|deployed|running/i.test(x.status||"deployed"))return false;
+      return true;
+    };
+    $("sections").innerHTML=Object.keys(titles).map(k=>{
+      const items=((d.sections&&d.sections[k])||[]).filter(match);
+      return `<section class="sx-sec"><h2>${titles[k]}</h2><p class="sx-meta">${subs[k]}</p>
+        ${items.length?`<div class="sx-cards">${items.map(stratCard).join("")}</div>`:'<p class="empty" style="margin-top:12px">Nothing matches here yet. Use Discover / Buy to add a strategy.</p>'}</section>`;
+    }).join("");
+    bindDashButtons($("sections"));
+  }
   async function loadDashboard(){
     const me=await window.StratexaCustomer.me();
     $("authView").classList.add("hidden");$("dashView").classList.remove("hidden");
+    if(maybeResume(me))return me;
     const needsPhone=!!me.phone_verification_required;
     $("phoneVerify").classList.toggle("hidden",!needsPhone);
     $("dashGrid").classList.toggle("hidden",needsPhone);
     if(needsPhone&&me.phone)$("verifyPhone").value=me.phone;
     $("dashUser").textContent=me?`Signed in as ${me.username||me.email} · only your deployed strategies are shown`:"Signed in";
     const d=await window.StratexaCustomer.dashboard().catch(()=>({}));dashData=d;
-    const agg=d.aggregate||{};
-    $("aggregate").innerHTML=`
-      <div class="sx-kpi"><small>Aggregate P&amp;L</small><b class="${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal":inr(agg.known_pnl_inr)}</b><span>${esc(agg.pnl_note||"")}</span></div>
-      <div class="sx-kpi"><small>Deployed</small><b>${agg.strategy_count??0}</b><span>strategies on this account</span></div>
-      <div class="sx-kpi"><small>Live</small><b>${agg.live_count??0}</b><span>live-mode strategies</span></div>
-      <div class="sx-kpi"><small>Paper</small><b>${agg.paper_count??0}</b><span>paper-mode strategies</span></div>`;
-    const titles={subscribed:"Subscribed",prebuilt:"Pre-Built",own:"My Own Strategy"};
-    const subs={subscribed:"Marketplace strategies you subscribe to.",prebuilt:"Pre-built templates deployed for you.",own:"Your custom strategies, built and maintained by Stratexa."};
-    $("sections").innerHTML=Object.keys(titles).map(k=>{
-      const items=(d.sections&&d.sections[k])||[];
-      return `<section class="sx-sec"><h2>${titles[k]}</h2><p class="sx-meta">${subs[k]}</p>
-        ${items.length?`<div class="sx-cards">${items.map(stratCard).join("")}</div>`:'<p class="empty" style="margin-top:12px">Nothing deployed here yet. Use Buy / Deploy to add one.</p>'}</section>`;
-    }).join("");
-    bindDashButtons($("sections"));
+    const agg=d.aggregate||{},strategies=d.strategies||[];
+    const sessionLabel=agg.as_of?`Last session · ${agg.as_of}`:"Today / last session";
+    $("todayHead").innerHTML=`<div class="sx-today"><div><h2>${esc(sessionLabel.split(" · ")[0])} <small style="font-size:.95rem;color:var(--mut)">· ${agg.open_positions??"—"} open</small></h2>
+      <p class="sx-meta">${esc(sessionLabel)} · ${esc(agg.execution_mode||"—")} · as of ${esc(agg.as_of||"portal sync pending")}</p></div>
+      <div><div class="big ${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":inr(agg.known_pnl_inr)}</div><div class="${pnlCls(agg.pnl_pct)}" style="text-align:right;font-family:'JetBrains Mono',monospace">${pct(agg.pnl_pct)}</div></div></div>`;
+    $("summaryCard").innerHTML=`<div class="sx-summary"><small>SUMMARY · ${esc(sessionLabel)}</small>
+      <div class="sx-pnl ${pnlCls(agg.known_pnl_inr)}" style="font-size:2.3rem">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":inr(agg.known_pnl_inr)} <small style="font-size:1rem">${pct(agg.pnl_pct)}</small></div>
+      <p class="sx-meta">as of ${esc(agg.as_of||"portal sync pending")} · ${esc(agg.execution_mode||"—")}</p>
+      <div class="sx-summary-grid"><div><small>Capital</small><div class="sx-pnl">${agg.capital_inr?inr(agg.capital_inr):"—"}</div></div>
+      <div><small>Position value</small><div class="sx-pnl">${agg.position_value_inr===null||agg.position_value_inr===undefined?"—":inr(agg.position_value_inr)}</div><p class="sx-meta">${agg.open_positions??"—"} open positions</p></div></div>
+      <p class="fine">P&amp;L is before charges. Position value is what open legs are worth, not profit. Each strategy below shows its session/run P&amp;L from the last portal snapshot; open the live portal for streaming MTM until portal sync is linked. ${esc(agg.pnl_note||"")}</p></div>`;
+    $("greeksCard").innerHTML=agg.greeks?`<div class="sx-greeks">${["delta","gamma","theta","vega"].map(k=>`<div class="sx-greek"><small>${k[0].toUpperCase()+k.slice(1)}</small><b>${Number(agg.greeks[k]||0).toFixed(2)}</b></div>`).join("")}</div>`
+      :`<div class="sx-summary" style="margin:0"><p class="sx-meta" style="margin:0">${agg.open_positions?"Greeks unavailable — portal sync does not publish option Greeks yet.":"No open option positions in the last snapshot."}</p></div>`;
+    const maxAbs=Math.max(1,...strategies.map(x=>Math.abs(x.pnl_inr||0)));
+    $("pnlBars").innerHTML=strategies.length?strategies.map(x=>{const v=x.pnl_inr||0,w=Math.min(50,50*Math.abs(v)/maxAbs);
+      return `<div class="sx-bar-row"><span><b>${esc(x.name)}</b> <span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode)}</span></span><b class="${pnlCls(x.pnl_inr)}" style="text-align:right">${x.pnl_inr===null||x.pnl_inr===undefined?"Portal":inr(x.pnl_inr)}</b>
+      <div class="sx-bar-track"><div class="sx-bar-fill" style="${v>=0?`left:50%;width:${w}%;background:var(--gr2)`:`right:50%;width:${w}%;background:var(--bad)`}"></div></div></div>`}).join("")
+      :'<p class="empty">No deployed strategies yet.</p>';
+    renderSections();
     $("profile").innerHTML=d.profile?`<div class="perk"><b>${esc(d.profile.name||"Customer")}</b><span>Username: ${esc(d.profile.username||"—")} · Email: ${esc(d.profile.email||"—")} · Phone: ${esc(d.profile.phone||"—")} (${esc(d.profile.phone_verification_status||"")})</span></div>`:"";
     renderList($("payments"),(d.payments||[]).map(x=>({title:x.strategy_id||"Payment",detail:`${x.status} · ₹${(x.amount_paise/100).toLocaleString("en-IN")} · ${x.created_at||""}`})),"No payments tracked yet.");
     renderList($("unlocks"),(d.unlocks||d.reports||[]).map(x=>({title:x.strategy_id,detail:"History unlocked · "+(x.created_at||"")})),"No unlocked reports yet. Unlock a strategy history for ₹99 from the Live Marketplace.");
@@ -353,6 +447,6 @@
     try{await loadDashboard()}catch{}});
 })();
 </script>
-    <script defer src="/space-redesign.js?v=20261229c"></script>
+    <script defer src="/space-redesign.js?v=20261229e"></script>
   </body>
 </html>

@@ -40,3 +40,15 @@ pretends execution.
 4. Per-strategy square-off endpoint on customer portals.
 5. Fresh Krishna/Sandip central passwords via secure provisioning script;
    never reuse passwords shared in chat.
+
+## Unified view (Tradetron reference, Stratexa-branded)
+Today/Last-session aggregate header (open count, P&L, %, as-of, execution
+mode), Summary card (capital, position value, open positions, explanation),
+strategy-wise P&L bars, Greeks aggregate only when snapshot data provides
+them (otherwise honest unavailable/no-open-positions), Deployed | My
+strategies | Backtests views above Subscribed | Pre-Built | My Own Strategy
+sections, search/filter, expandable positions on cards. Detail tabs:
+Overview | Positions | Orders | Alerts | Notes + Settings where editable.
+Orders/alerts/notes/Greeks come only from snapshot data; empty states are
+honest, never fabricated. Mobile bottom nav: Today | Strategies |
+Discover/Buy | Reports | Account.
