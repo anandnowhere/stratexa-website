@@ -103,6 +103,74 @@
     .sx-greeks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sx-greek{border:1px solid var(--line);border-radius:14px;padding:14px}.sx-greek small{color:var(--mut);display:block}.sx-greek b{font-family:"JetBrains Mono",monospace;font-size:1.2rem}
     .sx-bottomnav{display:none}
     @media(max-width:720px){.sx-summary-grid .sx-pnl{font-size:1.12rem}#dashView{padding-bottom:96px}.sx-bottomnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}.sx-bottomnav button{border:0;background:transparent;color:var(--mut);font:700 .72rem Outfit,sans-serif;padding:8px 2px}.sx-bottomnav button.active{color:var(--gr2)}.sx-greeks{grid-template-columns:repeat(2,1fr)}.sx-today h2{font-size:1.25rem}.sx-today .big{font-size:1.25rem;white-space:nowrap}}
+
+    /* ===== Clean app shell (signed-in) ===== */
+    body.sx-app #sx-global-ticker,body.sx-app .navbar{display:none!important}
+    body.sx-app .wrap{padding:0!important}
+    body.sx-app{background:var(--bg)}
+    #dashView{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
+    .app-shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+    .app-side{position:sticky;top:0;height:100vh;border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;gap:6px;background:color-mix(in srgb,var(--card) 55%,var(--bg))}
+    .app-brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px}
+    .app-brand .logo-icon{width:36px;height:36px;flex:none}
+    .app-brand b{font-family:Outfit,sans-serif;letter-spacing:.04em;display:block;line-height:1.1}
+    .app-brand small{color:var(--gr2);font-family:"JetBrains Mono",monospace;font-size:.58rem;letter-spacing:.14em}
+    .app-side button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:var(--mut);font:700 .95rem Outfit,sans-serif;padding:12px;border-radius:12px;cursor:pointer}
+    .app-side button.active{background:color-mix(in srgb,var(--gr) 16%,transparent);color:var(--tx)}
+    .app-side .spacer{flex:1}
+    .app-side .who{color:var(--mut);font-size:.8rem;padding:10px 12px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+    .app-main{min-width:0;padding:0 clamp(16px,3vw,36px) 48px;max-width:1180px;width:100%;margin:0 auto}
+    .app-topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin:0 calc(-1*clamp(16px,3vw,36px));padding:14px clamp(16px,3vw,36px)}
+    .sx-today{border:0;padding:0;margin:0;align-items:center}
+    .sx-today h2{font-size:1.15rem}.sx-today .big{font-size:1.3rem}
+    .sx-today .sx-meta{margin:2px 0 0;font-size:.8rem}
+    .app-sec-title{font-family:Outfit,sans-serif;font-size:1.05rem;margin:26px 0 10px}
+    .sx-summary{margin-top:18px}
+    .sx-strat{border-radius:18px;padding:18px}
+    .sx-card-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+    .sx-card-head h3{margin:0;font-size:1.08rem;line-height:1.3}
+    .sx-card-pnl{text-align:right;flex:none}
+    .sx-card-pnl .sx-pnl{margin:0;font-size:1.25rem}
+    .sx-card-pnl small{color:var(--mut);font-family:"JetBrains Mono",monospace}
+    .sx-chips{margin:10px 0 2px;display:flex;gap:6px;flex-wrap:wrap}
+    .sx-chip{margin:0}
+    .sx-actions .sx-btn{padding:9px 13px;font-size:.88rem}
+    .sx-viewtabs{margin-top:22px;border-bottom:1px solid var(--line);gap:22px}
+    .sx-viewtabs button{border:0;background:transparent;border-radius:0;padding:10px 2px;color:var(--mut);font-size:.98rem}
+    .sx-viewtabs button.active{background:transparent;color:var(--tx);box-shadow:inset 0 -3px 0 var(--gr)}
+    .sx-tools input{border-radius:14px}.sx-tools select{flex:0 1 170px;border-radius:14px}
+    .detail-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0 6px}
+    .detail-top h2{font-family:Outfit,sans-serif;margin:0;font-size:1.15rem;text-align:center}
+    .icon-btn{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:1.15rem;cursor:pointer}
+    .detail-name{font-family:Outfit,sans-serif;font-size:clamp(1.5rem,4vw,2rem);margin:10px 0 8px;line-height:1.2}
+    #detailSection{margin-top:0}
+    .sx-bottomnav button{display:flex;flex-direction:column;align-items:center;gap:3px}
+    .sx-bottomnav .ic{font-size:1.05rem;line-height:1}
+    @media(max-width:860px){
+      .app-shell{grid-template-columns:minmax(0,1fr)}
+      .app-side{display:none}
+      .app-main{padding-bottom:104px}
+      .sx-today h2{font-size:1.02rem}.sx-today .big{font-size:1.12rem}
+      .sx-summary .sx-pnl{font-size:1.9rem!important}
+      .sx-greeks{grid-template-columns:repeat(2,1fr)}
+      .sx-tools select{flex:1 1 130px}
+    }
+
+    body.sx-app .sx-dash-tabs{display:none!important}
+    body.sx-app .wrap{padding:0!important;margin:0!important}
+    body.sx-app #dashView{margin:0!important;padding:0!important;max-width:none!important}
+    body.sx-app #dashView section{background:transparent!important;border:0!important;padding:0!important;margin:0!important;border-radius:0!important}
+    body.sx-app #dashView .sx-summary{border:1px solid var(--line)!important;border-radius:18px!important;padding:20px!important;margin-top:18px!important}
+    .sx-summary-grid .sx-pnl{white-space:nowrap}
+    @media(max-width:860px){.sx-summary-grid .sx-pnl{font-size:1.02rem}.sx-summary{padding:16px!important}body.sx-app #dashView .sx-summary{padding:16px!important}}
+
+    html:has(>body.sx-app){padding-top:0!important}
+    body.sx-app{padding-top:0!important}
+    @media(max-width:860px){.sx-tools input{flex:1.6;min-width:0}.sx-tools select{flex:0 1 118px;min-width:0}.sx-summary-grid{gap:10px}.sx-summary-grid>div+div{padding-left:10px}.sx-summary-grid .sx-pnl{font-size:.9rem;letter-spacing:-.03em}}
+
+    .sx-summary-grid .sx-pnl{font-family:Outfit,sans-serif;font-weight:700}
+    #detailSection .sx-viewtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    #detailSection .sx-viewtabs button{white-space:nowrap}
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
     <link rel="stylesheet" href="/space-redesign.css?v=20261229e" />
@@ -162,16 +230,23 @@
   </main>
 <div class="wrap">
   <main class="card hidden" id="dashView">
-    <div style="display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap">
-      <div><span class="sx-kicker">My Dashboard</span><h1 style="font-size:2.2rem;margin:8px 0 4px">Deployed strategies</h1><p class="lead" id="dashUser"></p></div>
-      <div class="sx-actions"><button class="sx-btn danger" id="squareAll" type="button">Square Off All</button><button class="theme" id="logoutBtn" type="button">Sign out</button></div>
-    </div>
-    <div class="tabs sx-dash-tabs" role="tablist">
-      <button class="active" type="button" data-dtab="deployed">Deployed</button>
-      <button type="button" data-dtab="buy">Buy / Deploy</button>
-      <button type="button" data-dtab="reports">Reports &amp; Payments</button>
-      <button type="button" data-dtab="profile">Profile &amp; Security</button>
-    </div>
+   <div class="app-shell">
+    <aside class="app-side" aria-label="Account">
+      <div class="app-brand"><div class="logo-icon"><svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 45V75H55" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div><b>STRATEXA.IN</b><small>AUTOMATE. EXECUTE. ELEVATE.</small></div></div>
+      <button type="button" data-dtab="deployed" class="active">Today</button>
+      <button type="button" data-dtab="deployed">Strategies</button>
+      <button type="button" data-dtab="buy">Discover</button>
+      <button type="button" data-dtab="reports">Reports</button>
+      <button type="button" data-dtab="profile">Account</button>
+      <div class="spacer"></div>
+      <button type="button" id="appThemeBtn">Theme</button>
+      <button type="button" id="squareAll" style="color:var(--bad)">Square Off All</button>
+      <button type="button" id="logoutBtn">Sign out</button>
+      <div class="who" id="dashUser"></div>
+    </aside>
+    <div class="app-main">
+    <div class="app-topbar" id="appTopbar"><div id="todayHead"></div></div>
     <div id="phoneVerify" class="sx-verify hidden">
       <h2>Verify your WhatsApp number</h2>
       <p class="lead" style="font-size:.95rem">Phone verification is required before dashboard purchases. We don’t send an OTP — you send us a code on WhatsApp from your number, and the Stratexa desk confirms it.</p>
@@ -185,9 +260,9 @@
     </div>
     <div id="dashGrid">
       <section data-dpanel="deployed">
-        <div id="todayHead"></div><div id="summaryCard"></div>
-        <div class="sx-sec"><h2>Greeks</h2><div id="greeksCard"></div></div>
-        <div class="sx-sec"><h2>Strategy-wise P&amp;L</h2><p class="sx-meta">Loss ← 0 → Profit · adds up to the known total</p><div class="sx-bars" id="pnlBars"></div></div>
+        <div id="summaryCard"></div>
+        <h2 class="app-sec-title">Greeks</h2><div><div id="greeksCard"></div></div>
+        <h2 class="app-sec-title">Strategy-wise P&amp;L</h2><div><p class="sx-meta">Loss ← 0 → Profit · adds up to the known total</p><div class="sx-bars" id="pnlBars"></div></div>
         <div class="sx-viewtabs" role="tablist" aria-label="Strategy views">
           <button type="button" class="active" data-view="deployed">Deployed</button>
           <button type="button" data-view="mine">My strategies</button>
@@ -197,7 +272,6 @@
         <select id="dashFilter" aria-label="Filter strategies"><option value="all">All modes</option><option value="LIVE">Live</option><option value="PAPER">Paper</option><option value="active">Active</option></select></div>
         <div id="sections"></div>
         <div class="msg" id="dashMsg"></div>
-        <section id="detailSection" class="sx-sec hidden"></section>
       </section>
       <section data-dpanel="buy" class="hidden">
         <h2 style="font-family:Outfit,sans-serif">Buy / Deploy a strategy</h2>
@@ -211,13 +285,16 @@
       <section data-dpanel="reports" class="hidden" id="reportsSection"><h2 style="font-family:Outfit,sans-serif">Reports &amp; Payments</h2><h3>Payments</h3><div id="payments" class="empty">Loading…</div><h3>Unlocked reports</h3><div id="unlocks" class="empty">Loading…</div></section>
       <section data-dpanel="profile" class="hidden" id="profileSection"><h2 style="font-family:Outfit,sans-serif">Profile &amp; Security</h2><div id="profile" class="empty">Loading…</div><p class="empty">Use a unique password. Contact hello@stratexa.in to rotate credentials or update strategy assignment.</p></section>
     </div>
+    <section id="detailSection" class="hidden"></section>
+    </div>
+   </div>
     <dialog class="sx-modal" id="settingsModal" aria-label="Strategy settings"></dialog>
     <nav class="sx-bottomnav" aria-label="Dashboard">
-      <button type="button" data-bottom="deployed" class="active">Today</button>
-      <button type="button" data-bottom="deployed">Strategies</button>
-      <button type="button" data-bottom="buy">Discover / Buy</button>
-      <button type="button" data-bottom="reports">Reports</button>
-      <button type="button" data-bottom="profile">Account</button>
+      <button type="button" data-bottom="deployed" class="active"><span class="ic">◈</span>Today</button>
+      <button type="button" data-bottom="deployed"><span class="ic">▦</span>Strategies</button>
+      <button type="button" data-bottom="buy"><span class="ic">◎</span>Discover</button>
+      <button type="button" data-bottom="reports"><span class="ic">▤</span>Reports</button>
+      <button type="button" data-bottom="profile"><span class="ic">◉</span>Account</button>
     </nav>
   </main>
 </div>
@@ -252,9 +329,9 @@
     const open=snap.open_positions??positions.length;
     const pp=x.capital_inr&&pnl!==null&&pnl!==undefined?100*pnl/x.capital_inr:null;
     return `<article class="sx-strat">
-      <span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode==="LIVE"?"Live":"Paper")}</span><span class="sx-chip">${esc(x.status||"Active")}</span>
-      <h3>${esc(x.name)}</h3>
-      <div class="sx-pnl ${pnlCls(pnl)}">${pnl===null||pnl===undefined?"Portal PnL":signed(pnl)} <small style="font-size:.9rem">${pct(pp)}</small></div>
+      <div class="sx-card-head"><h3>${esc(x.name)}</h3>
+      <div class="sx-card-pnl"><div class="sx-pnl ${pnlCls(pnl)}">${pnl===null||pnl===undefined?"Portal PnL":signed(pnl)}</div><small>${pct(pp)}</small></div></div>
+      <div class="sx-chips"><span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode==="LIVE"?"Live":"Paper")}</span><span class="sx-chip">${esc(x.status||"Active")}</span>${x.broker?`<span class="sx-chip">${esc(x.broker)}</span>`:""}</div>
       <div class="sx-meta">${esc(x.pnl_label||"")}${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}<br>
       ${x.capital_inr?inr(x.capital_inr)+" capital":"Capital in portal"} · ${esc(snap.multiplier||1)}× multiplier${x.broker?" · "+esc(x.broker):""}<br>
       SID ${esc(snap.sid||x.strategy_key)}${snap.exchange?" · "+esc(snap.exchange):""}<br>${esc(x.description||"")}</div>
@@ -269,7 +346,8 @@
   }
   async function showDetail(key){
     const box=$("detailSection");box.classList.remove("hidden");
-    box.innerHTML="<p class='empty'>Loading strategy…</p>";box.scrollIntoView({behavior:"smooth"});
+    $("dashGrid").classList.add("hidden");$("appTopbar").classList.add("hidden");window.scrollTo({top:0});
+    box.innerHTML="<p class='empty'>Loading strategy…</p>";
     try{
       const d=await window.StratexaCustomer.strategyDetail(key),x=d.strategy,snap=snapOf(x);
       const posTable=rows=>rows&&rows.length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Instrument</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit / LTP</th><th>P&amp;L</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.side||r.order_type||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.entry_price??"—")}</td><td>${esc(r.exit_price??r.ltp??r.current_ltp??"—")}</td><td class="${pnlCls(r.pnl_inr??r.pnl)}">${inr(r.pnl_inr??r.pnl)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No recorded legs in the central snapshot yet.</p>';
@@ -284,7 +362,8 @@
         orders:(d.orders||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Time</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Price</th><th>Status</th></tr></thead><tbody>${d.orders.map(r=>`<tr><td>${esc(r.time||r.timestamp||"—")}</td><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.side||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.price??"—")}</td><td>${esc(r.status||"—")}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No orders recorded in the central snapshot for the latest session. Order history opens in your customer portal.</p>',
         alerts:(d.alerts||[]).length?d.alerts.map(a=>`<div class="perk" style="margin-bottom:10px"><b>${esc(a.time||a.timestamp||"Alert")}</b><span>${esc(a.message||a.event||"")}</span></div>`).join(""):'<p class="empty">No alerts recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>',
         notes:(d.notes||[]).length?d.notes.map(n=>`<div class="perk" style="margin-bottom:10px"><b>${esc(n.title||"Note")}</b><span>${esc(n.body||n.text||"")}</span></div>`).join(""):'<p class="empty">No notes for this strategy yet.</p>'};
-      box.innerHTML=`<p class="sx-meta">${esc(x.broker||"STRATEXA")} · SID ${esc(snap.sid||x.strategy_key)} · ${esc(x.mode)}</p><h2>${esc(x.name)}</h2>
+      box.innerHTML=`<div class="detail-top"><button class="icon-btn" type="button" id="detailBack" aria-label="Back">←</button><h2>Strategy</h2><button class="icon-btn" type="button" id="detailMenu" aria-label="Strategy actions">•••</button></div>
+        <p class="sx-meta">${esc(x.broker||"STRATEXA")} · SID ${esc(snap.sid||x.strategy_key)}</p><div class="detail-name">${esc(x.name)}</div>
         <p class="sx-meta"><span class="sx-chip live">${esc(x.status||"Active")}</span> ${esc(snap.multiplier||1)}× multiplier · ${esc(snap.open_positions??(d.positions||[]).length)} open legs${x.snapshot_at?" · as of "+esc(x.snapshot_at):""}</p>
         ${d.message?`<p class="fine">${esc(d.message)}</p>`:""}
         <div class="sx-viewtabs">${Object.keys(panels).map((k,i)=>`<button type="button" data-detailtab="${k}" class="${i===0?"active":""}">${k[0].toUpperCase()+k.slice(1)}</button>`).join("")}
@@ -295,6 +374,8 @@
         <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button></div>`;
       box.querySelectorAll("[data-detailtab]").forEach(b=>b.onclick=()=>{box.querySelectorAll("[data-detailtab]").forEach(y=>y.classList.toggle("active",y===b));box.querySelectorAll("[data-detailpanel]").forEach(p=>p.classList.toggle("hidden",p.dataset.detailpanel!==b.dataset.detailtab))});
       bindDashButtons(box);
+      $("detailBack").onclick=()=>showDashTab("deployed");
+      $("detailMenu").onclick=()=>{if(x.settings_enabled)showSettings(x.strategy_key);else if(x.portal_url)window.open(x.portal_url,"_blank","noopener")};
     }catch(err){box.innerHTML=`<p class="empty">${esc(err.message||"Could not load strategy.")}</p>`}
   }
   async function showSettings(key){
@@ -337,6 +418,7 @@
     root.querySelectorAll("[data-square]").forEach(b=>b.onclick=()=>squareOff(b.dataset.square,"this strategy"));
   }
   function showDashTab(tab){
+    $("detailSection").classList.add("hidden");$("dashGrid").classList.remove("hidden");$("appTopbar").classList.remove("hidden");
     document.querySelectorAll("[data-dtab]").forEach(x=>x.classList.toggle("active",x.dataset.dtab===tab));
     document.querySelectorAll("[data-dpanel]").forEach(p=>p.classList.toggle("hidden",p.dataset.dpanel!==tab));
     document.querySelectorAll("[data-bottom]").forEach(x=>x.classList.toggle("active",x.dataset.bottom===tab));
@@ -372,7 +454,7 @@
   }
   async function loadDashboard(){
     const me=await window.StratexaCustomer.me();
-    $("authView").classList.add("hidden");$("dashView").classList.remove("hidden");
+    $("authView").classList.add("hidden");$("dashView").classList.remove("hidden");document.body.classList.add("sx-app");
     if(maybeResume(me))return me;
     const needsPhone=!!me.phone_verification_required;
     $("phoneVerify").classList.toggle("hidden",!needsPhone);
@@ -385,7 +467,7 @@
     $("todayHead").innerHTML=`<div class="sx-today"><div><h2>${esc(sessionLabel.split(" · ")[0])} <small style="font-size:.95rem;color:var(--mut)">· ${agg.open_positions??"—"} open</small></h2>
       <p class="sx-meta">${esc(sessionLabel)} · ${esc(agg.execution_mode||"—")} · as of ${esc(agg.as_of||"portal sync pending")}</p></div>
       <div><div class="big ${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":signed(agg.known_pnl_inr)}</div><div class="${pnlCls(agg.pnl_pct)}" style="text-align:right;font-family:'JetBrains Mono',monospace">${pct(agg.pnl_pct)}</div></div></div>`;
-    $("summaryCard").innerHTML=`<div class="sx-summary"><small>SUMMARY · ${esc(sessionLabel)}</small>
+    $("summaryCard").innerHTML=`<div class="sx-summary"><small>SUMMARY</small>
       <div class="sx-pnl ${pnlCls(agg.known_pnl_inr)}" style="font-size:2.3rem">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal PnL":signed(agg.known_pnl_inr)} <small style="font-size:1rem">${pct(agg.pnl_pct)}</small></div>
       <p class="sx-meta">as of ${esc(agg.as_of||"portal sync pending")} · ${esc(agg.execution_mode||"—")}</p>
       <div class="sx-summary-grid"><div><small>Capital</small><div class="sx-pnl">${agg.capital_inr?inr(agg.capital_inr):"—"}</div></div>
@@ -431,6 +513,7 @@
     if(r.phone_verified){phoneShow("Phone verified. Welcome!",true);await loadDashboard()}
     else phoneShow("Still pending — the Stratexa desk confirms after receiving your WhatsApp code. Please wait a little and check again.");
   }catch(err){phoneShow(err.message||"Could not check status.")}};
+  $("appThemeBtn").onclick=()=>{const t=document.documentElement.dataset.theme==="light"?"dark":"light";document.documentElement.dataset.theme=t;localStorage.setItem("theme",t)};
   $("squareAll").onclick=()=>squareOff(null,"ALL deployed strategies");
   $("logoutBtn").onclick=async()=>{try{await window.StratexaCustomer.logout()}catch{}location.reload()};
   async function initGoogle(){
