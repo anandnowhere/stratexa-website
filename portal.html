@@ -24,7 +24,7 @@
   </script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261229d"></script>
+  <script defer src="/live-ticker.js?v=20261229e"></script>
 
   <style>
     /* =========================================================================
@@ -638,7 +638,7 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229d" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229e" />
   </head>
 <body>
 
@@ -1478,42 +1478,35 @@
       const latest = s.recent_sessions && s.recent_sessions[0];
       const T0 = 555, T1 = 940; // 09:15–15:40 IST axis (display range only)
       const ticks = [[555,"09:15"],[630,"10:30"],[705,"11:45"],[780,"13:00"],[855,"14:15"],[930,"15:30"],[940,"15:40"]];
-      const parseExitPoints = sess => {
-        const raw = Array.isArray(sess?.exit_points) ? sess.exit_points : [];
-        const pts = raw.map(x => {
-          const m = String(x?.time || "").match(/^(\d{1,2}):(\d{2})$/);
-          if (!m) return null;
-          const mins = Number(m[1]) * 60 + Number(m[2]);
-          const val = Number(x.cumulative_pnl), legs = Number(x.legs || 0);
-          return (mins >= T0 && mins <= T1 && Number.isFinite(val) && legs > 0) ? { t: mins, label: `${m[1].padStart(2,"0")}:${m[2]}`, v: val, legs } : null;
-        }).filter(Boolean).sort((a, b) => a.t - b.t);
-        if (!pts.length || Math.abs(pts.at(-1).v - Number(sess.pnl || 0)) > 0.011) return [];
-        if (sess.leg_count && pts.reduce((a, x) => a + x.legs, 0) !== Number(sess.leg_count)) return [];
+      const parseMtmSeries = sess => {
+        const raw = Array.isArray(sess?.mtm_series) ? sess.mtm_series : [];
+        const pts = raw.map(x => Array.isArray(x) ? [Number(x[0]), Number(x[1])] : null)
+          .filter(x => x && x[0] >= T0 && x[0] <= T1 && Number.isFinite(x[1]));
+        if (pts.length < 2 || Math.abs(pts.at(-1)[1] - Number(sess.pnl || 0)) > 0.011) return [];
         return pts;
       };
-      let mode = "empty", feed = [], exits = [], exitPts = [], legSeq = [], finalV = 0, note = "";
+      let mode = "empty", feed = [], exits = [], legSeq = [], finalV = 0, note = "";
       if (!closed && lv.series && lv.series.length) {
         mode = "live";
         feed = lv.series.filter(p => p[0] >= T0 && p[0] <= T1);
         exits = (lv.exits || []).filter(p => p[0] >= T0 && p[0] <= T1);
         finalV = Number(lv.total || (feed.at(-1) || [0,0])[1]);
         note = `Live feed MTM · ${feed.length} recorded point${feed.length === 1 ? "" : "s"} joined in order (no smoothing)${exits.length ? ` · rings = recorded leg-exit realised P&L` : ""} · IST`;
-      } else if (latest && (exitPts = parseExitPoints(latest)).length) {
-        mode = "exits";
+      } else if (latest && (feed = parseMtmSeries(latest)).length) {
+        mode = "mtm";
         finalV = Number(latest.pnl || 0);
-        const batches = exitPts.map(x => `${x.legs} leg${x.legs === 1 ? "" : "s"} at ${x.label}`).join(" · ");
-        note = `Recorded realised P&L by leg-exit time · ${batches} IST · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date} · intraday MTM path was not recorded, so no MTM line is drawn`;
+        note = `Reconstructed from Fyers historical prices · minute MTM (realised + unrealised) · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
       } else if (latest && (latest.positions || []).length) {
         mode = "legs";
         finalV = Number(latest.pnl || 0);
         let acc = 0;
         (latest.positions || []).forEach(p => { acc = Math.round((acc + Number(p.pnl || 0)) * 100) / 100; legSeq.push(acc); });
-        note = `Recorded leg-by-leg cumulative realised P&L (sequence only — no clock times recorded) · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
+        note = `Recorded leg-by-leg cumulative realised P&L · intraday MTM not recorded for this session · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
       } else {
         finalV = 0;
         note = s.has_csv ? "No recorded session points yet" : "Paper strategy — live session points appear during market hours";
       }
-      const vals = [0, finalV, ...feed.map(p => p[1]), ...exits.map(p => p[1]), ...exitPts.map(p => p.v), ...legSeq];
+      const vals = [0, finalV, ...feed.map(p => p[1]), ...exits.map(p => p[1]), ...legSeq];
       let min = Math.min(...vals), max = Math.max(...vals);
       const pad = Math.max(100, (max - min) * 0.18); min -= pad; max += pad;
       const span = (max - min) || 100;
@@ -1536,23 +1529,16 @@
           ${exits.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="4.5" fill="none" stroke="${mC}" stroke-width="1.8"><title>Leg exit ${fmtT(p[0])} IST · realised ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
           ${feed.length ? `<text x="${sx(feed.at(-1)[0]).toFixed(1)}" y="${(sy(finalV) - 10).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="${feed.at(-1)[0] > 850 ? "end" : "middle"}">${fmtSigned(finalV, s.currency)}</text>` : ""}`;
         xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
-      } else if (mode === "exits") {
-        // Step chart of recorded realised P&L: flat at prior realised value,
-        // vertical step only at each actual leg-exit batch time. Nothing is
-        // drawn beyond the final recorded exit.
-        let d = `M${sx(T0).toFixed(1)},${zy.toFixed(1)}`, prevV = 0;
-        exitPts.forEach(x => { d += ` L${sx(x.t).toFixed(1)},${sy(prevV).toFixed(1)} L${sx(x.t).toFixed(1)},${sy(x.v).toFixed(1)}`; prevV = x.v; });
-        const area = `${d} L${sx(exitPts.at(-1).t).toFixed(1)},${zy.toFixed(1)} L${sx(T0).toFixed(1)},${zy.toFixed(1)} Z`;
+      } else if (mode === "mtm") {
+        const pts = feed.map(p => [sx(p[0]), sy(p[1])]);
+        const line = pts.map((q, i) => `${i === 0 ? "M" : "L"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
+        const area = `${line} L${pts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${pts[0][0].toFixed(1)},${zy.toFixed(1)} Z`;
+        const peak = feed.reduce((a, p) => p[1] > a[1] ? p : a, feed[0]);
+        const trough = feed.reduce((a, p) => p[1] < a[1] ? p : a, feed[0]);
         body = `<path d="${area}" fill="${endC}" opacity="0.10"/>
-          <path d="${d}" fill="none" stroke="${endC}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
-          ${exitPts.map((x, i) => {
-            const last = i === exitPts.length - 1;
-            const anchor = x.t > 850 ? "end" : x.t < 620 ? "start" : "middle";
-            const lx = x.t > 850 ? sx(x.t) : x.t < 620 ? sx(x.t) + 6 : sx(x.t);
-            const ly = sy(x.v) + (x.v >= 0 ? -12 : 20);
-            return `<circle cx="${sx(x.t).toFixed(1)}" cy="${sy(x.v).toFixed(1)}" r="${last ? 5.5 : 4.5}" fill="${x.v >= 0 ? uC : dC}" stroke="var(--d-surface)" stroke-width="2"><title>${x.label} IST · ${x.legs} leg${x.legs === 1 ? "" : "s"} exited · cumulative realised ${fmtSigned(x.v, s.currency, 2)}</title></circle>
-            <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="${x.v >= 0 ? uC : dC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="${anchor}">${last ? "FINAL " : ""}${x.label} · ${fmtSigned(x.v, s.currency)}</text>`;
-          }).join("")}`;
+          <path d="${line}" fill="none" stroke="${endC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+          ${feed.filter((p, i) => i % 6 === 0 || p === peak || p === trough || i === feed.length - 1).map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="${p === feed.at(-1) ? 5 : 3}" fill="${p[1] >= 0 ? uC : dC}" stroke="var(--d-surface)" stroke-width="1.5"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+          <text x="${sx(feed.at(-1)[0]).toFixed(1)}" y="${(sy(finalV) + (finalV >= 0 ? -12 : 20)).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">FINAL ${fmtT(feed.at(-1)[0])} · ${fmtSigned(finalV, s.currency)}</text>`;
         xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
       } else if (mode === "legs") {
         let d = `M${PL},${zy.toFixed(1)}`, prevV = 0;
@@ -1563,9 +1549,9 @@
         xLabels = legSeq.map((v, i) => (legSeq.length <= 12 || i === 0 || i === legSeq.length - 1) ? `<text x="${legX(i).toFixed(1)}" y="${H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="middle">Leg ${i + 1}</text>` : "").join("");
       } else {
         body = `<text x="${(W / 2).toFixed(1)}" y="${(H / 2).toFixed(1)}" fill="${mC}" font-size="12" font-family="JetBrains Mono, monospace" text-anchor="middle">No recorded points to plot</text>`;
-        xLabels = ticks.map(([t, l], i) => `<text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
+        xLabels = "";
       }
-      const aria = mode === "exits" ? `Recorded realised P&L step chart by leg-exit time, ending ${fmtSigned(finalV, s.currency, 2)} at ${exitPts.at(-1).label} IST`
+      const aria = mode === "mtm" ? `Intraday MTM reconstructed from Fyers historical prices, ending ${fmtSigned(finalV, s.currency, 2)}`
         : mode === "legs" ? `Recorded leg-by-leg cumulative realised P&L, ending ${fmtSigned(finalV, s.currency, 2)}`
         : mode === "live" ? `Live recorded MTM points, currently ${fmtSigned(finalV, s.currency, 2)}`
         : "No recorded session points";
@@ -2135,6 +2121,6 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261229d"></script>
+    <script defer src="/space-redesign.js?v=20261229e"></script>
   </body>
 </html>

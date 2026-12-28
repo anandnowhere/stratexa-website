@@ -10,9 +10,9 @@ Outputs (private-data lockdown):
     Never write full monthly history/curves/history into public/ again.
 
 Zero third-party broker branding, zero internal trailing-stop math/thresholds, zero spot in/out.
-Recorded leg-exit batch times are kept only as session exit_points (time +
-cumulative realised P&L + leg count) so charts never imply an unrecorded
-intraday MTM path.
+Intraday MTM was not recorded in report CSVs. After building, run
+scripts/reconstruct_mtm.py on OVH to fill recent-session mtm_series from
+Fyers historical 1-minute option prices (labelled as reconstructed).
 """
 
 from __future__ import annotations

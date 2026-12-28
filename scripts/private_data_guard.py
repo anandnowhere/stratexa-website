@@ -109,43 +109,30 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
                     # Spot in/out reveals strategy logic; never public.
                     pos.pop("spot_at_entry", None)
                     pos.pop("spot_at_exit", None)
-            # exit_points: recorded leg-exit batches only (time, cumulative
-            # realised P&L, leg count). Drop anything malformed/inconsistent
-            # rather than letting the chart imply an unrecorded path.
-            pts = sess.get("exit_points")
+            # mtm_series: reconstructed minute MTM for the free recent-3
+            # sample only. Keep only well-formed series ending at session P&L.
+            sess.pop("exit_points", None)
+            pts = sess.get("mtm_series")
             if pts is not None:
-                valid = isinstance(pts, list) and bool(pts)
+                valid = isinstance(pts, list) and len(pts) >= 2
                 cleaned = []
                 if valid:
+                    prev = -1
                     for x in pts:
-                        m = re.fullmatch(r"(\d{1,2}):(\d{2})", str((x or {}).get("time", ""))) if isinstance(x, dict) else None
-                        if not m:
+                        if not (isinstance(x, list) and len(x) == 2
+                                and isinstance(x[0], (int, float)) and isinstance(x[1], (int, float))
+                                and 555 <= x[0] <= 940 and x[0] > prev):
                             valid = False; break
-                        mins = int(m.group(1)) * 60 + int(m.group(2))
-                        try:
-                            val = float(x["cumulative_pnl"]); legs = int(x["legs"])
-                        except (KeyError, TypeError, ValueError):
-                            valid = False; break
-                        if not (555 <= mins <= 940 and legs > 0):
-                            valid = False; break
-                        cleaned.append({"time": f"{int(m.group(1)):02d}:{m.group(2)}",
-                                        "cumulative_pnl": round(val, 2), "legs": legs, "_mins": mins})
+                        prev = x[0]
+                        cleaned.append([int(x[0]), round(float(x[1]), 2)])
+                if valid and abs(cleaned[-1][1] - float(sess.get("pnl") or 0)) > 0.011:
+                    valid = False
                 if valid:
-                    cleaned.sort(key=lambda x: x["_mins"])
-                    # Recompute cumulative chronologically is impossible from
-                    # cumulative values alone if input was out of order with
-                    # wrong running totals; require sorted input to already
-                    # end at the session P&L and leg count to match.
-                    if abs(cleaned[-1]["cumulative_pnl"] - float(sess.get("pnl") or 0)) > 0.011:
-                        valid = False
-                    if sess.get("leg_count") and sum(x["legs"] for x in cleaned) != int(sess["leg_count"]):
-                        valid = False
-                if valid:
-                    for x in cleaned:
-                        x.pop("_mins", None)
-                    sess["exit_points"] = cleaned
+                    sess["mtm_series"] = cleaned
+                    sess["mtm_source"] = "Reconstructed from Fyers historical prices"
                 else:
-                    sess.pop("exit_points", None)
+                    sess.pop("mtm_series", None)
+                    sess.pop("mtm_source", None)
         strat["recent_sessions"] = recent
         for key in ("pdf_url", "csv_url", "pdf_file", "csv_file"):
             strat.pop(key, None)
@@ -208,15 +195,18 @@ def _json_violations(rel: str, data, ym: str, trail: str = "") -> list[str]:
                 problems.append(f"{rel}: full session history ({len(value)} sessions) at {where}")
             elif key in {"spot_at_entry", "spot_at_exit"}:
                 problems.append(f"{rel}: spot in/out leaked publicly at {where}")
-            elif key == "exit_points" and isinstance(value, list):
+            elif key == "mtm_series" and isinstance(value, list):
+                prev = -1; bad = len(value) < 2
                 for x in value:
-                    m = re.fullmatch(r"(\d{1,2}):(\d{2})", str((x or {}).get("time", ""))) if isinstance(x, dict) else None
-                    if not m or not (555 <= int(m.group(1)) * 60 + int(m.group(2)) <= 940) \
-                            or not isinstance(x.get("cumulative_pnl"), (int, float)) \
-                            or not isinstance(x.get("legs"), int) or x.get("legs", 0) <= 0 \
-                            or set(x.keys()) - {"time", "cumulative_pnl", "legs"}:
-                        problems.append(f"{rel}: malformed exit_points at {where}")
-                        break
+                    if not (isinstance(x, list) and len(x) == 2
+                            and isinstance(x[0], (int, float)) and isinstance(x[1], (int, float))
+                            and 555 <= x[0] <= 940 and x[0] > prev):
+                        bad = True; break
+                    prev = x[0]
+                if bad:
+                    problems.append(f"{rel}: malformed mtm_series at {where}")
+            elif key == "exit_points":
+                problems.append(f"{rel}: stale exit_points chart data at {where}")
             elif key in {"pdf_url", "csv_url"} and isinstance(value, str) and value.startswith("/"):
                 problems.append(f"{rel}: public report download URL at {where}")
             problems.extend(_json_violations(rel, value, ym, where))
