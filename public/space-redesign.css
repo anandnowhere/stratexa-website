@@ -120,3 +120,54 @@ body:has(#authView) main.grid{max-width:1152px;margin:auto;padding:44px 16px!imp
 .theme-toggle-btn{font-size:1.05rem!important;line-height:1!important}
 @media(max-width:640px){.sx-livebar{padding:0 16px;box-sizing:border-box}.hero-section .container{padding-left:20px!important;padding-right:20px!important}.hero-title{text-align:left!important}.hero-subtitle,.hero-quote{text-align:left!important}}
 @media(max-width:640px){.mp-wrap,.detail-wrap{padding-left:16px!important;padding-right:16px!important;box-sizing:border-box}.mp-hero,.detail-hero{padding-left:0!important;padding-right:0!important}}
+
+/* Full-screen layout (Ganapathy staging feedback): no blank side gutters.
+   Bands/backgrounds run edge-to-edge; content uses a responsive gutter only. */
+:root{--sx-gutter:clamp(16px,3vw,48px)}
+html,body{width:100%;max-width:none;overflow-x:hidden}
+body{margin:0!important}
+.container,.nav-container,.mp-wrap,.detail-wrap,.sx-livebar,.sx-hub-switch,.footer-content,
+.blog-header-container,.blog-layout-container,.hub-switch{
+ width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
+ padding-left:var(--sx-gutter)!important;padding-right:var(--sx-gutter)!important;box-sizing:border-box!important}
+.sx-livebar{margin-top:18px!important}
+.sx-hub-switch{margin-top:26px!important;margin-bottom:8px!important}
+.navbar,#main-header,.footer,section,main,.hero-section{width:100%!important;max-width:none!important;box-sizing:border-box}
+section{padding-left:0!important;padding-right:0!important}
+section>.container,section>.mp-wrap,section>.detail-wrap{width:100%!important}
+/* Inline-capped wrappers in about/pricing/strategies (style="max-width:1200px...") */
+div.container[style],section[style],div[style*="max-width: 1200px"],div[style*="max-width:1200px"],
+div[style*="max-width: 1100px"],div[style*="max-width:1100px"]{
+ width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box!important}
+section[style]{padding-left:var(--sx-gutter)!important;padding-right:var(--sx-gutter)!important}
+/* Login/dashboard: full-width page, readable card stays centered */
+body:has(#authView) main.grid{width:100%!important;max-width:none!important;margin:0!important;
+ padding:44px var(--sx-gutter)!important;box-sizing:border-box!important}
+#dashView{width:100%!important;max-width:none!important;margin:34px 0!important;
+ padding:26px var(--sx-gutter)!important;box-sizing:border-box!important}
+.footer{padding-left:0!important;padding-right:0!important}
+.footer-content{padding-top:8px;padding-bottom:8px}
+/* Grids stretch with the viewport instead of clustering in the middle */
+.services-grid,.testimonials-grid,.strategies-grid,.pricing-grid,.steps-grid,.team-grid,.articles-grid{width:100%!important}
+@media(min-width:1600px){
+ .services-grid,.testimonials-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .hero-title{max-width:820px}.hero-subtitle{max-width:720px}.section-header{max-width:900px}
+}
+@media(max-width:640px){
+ :root{--sx-gutter:16px}
+ .container,.nav-container,.mp-wrap,.detail-wrap,.sx-livebar,.sx-hub-switch,.footer-content{
+  padding-left:16px!important;padding-right:16px!important}
+ .hero-section .container{padding-left:16px!important;padding-right:16px!important}
+ #dashView{padding:20px 16px!important}
+}
+.intro-inner,.wrap{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
+ padding-left:var(--sx-gutter)!important;padding-right:var(--sx-gutter)!important;box-sizing:border-box!important}
+.hero-container{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)!important}
+.hero-container>*,.hero-content{min-width:0!important;max-width:100%!important}
+.hero-title,.hero-subtitle,.hero-quote{max-width:100%!important;overflow-wrap:break-word}
+@media(max-width:1024px){.hero-container{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:1024px){
+ .hero-content{align-items:stretch!important;text-align:left!important;width:100%!important}
+ .hero-content>*{max-width:100%!important;box-sizing:border-box!important}
+ .hero-subtitle,.hero-quote{margin-left:0!important;margin-right:0!important}
+}
