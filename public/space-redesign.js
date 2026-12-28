@@ -25,11 +25,28 @@
      document.documentElement.dataset.theme=next;localStorage.setItem('theme',next);paint();
    });
  });
- // Mobile menu for pages without legacy main.js (login).
- document.querySelectorAll('.sx-nav-toggle').forEach(btn=>{
-   btn.addEventListener('click',()=>{const menu=document.getElementById('nav-menu');
-     if(menu){const open=menu.classList.toggle('active');btn.setAttribute('aria-expanded',open?'true':'false');}});
- });
+ // Mobile menu: one handler for every page. Capture-phase + stopPropagation
+ // so legacy main.js/portal bindings cannot double-toggle. Close on link,
+ // Escape, outside tap, or resize to desktop; lock body scroll while open.
+ (function(){
+   const menu=document.getElementById('nav-menu');
+   const btn=document.querySelector('.nav-toggle,.sx-nav-toggle');
+   if(!menu||!btn)return;
+   btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls','nav-menu');
+   const setOpen=open=>{menu.classList.toggle('active',open);
+     document.body.classList.toggle('sx-menu-open',open);
+     btn.setAttribute('aria-expanded',open?'true':'false');};
+   document.addEventListener('click',e=>{
+     if(e.target.closest('.nav-toggle,.sx-nav-toggle')){
+       e.preventDefault();e.stopPropagation();
+       setOpen(!menu.classList.contains('active'));return;}
+     if(menu.classList.contains('active')&&!e.target.closest('.nav-menu'))setOpen(false);
+   },true);
+   menu.addEventListener('click',e=>{if(e.target.closest('a'))setOpen(false);});
+   document.addEventListener('keydown',e=>{
+     if(e.key==='Escape'&&menu.classList.contains('active')){setOpen(false);btn.focus();}});
+   window.addEventListener('resize',()=>{if(innerWidth>1180&&menu.classList.contains('active'))setOpen(false);},{passive:true});
+ })();
  // Smooth page transitions: prefetch internal pages on hover/focus/touch,
  // subtle fade-out fallback where cross-document View Transitions unsupported.
  (function(){
@@ -209,7 +226,14 @@
        else{let cum=0;series=[0];[...(st.recent_sessions||[])].reverse().forEach(r=>{cum+=Number(r.pnl||0);series.push(cum)});}
        const min=Math.min(...series),max=Math.max(...series),span=(max-min)||1,W=320,H=72;
        const pts=series.map((v,i)=>[(i/(series.length-1))*W,H-6-((v-min)/span)*(H-14)]);
-       const line=pts.map((pt,i)=>(i?'L':'M')+pt[0].toFixed(1)+' '+pt[1].toFixed(1)).join(' ');
+       // Catmull-Rom -> cubic Bezier so the sparkline reads smooth, not angular
+       const line=pts.map((pt,i)=>{
+         if(!i)return 'M'+pt[0].toFixed(1)+' '+pt[1].toFixed(1);
+         const p0=pts[Math.max(0,i-2)],p1=pts[i-1],p2=pt,p3=pts[Math.min(pts.length-1,i+1)];
+         const c1x=p1[0]+(p2[0]-p0[0])/6,c1y=p1[1]+(p2[1]-p0[1])/6;
+         const c2x=p2[0]-(p3[0]-p1[0])/6,c2y=p2[1]-(p3[1]-p1[1])/6;
+         return `C${c1x.toFixed(1)} ${c1y.toFixed(1)},${c2x.toFixed(1)} ${c2y.toFixed(1)},${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+       }).join(' ');
        const area=line+` L${W} ${H} L0 ${H} Z`;
        const roc=Math.round(Number(stats.roc_pct||0)),win=Math.round(Number(stats.win_rate_pct||0));
        const dd=Number(stats.max_dd_pct||0).toFixed(1);
