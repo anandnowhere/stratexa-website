@@ -75,6 +75,15 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
                     "max_consec_wins", "gross_pnl", "avg_day_pnl", "exit_reasons"):
             stats.pop(key, None)
         strat["stats"] = stats
+        # Normalized blurred-preview shape only: 48 pts, 0..1, no dates/values.
+        def _shape(pts):
+            vals = [float(pt[1]) for pt in (pts or []) if len(pt) > 1]
+            if len(vals) < 2: return []
+            sel = [vals[round(i * (len(vals) - 1) / 47)] for i in range(48)]
+            mn, mx = min(sel), max(sel); sp = (mx - mn) or 1
+            return [round((v - mn) / sp, 3) for v in sel]
+        strat["curve_preview"] = {"equity_shape": _shape(strat.get("equity_curve")),
+                                  "drawdown_shape": _shape(strat.get("drawdown_curve"))}
         strat["equity_curve"] = []
         strat["drawdown_curve"] = []
         strat["locked_preview"] = []
@@ -114,6 +123,9 @@ def _json_violations(rel: str, data, ym: str, trail: str = "") -> list[str]:
                 problems.append(f"{rel}: detailed risk metric {key} leaked publicly at {where}")
             elif key in {"equity_curve", "drawdown_curve"} and value:
                 problems.append(f"{rel}: non-empty {key} series at {where}")
+            elif key in {"equity_shape", "drawdown_shape"} and isinstance(value, list):
+                if len(value) > 64 or any(not isinstance(v, (int, float)) or v < 0 or v > 1 for v in value):
+                    problems.append(f"{rel}: curve preview shape not normalized/downsampled at {where}")
             elif key == "sessions" and isinstance(value, list) and len(value) > 3:
                 problems.append(f"{rel}: full session history ({len(value)} sessions) at {where}")
             elif key in {"pdf_url", "csv_url"} and isinstance(value, str) and value.startswith("/"):

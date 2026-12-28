@@ -24,7 +24,7 @@
   </script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261228i"></script>
+  <script defer src="/live-ticker.js?v=20261229a"></script>
 
   <style>
     /* =========================================================================
@@ -344,11 +344,11 @@
     }
     .detail-nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
     .detail-select {
-      height: 36px; min-width: 210px; max-width: 290px; padding: 0 11px; border-radius: 8px;
+      height: 44px; min-width: 250px; max-width: 340px; padding: 0 34px 0 14px; border-radius: 10px; line-height: 44px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
       border: 1px solid var(--d-line-hi); background-color: var(--d-surface); color: var(--d-tx1);
       font: 600 12px var(--font-heading); outline: none; cursor: pointer;
     }
-    .detail-nav-right .act-sm { height: 36px; width: 36px; padding: 0; flex-shrink: 0; }
+    .detail-nav-right .act-sm { height: 44px; width: 44px; padding: 0; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
 
     .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
     .hero-top > div:first-child { min-width: 0; flex: 1 1 340px; }
@@ -630,7 +630,7 @@
       .blur-row { grid-template-columns: 88px 1fr 90px; padding: 0 12px; }
       .blur-row .day-kind, .blur-row .br-cap, .blur-row .br-legs { display: none; }
       .detail-nav-right { width: 100%; }
-      .detail-select { min-width: 0; max-width: 100%; flex: 1; font-size: 16px; }
+      .detail-select { min-width: 0; max-width: 100%; flex: 1; font-size: 15px; height: 48px; line-height: 48px; } .detail-nav-right .act-sm { height: 48px; width: 44px; }
       .mp-search, .mp-sort, .lsearch, .minput { font-size: 16px; }
       .clegend #exitDistMini { margin-left: 0 !important; width: 100%; }
     }
@@ -638,7 +638,7 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261228i" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229a" />
   </head>
 <body>
 
@@ -734,8 +734,8 @@
       <button type="button" class="act" id="btnBackToMarket"><i class="fa-solid fa-arrow-left"></i> Back to Marketplace</button>
       <div class="detail-nav-right">
         <select class="detail-select" id="quickSelect" aria-label="Switch strategy"></select>
-        <button type="button" class="act act-sm" id="btnPrevStrat" aria-label="Previous strategy"><i class="fa-solid fa-chevron-left"></i></button>
-        <button type="button" class="act act-sm" id="btnNextStrat" aria-label="Next strategy"><i class="fa-solid fa-chevron-right"></i></button>
+        <button type="button" class="act act-sm" id="btnPrevStrat" aria-label="Previous strategy" style="font-size:20px;line-height:1;">‹</button>
+        <button type="button" class="act act-sm" id="btnNextStrat" aria-label="Next strategy" style="font-size:20px;line-height:1;">›</button>
       </div>
     </div>
 
@@ -777,7 +777,7 @@
       <div class="panel">
         <div class="phead">
           <div>
-            <span class="eyebrow"><span class="dot idle" id="mtmDot"></span>Current Session · Intraday MTM</span>
+            <span class="eyebrow"><span class="dot idle" id="mtmDot"></span><span id="mtmEyebrow">Current Session · Intraday MTM</span></span>
             <h2 id="mtmHeading">Session Progression</h2>
           </div>
           <span class="chip" id="mtmBasis">GROSS · ZERO COST</span>
@@ -807,7 +807,7 @@
     <!-- Timestamp-Free Current Day Trades -->
     <section class="panel">
       <div class="sbar">
-        <div><span class="eyebrow">Current Session Blotter · Timestamp-Free</span><h2>Current Day Trades</h2></div>
+        <div><span class="eyebrow" id="blotterEyebrow">Current Session Blotter · Timestamp-Free</span><h2 id="blotterTitle">Current Day Trades</h2></div>
         <div class="seg" id="todayFilters">
           <button class="active" data-f="all">All</button>
           <button data-f="open">Open</button>
@@ -816,7 +816,7 @@
       </div>
       <div class="twrap">
         <table class="tbl">
-          <thead><tr><th>#</th><th>Instrument</th><th>Expiry</th><th>Side</th><th class="r">Qty</th><th class="r">Entry Px</th><th class="r">Exit Px / LTP</th><th class="r">Spot In / Out</th><th class="r">Gross P&amp;L</th><th>Exit Reason</th></tr></thead>
+          <thead><tr><th>#</th><th>Instrument</th><th>Expiry</th><th>Side</th><th class="r">Qty</th><th class="r">Entry Px</th><th class="r">Exit Px / LTP</th><th class="r">Result · Capital Impact</th><th class="r">Gross P&amp;L</th><th>Exit Reason</th></tr></thead>
           <tbody id="todayBody"></tbody>
         </table>
       </div>
@@ -1395,7 +1395,8 @@
       document.getElementById("kPF").textContent = s.has_csv ? `Profit Factor ${s.stats.profit_factor.toFixed(2)}` : "Live tracking";
 
       // Align Summary Card with the exact session plotted on the graph (holiday/weekend fallback = latest recorded session!)
-      const hasLivePos = (lv.positions && lv.positions.length > 0) || Math.abs(lv.total) > 0;
+      const marketClosed = isIndia(s) && !market.isOpen;
+      const hasLivePos = !marketClosed && ((lv.positions && lv.positions.length > 0) || Math.abs(lv.total) > 0);
       const latestCsv = s.recent_sessions && s.recent_sessions[0];
       const mtmEl = document.getElementById("mtmValue");
       const sEye = document.getElementById("summaryEyebrow");
@@ -1407,6 +1408,7 @@
 
       if (hasLivePos) {
         document.getElementById("mtmDot").className = s.has_csv ? "dot live" : "dot paper";
+        document.getElementById("mtmEyebrow").textContent = "Current Session · Intraday MTM";
         document.getElementById("mtmHeading").textContent = `${s.code} · Live Session MTM`;
         document.getElementById("mtmBasis").textContent = s.has_csv ? "LIVE FEED · GROSS" : "PAPER FEED · GROSS";
         mtmEl.className = `big-mtm ${tone(lv.total)}`;
@@ -1425,10 +1427,11 @@
         sExitEl.innerHTML = renderExitPill(openCount > 0 ? "Open Position" : (liveStatus === "CLOSED_FOR_DAY" || closedCount > 0 ? "Closed for Day" : (liveStatus.includes("WAITING") ? "Waiting Entry" : (liveStatus === "SCANNING" ? "Scanning" : "No Position"))));
       } else if (latestCsv) {
         document.getElementById("mtmDot").className = "dot idle";
+        document.getElementById("mtmEyebrow").textContent = `Latest Recorded Session · Market Closed`;
         document.getElementById("mtmHeading").textContent = `${s.code} · Latest Recorded Session`;
         document.getElementById("mtmBasis").textContent = "VERIFIED · GROSS";
         mtmEl.className = `big-mtm ${tone(latestCsv.pnl)}`;
-        mtmEl.innerHTML = `${fmtSigned(latestCsv.pnl, s.currency, 2)}<small>${esc(latestCsv.date)} · ${esc(latestCsv.exit_reason)}</small>`;
+        mtmEl.innerHTML = `${fmtSigned(latestCsv.pnl, s.currency, 2)}<small>${esc(latestCsv.date)} · Final · ${esc(latestCsv.exit_reason)}</small>`;
         sEye.textContent = `Last Market Date · ${latestCsv.date}`;
         sHead.textContent = "Session Summary";
         sRealEl.className = tone(latestCsv.pnl);
@@ -1440,6 +1443,7 @@
         sExitEl.innerHTML = renderExitPill(latestCsv.exit_reason);
       } else {
         document.getElementById("mtmDot").className = "dot paper";
+        document.getElementById("mtmEyebrow").textContent = marketClosed ? "Latest Recorded Session · Market Closed" : "Current Session · Intraday MTM";
         document.getElementById("mtmHeading").textContent = `${s.code} · Standby`;
         document.getElementById("mtmBasis").textContent = "PAPER FEED · GROSS";
         mtmEl.className = "big-mtm flat";
@@ -1456,35 +1460,54 @@
       renderMtmChart(s, lv);
     }
 
+    function smoothPath(pts) {
+      if (pts.length < 3) return pts.map((q, i) => `${i === 0 ? "M" : "L"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
+      let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+      }
+      return d;
+    }
     function renderMtmChart(s, lv) {
       const wrap = document.getElementById("mtmChartWrap");
-      let values = [], lbl = "Session step";
-      if (lv.series && lv.series.length > 1) values = lv.series.map(p => Number(p[1] || 0));
-      else if (s.recent_sessions && s.recent_sessions[0]?.positions.length) { let acc = 0; values = [0]; s.recent_sessions[0].positions.forEach(p => { acc += Number(p.pnl || 0); values.push(Math.round(acc * 100) / 100); }); lbl = "Leg #"; }
+      const market = getMarketStatus(), closed = isIndia(s) && !market.isOpen;
+      const latest = s.recent_sessions && s.recent_sessions[0];
+      let values = [], lbl = "Session step", finalLbl = "CLOSE";
+      if (!closed && lv.series && lv.series.length > 1) { values = lv.series.map(p => Number(p[1] || 0)); values[values.length - 1] = Number(lv.total || values.at(-1)); }
+      else if (latest && latest.positions && latest.positions.length) {
+        let acc = 0; values = [0];
+        latest.positions.forEach(p => { acc += Number(p.pnl || 0); values.push(Math.round(acc * 100) / 100); });
+        values[values.length - 1] = Number(latest.pnl); // endpoint always equals session summary
+        lbl = `Leg progression · ${latest.date}`; finalLbl = "FINAL";
+      } else if (latest) { values = [0, Number(latest.pnl || 0)]; lbl = `Session · ${latest.date}`; finalLbl = "FINAL"; }
       else values = [0, 0];
       const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), uC = cssVar("--d-em-hi", "#34d399"), dC = cssVar("--d-rd", "#fb7185");
-      const W = 680, H = 178, PL = 62, PR = 18, PT = 14, PB = 26;
-      const min = Math.min(...values, 0), max = Math.max(...values, 0), span = (max - min) || 100;
+      const W = 680, H = 178, PL = 66, PR = 76, PT = 16, PB = 28;
+      let min = Math.min(...values, 0), max = Math.max(...values, 0);
+      const pad = Math.max(100, (max - min) * 0.14); min -= pad; max += pad;
+      const span = (max - min) || 100;
       const sx = i => PL + (i / Math.max(1, values.length - 1)) * (W - PL - PR), sy = v => PT + ((max - v) / span) * (H - PT - PB), zy = sy(0);
-      const dL = values.map((v, i) => `${i === 0 ? "M" : "L"}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
-      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="height:178px;">
+      const pts = values.map((v, i) => [sx(i), sy(v)]), dL = smoothPath(pts);
+      const endV = values.at(-1), endC = endV >= 0 ? uC : dC;
+      const gridVals = [max - pad, min + pad];
+      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="height:178px;" role="img" aria-label="Intraday MTM progression ending at ${fmtSigned(endV, s.currency, 2)}">
         <defs><linearGradient id="mUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${uC}" stop-opacity="0.24"/><stop offset="100%" stop-color="${uC}" stop-opacity="0"/></linearGradient>
         <linearGradient id="mDn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${dC}" stop-opacity="0"/><stop offset="100%" stop-color="${dC}" stop-opacity="0.24"/></linearGradient>
         <clipPath id="mcUp"><rect x="0" y="0" width="${W}" height="${Math.max(0, zy).toFixed(1)}"/></clipPath>
         <clipPath id="mcDn"><rect x="0" y="${zy.toFixed(1)}" width="${W}" height="${Math.max(0, H - zy).toFixed(1)}"/></clipPath></defs>
-        <line x1="${PL}" y1="${PT}" x2="${W - PR}" y2="${PT}" stroke="${gC}"/><line x1="${PL}" y1="${H - PB}" x2="${W - PR}" y2="${H - PB}" stroke="${gC}"/>
+        ${gridVals.map(v => `<line x1="${PL}" y1="${sy(v).toFixed(1)}" x2="${W - PR}" y2="${sy(v).toFixed(1)}" stroke="${gC}"/><text x="${PL - 8}" y="${(sy(v) + 4).toFixed(1)}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(v, s.currency)}</text>`).join("")}
         <line x1="${PL}" y1="${zy.toFixed(1)}" x2="${W - PR}" y2="${zy.toFixed(1)}" stroke="${zC}" stroke-dasharray="4 4"/>
-        <text x="${PL - 8}" y="${PT + 4}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(max, s.currency)}</text>
-        <text x="${PL - 8}" y="${zy + 4}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${s.currency === "USD" ? "$0" : "₹0"}</text>
-        <text x="${PL - 8}" y="${H - PB + 4}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(min, s.currency)}</text>
+        <text x="${PL - 8}" y="${(zy + 4).toFixed(1)}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${s.currency === "USD" ? "$0" : "₹0"}</text>
         <path d="${dL} L${sx(values.length - 1).toFixed(1)},${zy.toFixed(1)} L${sx(0).toFixed(1)},${zy.toFixed(1)} Z" fill="url(#mUp)" clip-path="url(#mcUp)"/>
         <path d="${dL} L${sx(values.length - 1).toFixed(1)},${zy.toFixed(1)} L${sx(0).toFixed(1)},${zy.toFixed(1)} Z" fill="url(#mDn)" clip-path="url(#mcDn)"/>
-        <path d="${dL}" fill="none" stroke="${uC}" stroke-width="2" stroke-linejoin="round" clip-path="url(#mcUp)"/>
-        <path d="${dL}" fill="none" stroke="${dC}" stroke-width="2" stroke-linejoin="round" clip-path="url(#mcDn)"/>
-        <circle cx="${sx(values.length - 1).toFixed(1)}" cy="${sy(values.at(-1)).toFixed(1)}" r="4" fill="${values.at(-1) >= 0 ? uC : dC}"/>
-        <text x="${PL}" y="${H - 6}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace">OPEN</text>
-        <text x="${(PL + W - PR) / 2}" y="${H - 6}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle">${lbl} Progression (No Clock Times)</text>
-        <text x="${W - PR}" y="${H - 6}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">CLOSE</text>
+        <path d="${dL}" fill="none" stroke="${uC}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#mcUp)"/>
+        <path d="${dL}" fill="none" stroke="${dC}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#mcDn)"/>
+        <circle cx="${sx(values.length - 1).toFixed(1)}" cy="${sy(endV).toFixed(1)}" r="4.5" fill="${endC}" stroke="var(--d-surface)" stroke-width="2"/>
+        <text x="${W - 8}" y="${(sy(endV) + 4).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtSigned(endV, s.currency)}</text>
+        <text x="${PL}" y="${H - 7}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace">OPEN</text>
+        <text x="${(PL + W - PR) / 2}" y="${H - 7}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle">${lbl} (No Clock Times)</text>
+        <text x="${W - PR}" y="${H - 7}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${finalLbl}</text>
       </svg>`;
     }
 
@@ -1495,12 +1518,15 @@
       if (!rows.length && s.recent_sessions && s.recent_sessions[0]) { const lat = s.recent_sessions[0]; rows = lat.positions.map(p => ({ ...p, status: "closed", ltp: p.exit_price })); note = `Latest recorded session (${lat.date}) · Market standby`; }
       const filtered = rows.filter(p => state.todayFilter === "all" || p.status === state.todayFilter);
       document.getElementById("todayMeta").textContent = note;
+      const night = isIndia(s) && !getMarketStatus().isOpen;
+      document.getElementById("blotterEyebrow").textContent = night ? "Latest Recorded Session Blotter · Timestamp-Free" : "Current Session Blotter · Timestamp-Free";
+      document.getElementById("blotterTitle").textContent = night ? "Latest Session Trades" : "Current Day Trades";
       const tb = document.getElementById("todayBody");
       if (!filtered.length) { tb.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px 16px;color:var(--d-tx3);">No ${state.todayFilter === "all" ? "" : state.todayFilter + " "}legs recorded yet.</td></tr>`; return; }
       tb.innerHTML = filtered.map((p, i) => {
-        const side = String(p.order_type || "SELL").toUpperCase(), buy = side === "BUY", pxOut = p.exit_price != null ? p.exit_price : p.ltp, spotOut = p.spot_at_exit != null ? Number(p.spot_at_exit).toFixed(1) : "—";
+        const side = String(p.order_type || "SELL").toUpperCase(), buy = side === "BUY", pxOut = p.exit_price != null ? p.exit_price : p.ltp, cap = Number(s.capital_inr || 0), impact = cap > 0 ? (Number(p.pnl || 0) / cap * 100) : null, result = p.status === "open" ? "Open" : (Number(p.pnl) > 0 ? "Win" : (Number(p.pnl) < 0 ? "Loss" : "Flat"));
         const er = p.status === "open" ? "Open Position" : (p.exit_reason || (Number(p.pnl) >= 0 ? "Profit Exit" : "Risk Exit"));
-        return `<tr><td class="num" style="color:var(--d-tx3);">${String(i + 1).padStart(2, "0")}</td><td class="inst">${esc(p.instrument)}</td><td class="num">${esc(p.expiry || "—")}</td><td><span class="stag ${buy ? "buy" : "sell"}">${side}</span></td><td class="r num">${esc(p.qty)}</td><td class="r num">${fmtMoney(p.entry_price, s.currency, 2)}</td><td class="r num">${pxOut != null ? fmtMoney(pxOut, s.currency, 2) : "—"}</td><td class="r num" style="color:var(--d-tx3);">${Number(p.spot_at_entry || 0).toFixed(1)} / ${spotOut}</td><td class="r num ${tone(p.pnl)}"><strong>${fmtSigned(p.pnl, s.currency, 2)}</strong></td><td>${renderExitPill(er)}</td></tr>`;
+        return `<tr><td class="num" style="color:var(--d-tx3);">${String(i + 1).padStart(2, "0")}</td><td class="inst">${esc(p.instrument)}</td><td class="num">${esc(p.expiry || "—")}</td><td><span class="stag ${buy ? "buy" : "sell"}">${side}</span></td><td class="r num">${esc(p.qty)}</td><td class="r num">${fmtMoney(p.entry_price, s.currency, 2)}</td><td class="r num">${pxOut != null ? fmtMoney(pxOut, s.currency, 2) : "—"}</td><td class="r num"><span class="${tone(p.pnl)}" style="font-weight:700;">${result}</span>${impact != null ? ` <span style="color:var(--d-tx3);">${impact >= 0 ? "+" : ""}${impact.toFixed(2)}%</span>` : ""}</td><td class="r num ${tone(p.pnl)}"><strong>${fmtSigned(p.pnl, s.currency, 2)}</strong></td><td>${renderExitPill(er)}</td></tr>`;
       }).join("");
     }
 
@@ -1514,8 +1540,42 @@
       const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), bgC = cssVar("--d-surface", "#0f1626"), emC = cssVar("--d-em", "#10b981"), rdC = cssVar("--d-rd", "#fb7185");
       if (!s.has_csv || !s.equity_curve.length) {
         const locked = s.has_csv && !state.unlocked[s.id];
-        eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">${locked ? "Equity & drawdown history is locked — sign in and unlock this strategy for ₹99. Current month below stays free." : "Paper incubation bot — historical curve publishes after full Lakehouse audit."}</text>`;
-        ddSvg.innerHTML = "";
+        if (locked) {
+          // Blurred preview: normalized shape only (0..1, downsampled, no dates/values in payload).
+          // Current-month segment at right stays clear from public current-month data.
+          const cur = (s.monthly_returns || [])[0];
+          const drawPreview = (shape, ddShape) => {
+            if (state.activeId !== s.id || state.unlocked[s.id]) return;
+            const W2 = 960, PL2 = 68, PR2 = 20, splitX = PL2 + (W2 - PL2 - PR2) * 0.82;
+            const mk = (arr, top, height, invert) => arr && arr.length > 1 ? smoothPath(arr.map((v, i) => [PL2 + (i / (arr.length - 1)) * (splitX - PL2), top + (invert ? v : 1 - v) * height])) : "";
+            const eqPath = mk(shape, 22, 168, false), ddPath = mk(ddShape, 10, 44, true);
+            const curV = cur ? Number(cur.pnl || 0) : 0, curTone = curV >= 0 ? emC : rdC;
+            const recent = (s.recent_sessions || []).slice().reverse();
+            let acc = 0; const segVals = [0]; recent.forEach(r => { acc += Number(r.pnl || 0); segVals.push(acc); });
+            const sMin = Math.min(...segVals, 0), sMax = Math.max(...segVals, 0), sSpan = (sMax - sMin) || 1;
+            const segPts = segVals.map((v, i) => [splitX + 14 + (i / Math.max(1, segVals.length - 1)) * (W2 - PR2 - splitX - 28), 36 + ((sMax - v) / sSpan) * 128]);
+            eqSvg.innerHTML = `<defs><filter id="eqBlur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+              <g filter="url(#eqBlur)" opacity="0.75"><path d="${eqPath}" fill="none" stroke="${emC}" stroke-width="3" stroke-linejoin="round"/><path d="${eqPath} L${splitX},196 L${PL2},196 Z" fill="${emC}" fill-opacity="0.16"/></g>
+              <line x1="${splitX}" y1="14" x2="${splitX}" y2="198" stroke="${zC}" stroke-dasharray="4 4"/>
+              <text x="${(PL2 + splitX) / 2}" y="104" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">🔒 Full equity history — ₹99 unlock</text>
+              <text x="${(PL2 + splitX) / 2}" y="126" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">Blurred preview · exact values hidden</text>
+              <path d="${smoothPath(segPts)}" fill="none" stroke="${curTone}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="${segPts.at(-1)[0].toFixed(1)}" cy="${segPts.at(-1)[1].toFixed(1)}" r="4" fill="${curTone}"/>
+              <text x="${(splitX + W2 - PR2) / 2}" y="24" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle">CURRENT MONTH</text><text x="${(splitX + W2 - PR2) / 2}" y="38" fill="${mC}" font-size="8.5" font-family="JetBrains Mono, monospace" text-anchor="middle">last 3 sessions</text>
+              <text x="${(splitX + W2 - PR2) / 2}" y="196" fill="${curTone}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="middle">${cur ? fmtSigned(curV, s.currency) : "—"}</text>
+              <text x="${PL2}" y="214" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace">HISTORY (LOCKED)</text>
+              <text x="${W2 - PR2}" y="214" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${cur ? cur.ym : ""} · FREE</text>`;
+            ddSvg.innerHTML = `<defs><filter id="ddBlur" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+              <g filter="url(#ddBlur)" opacity="0.75"><path d="${ddPath}" fill="none" stroke="${rdC}" stroke-width="2.4"/></g>
+              <text x="${(PL2 + splitX) / 2}" y="42" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">🔒 Drawdown detail in ₹99 unlock · max DD ${s.stats.max_dd_pct.toFixed(1)}% free</text>`;
+          };
+          eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Preparing blurred preview…</text>`; ddSvg.innerHTML = "";
+          if (!state.curvePreview) state.curvePreview = fetch("/curve_preview.json").then(r => r.ok ? r.json() : null).catch(() => null);
+          state.curvePreview.then(d => { const pv = d && d.strategies && d.strategies[s.id]; drawPreview(pv && pv.equity_shape, pv && pv.drawdown_shape); });
+        } else {
+          eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Paper incubation bot — historical curve publishes after full Lakehouse audit.</text>`;
+          ddSvg.innerHTML = "";
+        }
         if (s.has_csv) renderHeatmap(s);
         else document.getElementById("heatmapGrid").innerHTML = `<div style="grid-column:1/-1;color:var(--d-tx3);padding:10px 0;font-size:12px;">Monthly matrix activates once multi-month verified history is available.</div>`;
         return;
@@ -1774,8 +1834,8 @@
       const map = { strat_1:"strategy_1", strat_2:"strategy_2", strat_3:"strategy_3", strat_4a:"strategy_4a", strat_4b:"strategy_4b", strat_5:"strategy_5", strat_6:"strategy_6", strat_7:"strategy_7", strat_7b:"strategy_8", strat_8:"strategy_9", strat_9:"strategy_10", strat_10:"strategy_11", strat_11:"strategy_12", strat_btc:"strategy_btc" };
       Object.entries(map).forEach(([id, k]) => {
         const sd = d[k]; if (!sd) return;
-        const open = (String(sd.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (Array.isArray(sd.positions) ? sd.positions : []).filter(p => p.active !== false)).map(p => ({ instrument: stripTs(p.tsym || p.symbol || p.instrument || id), expiry: p.expiry || "—", order_type: p.side || "SELL", status: "open", qty: p.qty || 1, entry_price: Number(p.entry_price || p.entry || 0), spot_at_entry: Number(p.spot_at_entry || d.spots?.NIFTY || 0), ltp: Number(p.current_price || p.ltp || p.entry_price || 0), exit_price: null, spot_at_exit: null, pnl: p.side === "SELL" ? (Number(p.entry_price || 0) - Number(p.current_price || p.entry_price || 0)) * Number(p.qty || 1) : (Number(p.current_price || p.entry_price || 0) - Number(p.entry_price || 0)) * Number(p.qty || 1), exit_reason: "Open Position" }));
-        const closed = (Array.isArray(sd.closed_positions) ? sd.closed_positions : []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || p.tsym || p.symbol || id), expiry: p.expiry || "—", order_type: p.order_type || p.side || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), spot_at_entry: Number(p.spot_at_entry || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), spot_at_exit: Number(p.spot_at_exit || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
+        const open = (String(sd.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (Array.isArray(sd.positions) ? sd.positions : []).filter(p => p.active !== false)).map(p => ({ instrument: stripTs(p.tsym || p.symbol || p.instrument || id), expiry: p.expiry || "—", order_type: p.side || "SELL", status: "open", qty: p.qty || 1, entry_price: Number(p.entry_price || p.entry || 0), ltp: Number(p.current_price || p.ltp || p.entry_price || 0), exit_price: null, pnl: p.side === "SELL" ? (Number(p.entry_price || 0) - Number(p.current_price || p.entry_price || 0)) * Number(p.qty || 1) : (Number(p.current_price || p.entry_price || 0) - Number(p.entry_price || 0)) * Number(p.qty || 1), exit_reason: "Open Position" }));
+        const closed = (Array.isArray(sd.closed_positions) ? sd.closed_positions : []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || p.tsym || p.symbol || id), expiry: p.expiry || "—", order_type: p.order_type || p.side || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
         const real = closed.reduce((a, p) => a + p.pnl, 0), unrl = Number(sd.pnl || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
         state.liveState[id] = { status: sd.status || "", realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
       });
@@ -1783,8 +1843,8 @@
       if (Array.isArray(d.standalone_bots)) {
         d.standalone_bots.forEach(bot => {
           const id = smap[bot.id]; if (!id) return;
-          const open = (String(bot.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (bot.open_legs || []).filter(l => l.active !== false)).map(l => ({ instrument: stripTs(l.symbol || bot.name), expiry: "—", order_type: l.side || "SELL", status: "open", qty: l.qty || 1, entry_price: Number(l.entry || 0), spot_at_entry: Number(d.spots?.NIFTY || 0), ltp: Number(l.ltp || l.entry || 0), exit_price: null, spot_at_exit: null, pnl: l.side === "SELL" ? (Number(l.entry || 0) - Number(l.ltp || l.entry || 0)) * Number(l.qty || 1) : (Number(l.ltp || l.entry || 0) - Number(l.entry || 0)) * Number(l.qty || 1), exit_reason: "Open Position" }));
-          const closed = (bot.closed_positions || []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || bot.name), expiry: p.expiry || "—", order_type: p.order_type || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), spot_at_entry: Number(p.spot_at_entry || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), spot_at_exit: Number(p.spot_at_exit || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
+          const open = (String(bot.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (bot.open_legs || []).filter(l => l.active !== false)).map(l => ({ instrument: stripTs(l.symbol || bot.name), expiry: "—", order_type: l.side || "SELL", status: "open", qty: l.qty || 1, entry_price: Number(l.entry || 0), ltp: Number(l.ltp || l.entry || 0), exit_price: null, pnl: l.side === "SELL" ? (Number(l.entry || 0) - Number(l.ltp || l.entry || 0)) * Number(l.qty || 1) : (Number(l.ltp || l.entry || 0) - Number(l.entry || 0)) * Number(l.qty || 1), exit_reason: "Open Position" }));
+          const closed = (bot.closed_positions || []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || bot.name), expiry: p.expiry || "—", order_type: p.order_type || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
           const real = Number(bot.realized_today != null ? bot.realized_today : closed.reduce((a, p) => a + p.pnl, 0)), unrl = Number(bot.unrealized || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
           state.liveState[id] = { status: bot.status || "", realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
         });
@@ -1933,6 +1993,6 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261228i"></script>
+    <script defer src="/space-redesign.js?v=20261229a"></script>
   </body>
 </html>

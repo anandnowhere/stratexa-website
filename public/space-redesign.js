@@ -125,11 +125,23 @@
      const list=data.strategies||[];
      const sel=document.getElementById('sxCalcLicense');
      if(sel){sel.innerHTML=list.map(x=>`<option value="${x.monthly_license}">${x.code} — ${money(x.monthly_license)}/month</option>`).join('');if(window.__sxCalcUpd)window.__sxCalcUpd();}
-     const rv=document.getElementById('sxRiskVals');
-     if(rv){const code=(document.getElementById('heroCode')||{}).textContent;const st=list.find(x=>x.code===code)||list[0];
-       if(st){const dd=Number(st.stats.max_dd_pct||0);const lvl=dd<=5?'Low':dd<=12?'Moderate':dd<=25?'Elevated':'High';
-         const cur=(st.monthly_returns||[])[0];
-         rv.innerHTML=`<b>Free basic risk:</b> ${st.code} risk level ${lvl} (by max drawdown), max drawdown ${dd.toFixed(1)}%, current month ${cur?money(cur.pnl):'—'} gross, ${st.has_csv?'backtest-verified + live feed':'paper/live tracking'}, gross basis (0 brokerage/slippage/taxes). Square-off / kill-switch control stays in your dashboard. Past performance ≠ future returns.<br><b>₹99 unlock adds:</b> full monthly history, worst day/month ₹, max drawdown ₹ + recovery time, longest consecutive losing days/trades, equity/drawdown curves and day-wise blotter — served only to entitled accounts.`;}}
+     const renderRisk=()=>{const rv=document.getElementById('sxRiskVals');if(!rv)return;
+       const code=(document.getElementById('heroCode')||{}).textContent;const st=list.find(x=>x.code===code)||list[0];if(!st)return;
+       const dd=Number(st.stats.max_dd_pct||0);const lvl=dd<=5?'Low':dd<=12?'Moderate':dd<=25?'Elevated':'High';
+       const cur=(st.monthly_returns||[])[0];
+       const row=(k,v)=>`<div class="sx-risk-row"><span>${k}</span><b>${v}</b></div>`;
+       rv.innerHTML=`<div class="sx-risk-grid">
+         ${row('Strategy',st.code)}${row('Risk level',lvl)}${row('Max drawdown',dd.toFixed(1)+'%')}
+         ${row('Current month',cur?money(cur.pnl)+' gross':'—')}${row('Basis',st.has_csv?'Backtest-verified + live feed · gross':'Paper/live tracking · gross')}
+         ${row('Control','Square-off / kill-switch in your dashboard')}
+         ${row('Costs','0 brokerage / slippage / taxes in records')}
+         ${row('Capital & margin','Confirmed before subscription')}
+       </div>
+       <p class="sx-risk-note"><b>₹99 unlock adds:</b> full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter — entitled accounts only.</p>
+       <p class="sx-risk-note">Past performance ≠ future returns. Software &amp; automation tools, not investment advice; not SEBI-registered.</p>`;};
+     renderRisk();
+     const hc=document.getElementById('heroCode');
+     if(hc&&window.MutationObserver)new MutationObserver(renderRisk).observe(hc,{childList:true,characterData:true,subtree:true});
    }).catch(()=>{});
    if(location.pathname.endsWith('portal.html')){
      const bar=document.createElement('div');bar.className='sx-sticky-cta';
@@ -137,7 +149,7 @@
      document.body.appendChild(bar);
      const cfg=document.getElementById('deploy');
      if(cfg){const box=document.createElement('div');box.className='sx-risk sx-risk-detail';box.id='sxRiskDetail';
-       box.innerHTML='<strong>Before you subscribe:</strong> <span id="sxRiskVals">Loading drawdown / worst day…</span> Capital &amp; margin confirmed before subscription. Past performance does not guarantee future returns; records are gross unless labelled otherwise. Square-off control stays in your dashboard. Software, not investment advice; not SEBI-registered.';
+       box.innerHTML='<h3 class="sx-risk-title">Before you subscribe</h3><div id="sxRiskVals">Loading risk summary…</div>';
        cfg.appendChild(box);}
    }
  // Homepage: Space-fidelity LiveBar, hero and Strategy marketplace panel.

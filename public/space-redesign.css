@@ -751,3 +751,15 @@ body.sx-livebar-collapsed .sx-livebar-inner{opacity:.25}
 @media(prefers-reduced-motion:reduce){.sx-livebar-pill,.sx-livebar-inner{transition:none!important}}
 .nav-menu .nav-link{white-space:nowrap}
 @media(max-width:720px){.sx-livebar-pill{bottom:158px}.sx-estimator .calc-select{font-size:14px}}
+
+/* Structured risk box — one shared inset for title, grid and footer notes */
+.sx-risk-detail{box-sizing:border-box;width:100%;padding:20px;text-align:left}
+.sx-risk-detail #sxRiskVals{box-sizing:border-box;width:100%;margin:0;padding:0}
+.sx-risk-title{box-sizing:border-box;width:100%;margin:0 0 14px;padding:0;font:800 16px/1.3 Outfit,sans-serif;text-align:left}
+.sx-risk-grid{box-sizing:border-box;width:100%;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:10px;align-items:stretch}
+.sx-risk-row{box-sizing:border-box;height:100%;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;padding:11px 12px;border:1px solid var(--sx-border);border-radius:10px;background:var(--sx-surface);min-width:0;text-align:left}
+.sx-risk-row span{font:600 9.5px/1.35 'JetBrains Mono',monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--sx-dim)}
+.sx-risk-row b{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.sx-risk-note{box-sizing:border-box;width:100%;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--sx-border);font-size:12.5px;line-height:1.6;color:var(--sx-dim);text-align:left}
+.sx-risk-note+.sx-risk-note{margin-top:8px;padding-top:0;border-top:0}
+@media(max-width:640px){.sx-risk-grid{grid-template-columns:minmax(0,1fr)}.sx-risk-detail{padding:16px}}
