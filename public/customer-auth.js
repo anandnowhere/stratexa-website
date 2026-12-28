@@ -34,6 +34,9 @@
     logout: () => post("/auth/logout"),
     me: () => api("/auth/me"),
     dashboard: () => api("/customer/dashboard"),
+    strategyDetail: (key) => api(`/customer/strategies/${encodeURIComponent(key)}`),
+    strategySettings: (key) => api(`/customer/strategies/${encodeURIComponent(key)}/settings`),
+    updateStrategySettings: (key, settings) => post(`/customer/strategies/${encodeURIComponent(key)}/settings`, { settings, confirm: true }),
     entitlements: () => api("/customer/entitlements"),
     createUnlockOrder: (strategyId) => post("/payments/unlock-order", { strategy_id: strategyId, amount_paise: 9900 }),
     verifyUnlock: (strategyId, paymentId, orderId, signature) => post("/payments/unlock-verify", {

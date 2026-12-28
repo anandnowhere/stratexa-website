@@ -27,6 +27,14 @@ class AssignedStrategyIn(BaseModel):
     strategy_key: str = Field(min_length=1, max_length=80); name: str = Field(min_length=1, max_length=160)
     mode: str = Field(default="PAPER", max_length=20); portal_url: str = Field(default="", max_length=300)
     description: str = Field(default="", max_length=500); sort_order: int = 0
+    section: str = Field(default="subscribed", max_length=20)  # subscribed | prebuilt | own
+    broker: str = Field(default="", max_length=80); capital_inr: float | None = None
+    status: str = Field(default="deployed", max_length=40)
+    settings_enabled: bool = False
+    settings_schema: list[dict] = []; settings: dict = {}
+    snapshot: dict = {}  # last-known portal snapshot (pnl/metrics/positions/history), admin/feed supplied
+class SettingsUpdateIn(BaseModel):
+    settings: dict = {}; confirm: bool = False
 class AdminCustomerIn(BaseModel):
     name: str = Field(min_length=1, max_length=120); username: str = Field(min_length=3, max_length=80)
     email: EmailStr | None = None; password: str = Field(min_length=8, max_length=200)
@@ -109,9 +117,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "phone_verification_status": status,
             "phone_verified": status=="verified",
             "phone_verification_required": status in {"unverified","pending"}}
+    def _json_or(raw, fallback):
+        try:
+            v=json.loads(raw or "")
+            return v if isinstance(v,type(fallback)) else fallback
+        except Exception: return fallback
+    def strategy_view(r):
+        d=dict(r); snap=_json_or(d.pop("snapshot_json","{}"),{})
+        d["settings_enabled"]=bool(d.get("settings_enabled"))
+        d["settings_schema"]=_json_or(d.pop("settings_schema_json","[]"),[])
+        d["settings"]=_json_or(d.pop("settings_json","{}"),{})
+        d["snapshot"]=snap
+        d["pnl_inr"]=snap.get("pnl_inr", snap.get("today_pnl_inr"))
+        d["pnl_label"]=snap.get("pnl_label") or ("Last known P&L" if d["pnl_inr"] is not None else "Portal link required")
+        d["snapshot_at"]=snap.get("as_of")
+        return d
     def assigned_strategies(customer_id):
-        return [dict(r) for r in db.all("""SELECT strategy_key,name,mode,portal_url,description,sort_order
+        return [strategy_view(r) for r in db.all("""SELECT strategy_key,name,mode,portal_url,description,sort_order,
+            section,broker,capital_inr,status,settings_enabled,settings_schema_json,settings_json,settings_status,snapshot_json
             FROM customer_strategies WHERE customer_id=? ORDER BY sort_order,strategy_key""",(customer_id,))]
+    def assigned_strategy(customer_id, strategy_key):
+        r=db.one("""SELECT strategy_key,name,mode,portal_url,description,sort_order,
+            section,broker,capital_inr,status,settings_enabled,settings_schema_json,settings_json,settings_status,snapshot_json
+            FROM customer_strategies WHERE customer_id=? AND strategy_key=?""",(customer_id,strategy_key))
+        return strategy_view(r) if r else None
     def start_session(response: Response, customer_id: int):
         token = new_token(); exp = now() + timedelta(days=s.session_ttl_days)
         db.execute("INSERT INTO sessions(customer_id,token_hash,expires_at,created_at) VALUES(?,?,?,?)",
@@ -249,7 +278,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def dashboard(request: Request):
         row=current_customer(request); ents=entitlements_for(row["id"]); assigned=assigned_strategies(row["id"])
         payments=my_payments(request)["payments"]
-        return {"customer":public_customer(row),"strategies":assigned,"payments":payments,"unlocks":ents,
+        known=[x["pnl_inr"] for x in assigned if isinstance(x.get("pnl_inr"),(int,float))]
+        sections={k:[x for x in assigned if x.get("section")==k] for k in ("subscribed","prebuilt","own")}
+        return {"customer":public_customer(row),"strategies":assigned,"sections":sections,
+                "aggregate":{"strategy_count":len(assigned),"live_count":sum(1 for x in assigned if x["mode"]=="LIVE"),
+                "paper_count":sum(1 for x in assigned if x["mode"]!="LIVE"),
+                "known_pnl_inr":sum(known) if known else None,"known_pnl_count":len(known),
+                "pnl_note":"Aggregate uses last-known portal snapshots; open the strategy portal for streaming MTM until portal tokens are linked." if len(known)<len(assigned) else "Aggregate of last-known strategy P&L snapshots."},
+                "payments":payments,"unlocks":ents,
                 "reports":ents,"live":{"entitled_strategies":[e["strategy_id"] for e in ents],
                 "assigned_strategies":[x["strategy_key"] for x in assigned],"endpoint":"/customer/live"},
                 "profile":{"name":row["name"],"username":row["username"],"email":row["email"],"phone":row["phone"],
@@ -310,6 +346,55 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                          phone_verified_at=?,updated_at=? WHERE id=?""",(v["phone"],iso(now()),iso(now()),row["id"]))
         audit(str(admin["email"]),"admin.phone_verified","customer",row["id"],"whatsapp_manual")
         return {"status":"verified","customer":public_customer(db.one("SELECT * FROM customers WHERE id=?",(row["id"],)))}
+    @app.get("/customer/strategies/{strategy_key}")
+    def strategy_detail(strategy_key: str, request: Request):
+        row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
+        if not x: err(404,"Strategy not assigned to this account")
+        snap=x.get("snapshot") or {}
+        return {"strategy":x,"metrics":snap.get("metrics") or {},"positions":snap.get("positions") or [],
+                "history":snap.get("history") or [],"trades":snap.get("trades") or [],
+                "reports":snap.get("reports") or [],
+                "data_status":"snapshot" if snap else "portal_link_required",
+                "message":None if snap else "Streaming metrics, positions/LTPs and trade history open in your authenticated customer portal until portal tokens are linked to the central dashboard."}
+    @app.get("/customer/strategies/{strategy_key}/settings")
+    def strategy_settings(strategy_key: str, request: Request):
+        row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
+        if not x: err(404,"Strategy not assigned to this account")
+        if not x["settings_enabled"]: err(403,"Editable settings are not provided for this strategy")
+        return {"strategy_key":strategy_key,"schema":x["settings_schema"],"settings":x["settings"],
+                "settings_status":x.get("settings_status"),"write_back":"pending_portal_sync",
+                "message":"Saved settings are validated and audited here, then synced to the bot by Stratexa. They do not change a live bot instantly."}
+    @app.post("/customer/strategies/{strategy_key}/settings")
+    def update_strategy_settings(strategy_key: str, body: SettingsUpdateIn, request: Request):
+        row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
+        if not x: err(404,"Strategy not assigned to this account")
+        if not x["settings_enabled"]: err(403,"Editable settings are not provided for this strategy")
+        if not body.confirm: err(400,"Settings confirmation required")
+        schema={f.get("key"):f for f in x["settings_schema"] if isinstance(f,dict) and f.get("key")}
+        unknown=set(body.settings)-set(schema)
+        if unknown: err(422,f"Unknown settings: {', '.join(sorted(unknown))}")
+        cleaned=dict(x["settings"])
+        for key,val in body.settings.items():
+            f=schema[key]; typ=f.get("type","text")
+            if typ=="number":
+                if isinstance(val,bool) or not isinstance(val,(int,float)): err(422,f"{key} must be a number")
+                if f.get("min") is not None and val<f["min"]: err(422,f"{key} is below the allowed minimum")
+                if f.get("max") is not None and val>f["max"]: err(422,f"{key} is above the allowed maximum")
+            elif typ=="boolean":
+                if not isinstance(val,bool): err(422,f"{key} must be true or false")
+            elif typ=="select":
+                if val not in (f.get("options") or []): err(422,f"{key} is not an allowed option")
+            elif typ=="time":
+                if not isinstance(val,str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d",val): err(422,f"{key} must be HH:MM")
+            else:
+                if not isinstance(val,str) or len(val)>200: err(422,f"{key} must be short text")
+            cleaned[key]=val
+        db.execute("""UPDATE customer_strategies SET settings_json=?,settings_status='pending_portal_sync',updated_at=?
+                      WHERE customer_id=? AND strategy_key=?""",(json.dumps(cleaned),iso(now()),row["id"],strategy_key))
+        audit(row["username"] or row["email"],"customer.settings_update","customer_strategy",strategy_key,
+              ",".join(sorted(body.settings.keys())))
+        return {"status":"pending_portal_sync","strategy_key":strategy_key,"settings":cleaned,
+                "message":"Settings saved, validated and audited. Stratexa will sync them to the bot; no live change has been made yet."}
     @app.post("/customer/square-off")
     async def square_off(body: SquareOffIn, request: Request):
         row=current_customer(request)
@@ -318,14 +403,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if body.strategy_key: assigned=[x for x in assigned if x["strategy_key"]==body.strategy_key]
         if not assigned: err(404,"No assigned strategy found for this account")
         portal_urls=sorted({x["portal_url"] for x in assigned if x["portal_url"]})
+        # Existing Krishna/Sandip portal emergency_exit is account-wide, not per-strategy.
+        per_strategy_only=bool(body.strategy_key)
         tokens={}
         try: tokens=json.loads(s.customer_portal_tokens or "{}")
         except Exception: tokens={}
         token=tokens.get((row["username"] or "").lower()) or tokens.get(str(row["id"]))
         audit(row["username"] or row["email"],"customer.square_off_request","customer",row["id"],body.strategy_key or "all")
-        if not token or not portal_urls:
+        if per_strategy_only or not token or not portal_urls:
             return JSONResponse({"status":"portal_confirmation_required",
-                "message":"Square-off is authenticated in your customer portal. Open your portal and confirm Square Off there; this request has been audited.",
+                "message":("Per-strategy square-off is confirmed in your authenticated customer portal (portal emergency exit is account-wide today). Open your portal and confirm there; this request has been audited." if per_strategy_only else "Square-off is authenticated in your customer portal. Open your portal and confirm Square Off there; this request has been audited."),
                 "portal_urls":portal_urls,"strategies":[x["strategy_key"] for x in assigned]},status_code=409)
         results=[]
         async with httpx.AsyncClient(timeout=15) as client:
@@ -536,8 +623,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with db.tx() as c:
             c.execute("DELETE FROM customer_strategies WHERE customer_id=?",(cid,))
             for x in body.strategies:
-                c.execute("""INSERT INTO customer_strategies(customer_id,strategy_key,name,mode,portal_url,description,sort_order,created_at,updated_at)
-                    VALUES(?,?,?,?,?,?,?,?,?)""",(cid,x.strategy_key,x.name,x.mode.upper(),x.portal_url,x.description,x.sort_order,iso(now()),iso(now())))
+                section=x.section.lower() if x.section.lower() in {"subscribed","prebuilt","own"} else "subscribed"
+                c.execute("""INSERT INTO customer_strategies(customer_id,strategy_key,name,mode,portal_url,description,sort_order,
+                    section,broker,capital_inr,status,settings_enabled,settings_schema_json,settings_json,snapshot_json,created_at,updated_at)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(cid,x.strategy_key,x.name,x.mode.upper(),x.portal_url,x.description,x.sort_order,
+                    section,x.broker,x.capital_inr,x.status,1 if x.settings_enabled else 0,
+                    json.dumps(x.settings_schema),json.dumps(x.settings),json.dumps(x.snapshot),iso(now()),iso(now())))
         audit(str(admin["email"]),"admin.customer_provision","customer",cid,username)
         return {"status":"provisioned","customer":public_customer(db.one("SELECT * FROM customers WHERE id=?",(cid,))),
                 "strategies":assigned_strategies(cid)}

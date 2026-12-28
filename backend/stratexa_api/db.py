@@ -80,6 +80,20 @@ class Database:
              phone TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at TEXT NOT NULL,
              attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, confirmed_at TEXT,
              method TEXT NOT NULL DEFAULT 'whatsapp_manual')""")
+            # Deployed-dashboard assignment metadata (Tradetron-style sections/settings).
+            cs_cols={r[1] for r in self._conn.execute("PRAGMA table_info(customer_strategies)")}
+            for col,ddl in {
+                "section":"ALTER TABLE customer_strategies ADD COLUMN section TEXT NOT NULL DEFAULT 'subscribed'",
+                "broker":"ALTER TABLE customer_strategies ADD COLUMN broker TEXT NOT NULL DEFAULT ''",
+                "capital_inr":"ALTER TABLE customer_strategies ADD COLUMN capital_inr REAL",
+                "status":"ALTER TABLE customer_strategies ADD COLUMN status TEXT NOT NULL DEFAULT 'deployed'",
+                "settings_enabled":"ALTER TABLE customer_strategies ADD COLUMN settings_enabled INTEGER NOT NULL DEFAULT 0",
+                "settings_schema_json":"ALTER TABLE customer_strategies ADD COLUMN settings_schema_json TEXT NOT NULL DEFAULT '[]'",
+                "settings_json":"ALTER TABLE customer_strategies ADD COLUMN settings_json TEXT NOT NULL DEFAULT '{}'",
+                "settings_status":"ALTER TABLE customer_strategies ADD COLUMN settings_status TEXT NOT NULL DEFAULT 'synced'",
+                "snapshot_json":"ALTER TABLE customer_strategies ADD COLUMN snapshot_json TEXT NOT NULL DEFAULT '{}'",
+            }.items():
+                if col not in cs_cols: self._conn.execute(ddl)
             self._conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_username ON customers(username) WHERE username IS NOT NULL")
             self._conn.commit()
     @contextmanager

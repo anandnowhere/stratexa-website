@@ -61,8 +61,36 @@
     .perks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(920px,100%);margin:26px auto 0;position:relative;z-index:1}
     .perk{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(87,83,78,.06)}.perk b{display:block;margin-bottom:5px;font-family:Outfit,sans-serif}.perk span{color:var(--mut);font-size:.9rem;line-height:1.55}
     @media(max-width:720px){.perks{grid-template-columns:1fr}.card{padding:22px 18px}.sx-login-main{padding:118px 16px 44px!important}}
-    .wrap{width:100%;padding:132px clamp(16px,3vw,48px) 56px}
+    body .wrap{width:100%;padding:176px clamp(16px,3vw,48px) 56px!important}
     .theme{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:700}
+
+    body #dashView{margin-top:96px!important}.sx-dash-tabs{grid-template-columns:repeat(4,1fr)!important}
+    @media(max-width:720px){.sx-dash-tabs{grid-template-columns:repeat(2,1fr)!important}}
+    .sx-agg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}
+    @media(max-width:900px){.sx-agg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    .sx-kpi{border:1px solid var(--line);border-radius:16px;padding:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--gr) 10%,var(--card)),var(--card))}
+    .sx-kpi small{display:block;color:var(--mut);font-family:"JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.08em;font-size:.72rem}
+    .sx-kpi b{display:block;font-family:Outfit,sans-serif;font-size:1.55rem;margin-top:6px}
+    .sx-kpi span{color:var(--mut);font-size:.86rem}
+    .sx-sec{margin-top:26px}.sx-sec h2{font-family:Outfit,sans-serif;margin:0 0 4px}
+    .sx-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px;width:100%}
+    @media(max-width:1100px){.sx-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:720px){.sx-cards{grid-template-columns:minmax(0,1fr)}}
+    .sx-strat{border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--card);box-shadow:0 8px 24px rgba(87,83,78,.06)}
+    .sx-strat h3{font-family:Outfit,sans-serif;margin:8px 0 4px;font-size:1.15rem}
+    .sx-chip{display:inline-block;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-family:"JetBrains Mono",monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-right:6px}
+    .sx-chip.live{color:var(--gr2);border-color:color-mix(in srgb,var(--gr) 50%,transparent)}
+    .sx-pnl{font-family:"JetBrains Mono",monospace;font-size:1.5rem;font-weight:700;margin:12px 0 2px}
+    .pos{color:var(--gr2)}.neg{color:var(--bad)}
+    .sx-meta{color:var(--mut);font-size:.88rem;line-height:1.6}
+    .sx-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+    .sx-btn{padding:10px 14px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-weight:700;cursor:pointer;font-family:Outfit,sans-serif;text-decoration:none;display:inline-block}
+    .sx-btn.primary2{background:linear-gradient(180deg,#0aa873,#059669);color:#fff;border:0}
+    .sx-btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+    .sx-table{width:100%;border-collapse:collapse;font-size:.9rem}.sx-table th,.sx-table td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+    .sx-scroll{overflow-x:auto}
+    dialog.sx-modal{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--tx);width:min(640px,94vw);padding:24px}
+    dialog.sx-modal::backdrop{background:rgba(0,0,0,.45)}
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
     <link rel="stylesheet" href="/space-redesign.css?v=20261229c" />
@@ -123,10 +151,15 @@
 <div class="wrap">
   <main class="card hidden" id="dashView">
     <div style="display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap">
-      <div><h1 style="font-size:2rem;margin:0">Customer dashboard</h1><p class="lead" id="dashUser"></p></div>
-      <button class="theme" id="logoutBtn" type="button">Sign out</button>
+      <div><span class="sx-kicker">My Dashboard</span><h1 style="font-size:2.2rem;margin:8px 0 4px">Deployed strategies</h1><p class="lead" id="dashUser"></p></div>
+      <div class="sx-actions"><button class="sx-btn danger" id="squareAll" type="button">Square Off All</button><button class="theme" id="logoutBtn" type="button">Sign out</button></div>
     </div>
-    <div class="tabs" style="grid-template-columns:repeat(3,1fr)"><button class="active" type="button">My Strategies</button><button type="button" onclick="document.getElementById('reportsSection').scrollIntoView({behavior:'smooth'})">Reports &amp; Payments</button><button type="button" onclick="document.getElementById('profileSection').scrollIntoView({behavior:'smooth'})">Profile &amp; Security</button></div>
+    <div class="tabs sx-dash-tabs" role="tablist">
+      <button class="active" type="button" data-dtab="deployed">Deployed</button>
+      <button type="button" data-dtab="buy">Buy / Deploy</button>
+      <button type="button" data-dtab="reports">Reports &amp; Payments</button>
+      <button type="button" data-dtab="profile">Profile &amp; Security</button>
+    </div>
     <div id="phoneVerify" class="sx-verify hidden">
       <h2>Verify your WhatsApp number</h2>
       <p class="lead" style="font-size:.95rem">Phone verification is required before dashboard purchases. We don’t send an OTP — you send us a code on WhatsApp from your number, and the Stratexa desk confirms it.</p>
@@ -138,12 +171,26 @@
       <button class="google" id="phoneCheckBtn" type="button" style="margin-top:10px">I’ve sent it — check status</button></div>
       <div class="msg" id="phoneMsg" role="status"></div>
     </div>
-    <div class="dash" id="dashGrid">
-      <section><h2>My Strategies</h2><p class="empty">Only strategies assigned to your account are shown. Live PnL, positions and LTPs stream in your authenticated customer portal during market hours.</p><div id="strategies" class="empty">Loading…</div><button class="primary" id="squareAll" type="button" style="background:#fb7185">Square Off All</button><div class="msg" id="dashMsg"></div></section>
-      <section id="reportsSection"><h2>Reports &amp; Payments</h2><h3>Payments</h3><div id="payments" class="empty">Loading…</div><h3>Unlocked reports</h3><div id="unlocks" class="empty">Loading…</div></section>
-      <section id="profileSection"><h2>Profile &amp; Security</h2><div id="profile" class="empty">Loading…</div><p class="empty">Use a unique password. Contact hello@stratexa.in to rotate credentials or update strategy assignment.</p></section>
-      <section><h2>Live Marketplace</h2><div id="live" class="empty">Loading…</div><p><a href="/portal.html">Open Live Marketplace →</a></p></section>
+    <div id="dashGrid">
+      <section data-dpanel="deployed">
+        <div class="sx-agg" id="aggregate"></div>
+        <div id="sections"></div>
+        <div class="msg" id="dashMsg"></div>
+        <section id="detailSection" class="sx-sec hidden"></section>
+      </section>
+      <section data-dpanel="buy" class="hidden">
+        <h2 style="font-family:Outfit,sans-serif">Buy / Deploy a strategy</h2>
+        <div class="sx-cards">
+          <div class="sx-strat"><span class="sx-chip live">Subscribed</span><h3>Live Marketplace</h3><p class="sx-meta">Monthly-license strategies with live PnL, current-month results free and full history unlock.</p><div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Browse marketplace</a></div></div>
+          <div class="sx-strat"><span class="sx-chip">Pre-Built</span><h3>Pre-built templates</h3><p class="sx-meta">One-time setup templates, deployed on your broker with Pro Care VPS, static IP and maintenance.</p><div class="sx-actions"><a class="sx-btn primary2" href="/strategies.html">View pre-built</a></div></div>
+          <div class="sx-strat"><span class="sx-chip">My Own Strategy</span><h3>Custom strategy</h3><p class="sx-meta">Bring your own rules. Book a consultation, get a fixed quote, paper-test, then deploy.</p><div class="sx-actions"><a class="sx-btn primary2" href="/index.html#consultation">Book consultation</a></div></div>
+        </div>
+        <p class="fine">First month = subscription/setup + ₹999 one-time onboarding + ₹1,499 Pro Care (VPS, static IP &amp; maintenance included). Provisioning is desk-assisted today; your deployed strategy appears here once linked.</p>
+      </section>
+      <section data-dpanel="reports" class="hidden" id="reportsSection"><h2 style="font-family:Outfit,sans-serif">Reports &amp; Payments</h2><h3>Payments</h3><div id="payments" class="empty">Loading…</div><h3>Unlocked reports</h3><div id="unlocks" class="empty">Loading…</div></section>
+      <section data-dpanel="profile" class="hidden" id="profileSection"><h2 style="font-family:Outfit,sans-serif">Profile &amp; Security</h2><div id="profile" class="empty">Loading…</div><p class="empty">Use a unique password. Contact hello@stratexa.in to rotate credentials or update strategy assignment.</p></section>
     </div>
+    <dialog class="sx-modal" id="settingsModal" aria-label="Strategy settings"></dialog>
   </main>
 </div>
 <script>
@@ -156,6 +203,84 @@
   function show(text,ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"ok":"err")}
   function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
   function renderList(el,items,empty){el.innerHTML=items&&items.length?items.map(x=>`<div class="perk" style="margin-bottom:10px"><b>${esc(x.title||x.strategy_id||x.id||"Item")}</b><span>${esc(x.detail||x.status||x.amount||"")}</span></div>`).join(""):`<span class="empty">${empty}</span>`}
+  const inr=v=>v===null||v===undefined?"—":(v<0?"−₹":"₹")+Math.abs(Number(v)).toLocaleString("en-IN",{maximumFractionDigits:2});
+  const pnlCls=v=>v===null||v===undefined?"":(Number(v)>=0?"pos":"neg");
+  let dashData=null;
+  function stratCard(x){
+    const pnl=x.pnl_inr;
+    return `<article class="sx-strat">
+      <span class="sx-chip ${x.mode==="LIVE"?"live":""}">${esc(x.mode)}</span><span class="sx-chip">${esc(x.status||"deployed")}</span>
+      <h3>${esc(x.name)}</h3>
+      <div class="sx-pnl ${pnlCls(pnl)}">${pnl===null||pnl===undefined?"Portal PnL":inr(pnl)}</div>
+      <div class="sx-meta">${esc(x.pnl_label||"")}${x.snapshot_at?" · "+esc(x.snapshot_at):""}<br>
+      ${x.broker?"Broker: "+esc(x.broker)+" · ":""}${x.capital_inr?"Capital: "+inr(x.capital_inr):""}<br>${esc(x.description||"")}</div>
+      <div class="sx-actions">
+        <button class="sx-btn primary2" type="button" data-detail="${esc(x.strategy_key)}">View details</button>
+        ${x.settings_enabled?`<button class="sx-btn" type="button" data-settings="${esc(x.strategy_key)}">Settings</button>`:""}
+        ${x.portal_url?`<a class="sx-btn" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Live portal</a>`:""}
+        <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button>
+      </div></article>`;
+  }
+  async function showDetail(key){
+    const box=$("detailSection");box.classList.remove("hidden");
+    box.innerHTML="<p class='empty'>Loading strategy…</p>";box.scrollIntoView({behavior:"smooth"});
+    try{
+      const d=await window.StratexaCustomer.strategyDetail(key),x=d.strategy;
+      const metrics=Object.entries(d.metrics||{}).map(([k,v])=>`<div class="sx-kpi"><small>${esc(k.replaceAll("_"," "))}</small><b>${esc(v)}</b></div>`).join("");
+      const pos=(d.positions||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Instrument</th><th>Side</th><th>Qty</th><th>Entry</th><th>LTP</th><th>P&amp;L</th></tr></thead><tbody>${d.positions.map(r=>`<tr><td>${esc(r.instrument||r.symbol||"—")}</td><td>${esc(r.side||"—")}</td><td>${esc(r.qty??"—")}</td><td>${esc(r.entry_price??"—")}</td><td>${esc(r.ltp??r.current_ltp??"—")}</td><td class="${pnlCls(r.pnl_inr)}">${inr(r.pnl_inr)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">No open-position snapshot in the central dashboard yet.</p>';
+      const trades=(d.trades||[]).length?`<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Date</th><th>Result</th><th>P&amp;L</th></tr></thead><tbody>${d.trades.map(r=>`<tr><td>${esc(r.date||"—")}</td><td>${esc(r.result||"—")}</td><td class="${pnlCls(r.pnl_inr)}">${inr(r.pnl_inr)}</td></tr>`).join("")}</tbody></table></div>`:'<p class="empty">Historical trade results open in your customer portal / unlocked report.</p>';
+      box.innerHTML=`<h2>${esc(x.name)}</h2><p class="sx-meta">${esc(x.mode)} · ${esc(x.broker||"Broker linked in portal")} · ${x.capital_inr?"Capital "+inr(x.capital_inr):""}</p>
+        ${d.message?`<p class="fine">${esc(d.message)}</p>`:""}
+        ${metrics?`<div class="sx-agg">${metrics}</div>`:""}
+        <h3>Open positions &amp; LTPs</h3>${pos}<h3>Historical trade results</h3>${trades}
+        <div class="sx-actions">${x.portal_url?`<a class="sx-btn primary2" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Open live portal / reports</a>`:""}
+        ${x.settings_enabled?`<button class="sx-btn" type="button" data-settings="${esc(x.strategy_key)}">Settings</button>`:""}</div>`;
+      bindDashButtons(box);
+    }catch(err){box.innerHTML=`<p class="empty">${esc(err.message||"Could not load strategy.")}</p>`}
+  }
+  async function showSettings(key){
+    const modal=$("settingsModal");
+    modal.innerHTML="<p class='empty'>Loading settings…</p>";modal.showModal();
+    try{
+      const d=await window.StratexaCustomer.strategySettings(key);
+      const fields=(d.schema||[]).map(f=>{
+        const v=d.settings[f.key]??"";
+        if(f.type==="boolean")return `<label>${esc(f.label||f.key)}</label><select name="${esc(f.key)}" data-type="boolean" style="width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx)"><option value="true" ${v===true?"selected":""}>Enabled</option><option value="false" ${v!==true?"selected":""}>Disabled</option></select>`;
+        if(f.type==="select")return `<label>${esc(f.label||f.key)}</label><select name="${esc(f.key)}" style="width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx)">${(f.options||[]).map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
+        return `<label>${esc(f.label||f.key)}${f.min!==undefined?` <span class="fine">(${f.min}–${f.max})</span>`:""}</label><input name="${esc(f.key)}" data-type="${esc(f.type||"text")}" type="${f.type==="number"?"number":f.type==="time"?"time":"text"}" value="${esc(v)}" ${f.min!==undefined?`min="${f.min}" max="${f.max}" step="any"`:""}>`;
+      }).join("");
+      modal.innerHTML=`<h2 style="font-family:Outfit,sans-serif;margin-top:0">Strategy settings</h2>
+        <p class="fine">${esc(d.message||"")} Status: ${esc(d.settings_status||"synced")}</p>
+        <form id="settingsForm">${fields}<button class="primary" type="submit">Save settings</button>
+        <button class="google" type="button" id="settingsCancel" style="margin-top:10px">Cancel</button>
+        <div class="msg" id="settingsMsg"></div></form>`;
+      $("settingsCancel").onclick=()=>modal.close();
+      $("settingsForm").onsubmit=async e=>{e.preventDefault();
+        if(!confirm("Save these settings? They will be validated, audited and synced to the bot by Stratexa — no instant live change."))return;
+        const out={};new FormData(e.target).forEach((v,k)=>{const el=e.target.elements[k];
+          out[k]=el.dataset.type==="number"?Number(v):el.dataset.type==="boolean"?v==="true":v});
+        try{const r=await window.StratexaCustomer.updateStrategySettings(key,out);
+          const m=$("settingsMsg");m.textContent=r.message;m.className="msg show ok";await loadDashboard();
+        }catch(err){const m=$("settingsMsg");m.textContent=err.message||"Could not save settings.";m.className="msg show err"}};
+    }catch(err){modal.innerHTML=`<p class="empty">${esc(err.message||"Settings unavailable.")}</p><button class="google" onclick="document.getElementById('settingsModal').close()">Close</button>`}
+  }
+  async function squareOff(key,label){
+    if(!confirm(`Square off ${label}?`))return;
+    if(!confirm("Final confirmation: submit square-off request now?"))return;
+    try{const r=await window.StratexaCustomer.squareOff(key);alert(r.message||"Square-off submitted.")}
+    catch(err){const urls=(err.data&&err.data.portal_urls)||[];
+      alert((err.message||"Open your customer portal to confirm square-off.")+(urls.length?"\n"+urls.join("\n"):""));
+      if(urls[0])window.open(urls[0],"_blank","noopener")}
+  }
+  function bindDashButtons(root){
+    root.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>showDetail(b.dataset.detail));
+    root.querySelectorAll("[data-settings]").forEach(b=>b.onclick=()=>showSettings(b.dataset.settings));
+    root.querySelectorAll("[data-square]").forEach(b=>b.onclick=()=>squareOff(b.dataset.square,"this strategy"));
+  }
+  document.querySelectorAll("[data-dtab]").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll("[data-dtab]").forEach(x=>x.classList.toggle("active",x===b));
+    document.querySelectorAll("[data-dpanel]").forEach(p=>p.classList.toggle("hidden",p.dataset.dpanel!==b.dataset.dtab));
+  });
   async function loadDashboard(){
     const me=await window.StratexaCustomer.me();
     $("authView").classList.add("hidden");$("dashView").classList.remove("hidden");
@@ -163,14 +288,25 @@
     $("phoneVerify").classList.toggle("hidden",!needsPhone);
     $("dashGrid").classList.toggle("hidden",needsPhone);
     if(needsPhone&&me.phone)$("verifyPhone").value=me.phone;
-    $("dashUser").textContent=me?`Signed in as ${me.username||me.email}`:"Signed in";
-    const d=await window.StratexaCustomer.dashboard().catch(()=>({}));
-    const strategies=d.strategies||[];
-    $("strategies").innerHTML=strategies.length?strategies.map(x=>`<div class="perk" style="margin-bottom:10px"><b>${esc(x.name)} · ${esc(x.mode)}</b><span>${esc(x.description||"Assigned strategy")}</span><br>${x.portal_url?`<a href="${esc(x.portal_url)}" target="_blank" rel="noopener">Open live portal / PnL / positions →</a>`:""}</div>`).join(""):'<span class="empty">No managed strategies assigned yet. Buy a predefined strategy or request a custom-strategy consultation.</span>';
-    $("profile").innerHTML=d.profile?`<div class="perk"><b>${esc(d.profile.name||"Customer")}</b><span>Username: ${esc(d.profile.username||"—")} · Email: ${esc(d.profile.email||"—")}</span></div>`:"";
-    renderList($("payments"),d.payments,"No payments tracked yet.");
-    renderList($("unlocks"),d.unlocks||d.reports,"No unlocked reports yet. Unlock a strategy history for ₹99 from the Live Marketplace.");
-    $("live").innerHTML=d.live?`<pre>${esc(JSON.stringify(d.live,null,2))}</pre>`:'<span class="empty">Live entitlements will appear here once the backend assigns strategies to your account.</span>';
+    $("dashUser").textContent=me?`Signed in as ${me.username||me.email} · only your deployed strategies are shown`:"Signed in";
+    const d=await window.StratexaCustomer.dashboard().catch(()=>({}));dashData=d;
+    const agg=d.aggregate||{};
+    $("aggregate").innerHTML=`
+      <div class="sx-kpi"><small>Aggregate P&amp;L</small><b class="${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr===null||agg.known_pnl_inr===undefined?"Portal":inr(agg.known_pnl_inr)}</b><span>${esc(agg.pnl_note||"")}</span></div>
+      <div class="sx-kpi"><small>Deployed</small><b>${agg.strategy_count??0}</b><span>strategies on this account</span></div>
+      <div class="sx-kpi"><small>Live</small><b>${agg.live_count??0}</b><span>live-mode strategies</span></div>
+      <div class="sx-kpi"><small>Paper</small><b>${agg.paper_count??0}</b><span>paper-mode strategies</span></div>`;
+    const titles={subscribed:"Subscribed",prebuilt:"Pre-Built",own:"My Own Strategy"};
+    const subs={subscribed:"Marketplace strategies you subscribe to.",prebuilt:"Pre-built templates deployed for you.",own:"Your custom strategies, built and maintained by Stratexa."};
+    $("sections").innerHTML=Object.keys(titles).map(k=>{
+      const items=(d.sections&&d.sections[k])||[];
+      return `<section class="sx-sec"><h2>${titles[k]}</h2><p class="sx-meta">${subs[k]}</p>
+        ${items.length?`<div class="sx-cards">${items.map(stratCard).join("")}</div>`:'<p class="empty" style="margin-top:12px">Nothing deployed here yet. Use Buy / Deploy to add one.</p>'}</section>`;
+    }).join("");
+    bindDashButtons($("sections"));
+    $("profile").innerHTML=d.profile?`<div class="perk"><b>${esc(d.profile.name||"Customer")}</b><span>Username: ${esc(d.profile.username||"—")} · Email: ${esc(d.profile.email||"—")} · Phone: ${esc(d.profile.phone||"—")} (${esc(d.profile.phone_verification_status||"")})</span></div>`:"";
+    renderList($("payments"),(d.payments||[]).map(x=>({title:x.strategy_id||"Payment",detail:`${x.status} · ₹${(x.amount_paise/100).toLocaleString("en-IN")} · ${x.created_at||""}`})),"No payments tracked yet.");
+    renderList($("unlocks"),(d.unlocks||d.reports||[]).map(x=>({title:x.strategy_id,detail:"History unlocked · "+(x.created_at||"")})),"No unlocked reports yet. Unlock a strategy history for ₹99 from the Live Marketplace.");
   }
   $("authForm").addEventListener("submit",async e=>{
     e.preventDefault();const btn=$("submitBtn");btn.disabled=true;
@@ -200,7 +336,7 @@
     if(r.phone_verified){phoneShow("Phone verified. Welcome!",true);await loadDashboard()}
     else phoneShow("Still pending — the Stratexa desk confirms after receiving your WhatsApp code. Please wait a little and check again.");
   }catch(err){phoneShow(err.message||"Could not check status.")}};
-  $("squareAll").onclick=async()=>{if(!confirm("Square off ALL assigned strategy positions?"))return;if(!confirm("Final confirmation: submit square-off request now?"))return;try{const r=await window.StratexaCustomer.squareOff(null);alert(r.message||"Square-off submitted.")}catch(err){const urls=(err.data&&err.data.portal_urls)||[];alert((err.message||"Open your customer portal to confirm square-off.")+(urls.length?"\n"+urls.join("\n"):""));if(urls[0])window.open(urls[0],"_blank","noopener")}};
+  $("squareAll").onclick=()=>squareOff(null,"ALL deployed strategies");
   $("logoutBtn").onclick=async()=>{try{await window.StratexaCustomer.logout()}catch{}location.reload()};
   async function initGoogle(){
     const id=(window.STRATEXA_CONFIG||{}).googleClientId;

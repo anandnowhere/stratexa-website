@@ -203,3 +203,48 @@ def test_google_new_account_phone_incomplete(client, settings, monkeypatch):
         cust=r.json()["customer"]
         assert cust["phone_verification_required"] is True and cust["phone_verified"] is False
         assert c.get("/customer/dashboard").json()["profile"]["phone_verification_required"] is True
+
+def test_deployed_dashboard_sections_settings_isolation(client):
+    h={"X-Admin-Key":"test-admin-key"}
+    krishna=[{"strategy_key":"krishna-decay","name":"Decay Momentum","mode":"LIVE","section":"own",
+      "broker":"Shoonya","capital_inr":500000,"portal_url":"https://krishna.stratexa.in",
+      "settings_enabled":True,
+      "settings_schema":[{"key":"lots","label":"Lots","type":"number","min":1,"max":5},
+                         {"key":"hard_exit_time","label":"Hard exit","type":"time"}],
+      "settings":{"lots":1,"hard_exit_time":"15:10"},
+      "snapshot":{"pnl_inr":2055,"as_of":"2026-12-24","metrics":{"win_rate":65.9},
+                  "positions":[{"instrument":"TEST","ltp":10}],"trades":[{"date":"2026-12-24","pnl_inr":2055}]}},
+     {"strategy_key":"krishna-s2","name":"Strategy 2 Momentum","mode":"PAPER","section":"own",
+      "portal_url":"https://krishna.stratexa.in","snapshot":{"pnl_inr":-100}}]
+    sandip=[{"strategy_key":"sandip-1000","name":"10:00 Short Straddle","mode":"LIVE","section":"subscribed",
+      "portal_url":"https://sandip.stratexa.in","snapshot":{"pnl_inr":1228.5}}]
+    for username,strategies in [("Krishna",krishna),("Sandip",sandip)]:
+        r=client.post("/admin/customers",headers=h,json={"name":username,"username":username,
+            "password":"temporary-test-password","strategies":strategies})
+        assert r.status_code==200,r.text
+    assert client.post("/auth/login",json={"identifier":"Krishna","password":"temporary-test-password"}).status_code==200
+    d=client.get("/customer/dashboard").json()
+    assert [x["strategy_key"] for x in d["sections"]["own"]]==["krishna-decay","krishna-s2"]
+    assert d["sections"]["subscribed"]==[] and d["aggregate"]["known_pnl_inr"]==1955
+    detail=client.get("/customer/strategies/krishna-decay")
+    assert detail.status_code==200 and detail.json()["metrics"]["win_rate"]==65.9
+    assert client.get("/customer/strategies/sandip-1000").status_code==404
+    assert client.post("/customer/strategies/krishna-decay/settings",
+        json={"settings":{"lots":2},"confirm":False}).status_code==400
+    assert client.post("/customer/strategies/krishna-decay/settings",
+        json={"settings":{"lots":99},"confirm":True}).status_code==422
+    assert client.post("/customer/strategies/krishna-decay/settings",
+        json={"settings":{"broker_password":"x"},"confirm":True}).status_code==422
+    ok=client.post("/customer/strategies/krishna-decay/settings",
+        json={"settings":{"lots":2,"hard_exit_time":"15:15"},"confirm":True})
+    assert ok.status_code==200 and ok.json()["status"]=="pending_portal_sync"
+    assert client.get("/customer/strategies/krishna-s2/settings").status_code==403
+    # Per-strategy square-off is portal-confirmed (portal exit is account-wide), audited, own portal only
+    r=client.post("/customer/square-off",json={"strategy_key":"krishna-decay","confirm":True})
+    assert r.status_code==409 and r.json()["portal_urls"]==["https://krishna.stratexa.in"]
+    client.post("/auth/logout")
+    assert client.post("/auth/login",json={"identifier":"Sandip","password":"temporary-test-password"}).status_code==200
+    d=client.get("/customer/dashboard").json()
+    assert [x["strategy_key"] for x in d["strategies"]]==["sandip-1000"]
+    assert client.get("/customer/strategies/krishna-decay").status_code==404
+    assert client.get("/customer/strategies/sandip-1000/settings").status_code==403
