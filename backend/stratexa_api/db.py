@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS audit_log(
 CREATE INDEX IF NOT EXISTS idx_sessions_customer ON sessions(customer_id);
 CREATE INDEX IF NOT EXISTS idx_payments_customer ON payments(customer_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_entitlements_customer ON entitlements(customer_id,revoked_at);
+CREATE TABLE IF NOT EXISTS customer_strategies(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ strategy_key TEXT NOT NULL, name TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'PAPER',
+ portal_url TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0,
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(customer_id,strategy_key));
+CREATE INDEX IF NOT EXISTS idx_customer_strategies_customer ON customer_strategies(customer_id,sort_order);
 """
 
 class Database:
@@ -56,6 +62,10 @@ class Database:
         self._conn.row_factory = sqlite3.Row
         with self._lock:
             self._conn.executescript(SCHEMA)
+            cols={r[1] for r in self._conn.execute("PRAGMA table_info(customers)")}
+            if "username" not in cols:
+                self._conn.execute("ALTER TABLE customers ADD COLUMN username TEXT")
+            self._conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_username ON customers(username) WHERE username IS NOT NULL")
             self._conn.commit()
     @contextmanager
     def tx(self):

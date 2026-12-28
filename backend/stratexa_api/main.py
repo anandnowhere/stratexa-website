@@ -1,5 +1,6 @@
 from __future__ import annotations
 import hashlib, hmac, json, re, secrets, time
+import httpx
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -18,7 +19,21 @@ def err(status: int, message: str): raise HTTPException(status, detail={"error":
 
 class RegisterIn(BaseModel):
     name: str = Field(default="", max_length=120); email: EmailStr; password: str = Field(min_length=8, max_length=200)
-class LoginIn(BaseModel): email: EmailStr; password: str = Field(max_length=200)
+class LoginIn(BaseModel):
+    email: EmailStr | None = None; username: str | None = Field(default=None, max_length=80)
+    identifier: str | None = Field(default=None, max_length=160); password: str = Field(max_length=200)
+class AssignedStrategyIn(BaseModel):
+    strategy_key: str = Field(min_length=1, max_length=80); name: str = Field(min_length=1, max_length=160)
+    mode: str = Field(default="PAPER", max_length=20); portal_url: str = Field(default="", max_length=300)
+    description: str = Field(default="", max_length=500); sort_order: int = 0
+class AdminCustomerIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120); username: str = Field(min_length=3, max_length=80)
+    email: EmailStr | None = None; password: str = Field(min_length=8, max_length=200)
+    strategies: list[AssignedStrategyIn] = []
+class AdminPasswordIn(BaseModel):
+    username: str = Field(min_length=3, max_length=80); password: str = Field(min_length=8, max_length=200)
+class SquareOffIn(BaseModel):
+    strategy_key: str | None = Field(default=None, max_length=80); confirm: bool = False
 class GoogleIn(BaseModel): credential: str = Field(min_length=10, max_length=5000)
 class ResetRequestIn(BaseModel): email: EmailStr
 class ResetConfirmIn(BaseModel): token: str = Field(min_length=10, max_length=500); password: str = Field(min_length=8, max_length=200)
@@ -73,7 +88,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def audit(actor, action, entity="", entity_id="", detail=""):
         db.execute("INSERT INTO audit_log(actor,action,entity,entity_id,detail,created_at) VALUES(?,?,?,?,?,?)",
                    (actor, action, entity, str(entity_id), detail[:500], iso(now())))
-    def public_customer(row): return {"id": row["id"], "name": row["name"], "email": row["email"], "is_admin": bool(row["is_admin"])}
+    def public_customer(row):
+        keys=row.keys(); return {"id": row["id"], "name": row["name"], "email": row["email"],
+            "username": row["username"] if "username" in keys else None, "is_admin": bool(row["is_admin"])}
+    def assigned_strategies(customer_id):
+        return [dict(r) for r in db.all("""SELECT strategy_key,name,mode,portal_url,description,sort_order
+            FROM customer_strategies WHERE customer_id=? ORDER BY sort_order,strategy_key""",(customer_id,))]
     def start_session(response: Response, customer_id: int):
         token = new_token(); exp = now() + timedelta(days=s.session_ttl_days)
         db.execute("INSERT INTO sessions(customer_id,token_hash,expires_at,created_at) VALUES(?,?,?,?)",
@@ -138,9 +158,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"customer": {"id": cur.lastrowid, "name": body.name.strip(), "email": email, "is_admin": False}}
     @app.post("/auth/login")
     def login(body: LoginIn, response: Response):
-        row = db.one("SELECT * FROM customers WHERE email=?", (body.email.lower(),))
-        if not row or not verify_password(body.password, row["password_hash"]): err(401, "Invalid email or password")
-        start_session(response, row["id"]); audit(row["email"], "auth.login", "customer", row["id"])
+        ident=(body.identifier or body.username or (str(body.email) if body.email else "")).strip()
+        if not ident: err(422, "Username or email required")
+        row=db.one("SELECT * FROM customers WHERE lower(username)=lower(?) OR email=?",(ident,ident.lower()))
+        if not row or not verify_password(body.password, row["password_hash"]): err(401, "Invalid username/email or password")
+        start_session(response, row["id"]); audit(row["username"] or row["email"], "auth.login", "customer", row["id"])
         return {"customer": public_customer(row)}
     @app.post("/auth/google")
     async def google(body: GoogleIn, response: Response):
@@ -203,11 +225,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"payments": [dict(r) for r in rows]}
     @app.get("/customer/dashboard")
     def dashboard(request: Request):
-        row = current_customer(request); ents = entitlements_for(row["id"])
-        payments = my_payments(request)["payments"]
-        return {"customer": public_customer(row), "payments": payments, "unlocks": ents,
-                "reports": ents, "live": {"entitled_strategies": [e["strategy_id"] for e in ents],
-                "endpoint": "/customer/live"}}
+        row=current_customer(request); ents=entitlements_for(row["id"]); assigned=assigned_strategies(row["id"])
+        payments=my_payments(request)["payments"]
+        return {"customer":public_customer(row),"strategies":assigned,"payments":payments,"unlocks":ents,
+                "reports":ents,"live":{"entitled_strategies":[e["strategy_id"] for e in ents],
+                "assigned_strategies":[x["strategy_key"] for x in assigned],"endpoint":"/customer/live"},
+                "profile":{"name":row["name"],"username":row["username"],"email":row["email"]}}
+    @app.post("/customer/square-off")
+    async def square_off(body: SquareOffIn, request: Request):
+        row=current_customer(request)
+        if not body.confirm: err(400,"Square-off confirmation required")
+        assigned=assigned_strategies(row["id"])
+        if body.strategy_key: assigned=[x for x in assigned if x["strategy_key"]==body.strategy_key]
+        if not assigned: err(404,"No assigned strategy found for this account")
+        portal_urls=sorted({x["portal_url"] for x in assigned if x["portal_url"]})
+        tokens={}
+        try: tokens=json.loads(s.customer_portal_tokens or "{}")
+        except Exception: tokens={}
+        token=tokens.get((row["username"] or "").lower()) or tokens.get(str(row["id"]))
+        audit(row["username"] or row["email"],"customer.square_off_request","customer",row["id"],body.strategy_key or "all")
+        if not token or not portal_urls:
+            return JSONResponse({"status":"portal_confirmation_required",
+                "message":"Square-off is authenticated in your customer portal. Open your portal and confirm Square Off there; this request has been audited.",
+                "portal_urls":portal_urls,"strategies":[x["strategy_key"] for x in assigned]},status_code=409)
+        results=[]
+        async with httpx.AsyncClient(timeout=15) as client:
+            for url in portal_urls:
+                try:
+                    r=await client.post(url.rstrip("/")+"/api/emergency_exit",headers={"X-Auth-Token":token})
+                    results.append({"portal_url":url,"status_code":r.status_code})
+                except Exception: results.append({"portal_url":url,"status_code":None})
+        ok=all(x["status_code"] and x["status_code"]<300 for x in results)
+        audit(row["username"] or row["email"],"customer.square_off_proxy","customer",row["id"],str(results)[:400])
+        return JSONResponse({"status":"submitted" if ok else "portal_error","results":results},status_code=200 if ok else 502)
     @app.get("/customer/live")
     async def customer_live(request: Request):
         row = current_customer(request); ids = [e["strategy_id"] for e in entitlements_for(row["id"])]
@@ -366,6 +416,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/admin/customers")
     def admin_customers(request: Request, admin=Depends(require_admin)):
         return {"customers": [public_customer(r) for r in db.all("SELECT * FROM customers ORDER BY created_at DESC")]}
+    @app.post("/admin/customers")
+    def admin_create_customer(body: AdminCustomerIn, request: Request, admin=Depends(require_admin)):
+        username=body.username.strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,80}",username): err(422,"Invalid username")
+        email=str(body.email).lower() if body.email else f"{username.lower()}@customers.stratexa.in"
+        row=db.one("SELECT * FROM customers WHERE lower(username)=lower(?) OR email=?",(username,email))
+        if row:
+            cid=row["id"]; db.execute("UPDATE customers SET name=?,username=?,email=?,password_hash=?,updated_at=? WHERE id=?",
+                (body.name.strip(),username,email,hash_password(body.password),iso(now()),cid))
+            db.execute("DELETE FROM sessions WHERE customer_id=?",(cid,))
+        else:
+            cid=db.execute("INSERT INTO customers(name,email,username,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+                (body.name.strip(),email,username,hash_password(body.password),iso(now()),iso(now()))).lastrowid
+        with db.tx() as c:
+            c.execute("DELETE FROM customer_strategies WHERE customer_id=?",(cid,))
+            for x in body.strategies:
+                c.execute("""INSERT INTO customer_strategies(customer_id,strategy_key,name,mode,portal_url,description,sort_order,created_at,updated_at)
+                    VALUES(?,?,?,?,?,?,?,?,?)""",(cid,x.strategy_key,x.name,x.mode.upper(),x.portal_url,x.description,x.sort_order,iso(now()),iso(now())))
+        audit(str(admin["email"]),"admin.customer_provision","customer",cid,username)
+        return {"status":"provisioned","customer":public_customer(db.one("SELECT * FROM customers WHERE id=?",(cid,))),
+                "strategies":assigned_strategies(cid)}
+    @app.post("/admin/customers/password")
+    def admin_set_password(body: AdminPasswordIn, request: Request, admin=Depends(require_admin)):
+        row=db.one("SELECT * FROM customers WHERE lower(username)=lower(?)",(body.username.strip(),))
+        if not row: err(404,"Customer not found")
+        db.execute("UPDATE customers SET password_hash=?,updated_at=? WHERE id=?",(hash_password(body.password),iso(now()),row["id"]))
+        db.execute("DELETE FROM sessions WHERE customer_id=?",(row["id"],))
+        audit(str(admin["email"]),"admin.customer_password_reset","customer",row["id"],body.username)
+        return {"status":"password_updated","username":row["username"]}
     @app.post("/admin/entitlements")
     def admin_grant(body: EntitlementIn, request: Request, admin=Depends(require_admin)):
         row = db.one("SELECT * FROM customers WHERE email=?", (str(body.customer_email).lower(),))

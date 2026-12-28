@@ -67,7 +67,7 @@
       </div>
       <form id="authForm">
         <div id="nameRow" class="hidden"><label for="name">Full name</label><input id="name" autocomplete="name"></div>
-        <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+        <label for="email" id="emailLabel">Username or email</label><input id="email" type="text" autocomplete="username" required>
         <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required>
         <button class="primary" id="submitBtn" type="submit">Sign in</button>
       </form>
@@ -83,10 +83,12 @@
       <div><h1 style="font-size:2rem;margin:0">Customer dashboard</h1><p class="lead" id="dashUser"></p></div>
       <button class="theme" id="logoutBtn" type="button">Sign out</button>
     </div>
+    <div class="tabs" style="grid-template-columns:repeat(3,1fr)"><button class="active" type="button">My Strategies</button><button type="button" onclick="document.getElementById('reportsSection').scrollIntoView({behavior:'smooth'})">Reports &amp; Payments</button><button type="button" onclick="document.getElementById('profileSection').scrollIntoView({behavior:'smooth'})">Profile &amp; Security</button></div>
     <div class="dash">
-      <section><h2>Payments</h2><div id="payments" class="empty">Loading…</div></section>
-      <section><h2>Unlocked reports</h2><div id="unlocks" class="empty">Loading…</div></section>
-      <section><h2>Live dashboard</h2><div id="live" class="empty">Loading…</div><p><a href="/portal.html">Open Live Marketplace →</a></p></section>
+      <section><h2>My Strategies</h2><p class="empty">Only strategies assigned to your account are shown. Live PnL, positions and LTPs stream in your authenticated customer portal during market hours.</p><div id="strategies" class="empty">Loading…</div><button class="primary" id="squareAll" type="button" style="background:#fb7185">Square Off All</button><div class="msg" id="dashMsg"></div></section>
+      <section id="reportsSection"><h2>Reports &amp; Payments</h2><h3>Payments</h3><div id="payments" class="empty">Loading…</div><h3>Unlocked reports</h3><div id="unlocks" class="empty">Loading…</div></section>
+      <section id="profileSection"><h2>Profile &amp; Security</h2><div id="profile" class="empty">Loading…</div><p class="empty">Use a unique password. Contact hello@stratexa.in to rotate credentials or update strategy assignment.</p></section>
+      <section><h2>Live Marketplace</h2><div id="live" class="empty">Loading…</div><p><a href="/portal.html">Open Live Marketplace →</a></p></section>
     </div>
   </main>
 </div>
@@ -96,7 +98,7 @@
   const $=id=>document.getElementById(id);
   let mode="login";
   $("themeBtn").onclick=()=>{const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;localStorage.setItem("theme",n)};
-  function setMode(m){mode=m;$("tabLogin").classList.toggle("active",m==="login");$("tabRegister").classList.toggle("active",m==="register");$("nameRow").classList.toggle("hidden",m==="login");$("submitBtn").textContent=m==="login"?"Sign in":"Create account";$("password").autocomplete=m==="login"?"current-password":"new-password"}
+  function setMode(m){mode=m;$("email").type=m==="login"?"text":"email";$("emailLabel").textContent=m==="login"?"Username or email":"Email";$("tabLogin").classList.toggle("active",m==="login");$("tabRegister").classList.toggle("active",m==="register");$("nameRow").classList.toggle("hidden",m==="login");$("submitBtn").textContent=m==="login"?"Sign in":"Create account";$("password").autocomplete=m==="login"?"current-password":"new-password"}
   $("tabLogin").onclick=()=>setMode("login");$("tabRegister").onclick=()=>setMode("register");
   function show(text,ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"ok":"err")}
   function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -104,8 +106,11 @@
   async function loadDashboard(){
     const me=await window.StratexaCustomer.me();
     $("authView").classList.add("hidden");$("dashView").classList.remove("hidden");
-    $("dashUser").textContent=me&&me.email?`Signed in as ${me.email}`:"Signed in";
+    $("dashUser").textContent=me?`Signed in as ${me.username||me.email}`:"Signed in";
     const d=await window.StratexaCustomer.dashboard().catch(()=>({}));
+    const strategies=d.strategies||[];
+    $("strategies").innerHTML=strategies.length?strategies.map(x=>`<div class="perk" style="margin-bottom:10px"><b>${esc(x.name)} · ${esc(x.mode)}</b><span>${esc(x.description||"Assigned strategy")}</span><br>${x.portal_url?`<a href="${esc(x.portal_url)}" target="_blank" rel="noopener">Open live portal / PnL / positions →</a>`:""}</div>`).join(""):'<span class="empty">No managed strategies assigned yet. Buy a predefined strategy or request a custom-strategy consultation.</span>';
+    $("profile").innerHTML=d.profile?`<div class="perk"><b>${esc(d.profile.name||"Customer")}</b><span>Username: ${esc(d.profile.username||"—")} · Email: ${esc(d.profile.email||"—")}</span></div>`:"";
     renderList($("payments"),d.payments,"No payments tracked yet.");
     renderList($("unlocks"),d.unlocks||d.reports,"No unlocked reports yet. Unlock a strategy history for ₹99 from the Live Marketplace.");
     $("live").innerHTML=d.live?`<pre>${esc(JSON.stringify(d.live,null,2))}</pre>`:'<span class="empty">Live entitlements will appear here once the backend assigns strategies to your account.</span>';
@@ -119,6 +124,7 @@
     }catch(err){show(err.status?err.message:"Customer backend is not reachable yet. Please try again after go-live, or email hello@stratexa.in.");}
     finally{btn.disabled=false}
   });
+  $("squareAll").onclick=async()=>{if(!confirm("Square off ALL assigned strategy positions?"))return;if(!confirm("Final confirmation: submit square-off request now?"))return;try{const r=await window.StratexaCustomer.squareOff(null);alert(r.message||"Square-off submitted.")}catch(err){const urls=(err.data&&err.data.portal_urls)||[];alert((err.message||"Open your customer portal to confirm square-off.")+(urls.length?"\n"+urls.join("\n"):""));if(urls[0])window.open(urls[0],"_blank","noopener")}};
   $("logoutBtn").onclick=async()=>{try{await window.StratexaCustomer.logout()}catch{}location.reload()};
   async function initGoogle(){
     const id=(window.STRATEXA_CONFIG||{}).googleClientId;

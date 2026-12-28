@@ -28,7 +28,7 @@
   window.StratexaCustomer = {
     apiBase,
     register: (name, email, password) => post("/auth/register", { name, email, password }),
-    login: (email, password) => post("/auth/login", { email, password }),
+    login: (identifier, password) => post("/auth/login", { identifier, password }),
     google: (credential) => post("/auth/google", { credential }),
     logout: () => post("/auth/logout"),
     me: () => api("/auth/me"),
@@ -43,6 +43,7 @@
     reportFileUrl: (strategyId, kind) =>
       `${apiBase}/reports/${encodeURIComponent(strategyId)}/files/${kind}`,
     live: () => api("/customer/live"),
+    squareOff: (strategyKey) => post("/customer/square-off", { strategy_key: strategyKey || null, confirm: true }),
     lead: (payload) => post("/leads", payload),
     requestPasswordReset: (email) => post("/auth/password-reset/request", { email }),
     confirmPasswordReset: (token, password) => post("/auth/password-reset/confirm", { token, password }),

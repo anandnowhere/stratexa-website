@@ -43,6 +43,7 @@ class Settings:
     smtp_from: str = field(default_factory=lambda: os.getenv("SMTP_FROM", "hello@stratexa.in"))
     smtp_use_tls: bool = field(default_factory=lambda: _bool("SMTP_USE_TLS", True))
     leads_email: str = field(default_factory=lambda: os.getenv("LEADS_EMAIL", "hello@stratexa.in"))
+    customer_portal_tokens: str = field(default_factory=lambda: os.getenv("CUSTOMER_PORTAL_TOKENS", ""))
     public_site_url: str = field(default_factory=lambda: os.getenv("PUBLIC_SITE_URL", "https://www.stratexa.in").rstrip("/"))
 
     @property

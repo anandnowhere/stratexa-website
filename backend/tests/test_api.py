@@ -136,3 +136,21 @@ def test_production_refuses_public_private_path(settings, tmp_path):
     with TestClient(main_mod.create_app(s2)) as c:
         assert c.get("/reports/APEX/monthly").status_code == 503
         assert c.get("/health/ready").json()["private_data_available"] is False
+
+def test_username_customer_isolation_and_squareoff(client):
+    h={"X-Admin-Key":"test-admin-key"}
+    for username,strategies in [
+        ("Krishna",[{"strategy_key":"krishna-decay","name":"Decay Momentum","mode":"LIVE","portal_url":"https://krishna.stratexa.in"}]),
+        ("Sandip",[{"strategy_key":"sandip-1000","name":"10:00 Short Straddle","mode":"LIVE","portal_url":"https://sandip.stratexa.in"}])]:
+        r=client.post("/admin/customers",headers=h,json={"name":username,"username":username,"password":"temporary-test-password","strategies":strategies})
+        assert r.status_code==200, r.text
+    assert client.post("/customer/square-off",json={"confirm":True}).status_code==401
+    assert client.post("/auth/login",json={"identifier":"Krishna","password":"temporary-test-password"}).status_code==200
+    d=client.get("/customer/dashboard").json()
+    assert [x["strategy_key"] for x in d["strategies"]]==["krishna-decay"]
+    assert client.post("/customer/square-off",json={"confirm":False}).status_code==400
+    r=client.post("/customer/square-off",json={"confirm":True})
+    assert r.status_code==409 and r.json()["portal_urls"]==["https://krishna.stratexa.in"]
+    client.post("/auth/logout")
+    assert client.post("/auth/login",json={"identifier":"Sandip","password":"temporary-test-password"}).status_code==200
+    assert [x["strategy_key"] for x in client.get("/customer/dashboard").json()["strategies"]]==["sandip-1000"]
