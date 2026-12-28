@@ -130,15 +130,20 @@
        const code=(document.getElementById('heroCode')||{}).textContent;const st=list.find(x=>x.code===code)||list[0];if(!st)return;
        const dd=Number(st.stats.max_dd_pct||0);const lvl=dd<=5?'Low':dd<=12?'Moderate':dd<=25?'Elevated':'High';
        const cur=(st.monthly_returns||[])[0];
-       const row=(k,v)=>`<div class="sx-risk-row"><span>${k}</span><b>${v}</b></div>`;
-       rv.innerHTML=`<div class="sx-risk-grid">
-         ${row('Strategy',st.code)}${row('Risk level',lvl)}${row('Max drawdown',dd.toFixed(1)+'%')}
-         ${row('Current month',cur?money(cur.pnl)+' gross':'—')}${row('Basis',st.has_csv?'Backtest-verified + live feed · gross':'Paper/live tracking · gross')}
-         ${row('Control','Square-off / kill-switch in your dashboard')}
-         ${row('Costs','0 brokerage / slippage / taxes in records')}
-         ${row('Capital & margin','Confirmed before subscription')}
+       const row=(k,v,icon)=>`<div class="sx-risk-row"><span><i aria-hidden="true">${icon}</i>${k}</span><b>${v}</b></div>`;
+       const meterPct=Math.min(100,Math.max(4,dd/30*100));
+       const lvlCls=lvl==='Low'?'low':lvl==='Moderate'?'mod':lvl==='Elevated'?'elev':'high';
+       rv.innerHTML=`<div class="sx-risk-head">
+         <div class="sx-risk-chips"><span class="sx-risk-chip">◆ ${st.code}</span><span class="sx-risk-chip sx-risk-chip--${lvlCls}">${lvl} risk</span><span class="sx-risk-chip">${st.has_csv?'Backtest-verified + live feed':'Paper / live tracking'}</span></div>
+         <div class="sx-risk-meter" role="img" aria-label="Max drawdown ${dd.toFixed(1)} percent, ${lvl} risk"><div class="sx-risk-meter-top"><span>Max drawdown</span><strong>${dd.toFixed(1)}%</strong></div><div class="sx-risk-meter-track"><i class="sx-risk-meter-fill sx-risk-meter-fill--${lvlCls}" style="width:${meterPct.toFixed(0)}%"></i></div><div class="sx-risk-meter-scale"><span>Low</span><span>Moderate</span><span>Elevated</span><span>High</span></div></div>
        </div>
-       <p class="sx-risk-note"><b>₹99 unlock adds:</b> full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter — entitled accounts only.</p>
+       <div class="sx-risk-grid">
+         ${row('Current month',cur?money(cur.pnl)+' gross':'—','◷')}
+         ${row('Capital required',(st.capital_label||'—')+' · '+(st.base_lots||1)+' base lot'+((st.base_lots||1)>1?'s':'')+'. Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin.','₹')}
+         ${row('Control','Square-off / kill-switch in your dashboard','⏻')}
+         ${row('Costs','Gross basis · 0 brokerage / slippage / taxes in records','≡')}
+       </div>
+       <div class="sx-risk-unlock"><div><strong>🔓  ₹99 unlock adds the full picture</strong><p>Full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter — entitled accounts only.</p></div><a class="sx-risk-cta" href="#history">Unlock full history · ₹99</a></div>
        <p class="sx-risk-note">Past performance ≠ future returns. Software &amp; automation tools, not investment advice; not SEBI-registered.</p>`;};
      renderRisk();
      const hc=document.getElementById('heroCode');
@@ -377,7 +382,7 @@
        'Pre-built template · one-time setup · 100% code ownership';
      $('sxEstHostingHint').textContent=hosting==='managed'?'Onboarding ₹999 one-time + Pro Care ₹1,499/mo — VPS, static IP & server maintenance included, no separate VPS/static IP charge':
        hosting==='assisted'?'Onboarding ₹999 one-time · no monthly Pro Care':'Free · you run the source code yourself';
-     $('sxEstNote').textContent=(kind==='marketplace'?'First month = strategy subscription + ₹999 onboarding (one-time) + ₹1,499 Pro Care. Recurring = subscription + ₹1,499 Pro Care. ':'First month = one-time setup + ₹999 onboarding (charged once) + ₹1,499 Pro Care. Recurring = ₹1,499 Pro Care only. ')+'Published prices only; broker charges, taxes/GST (if applicable) and trading capital excluded.';
+     $('sxEstNote').textContent=(kind==='marketplace'?'First month = strategy subscription + ₹999 onboarding (one-time) + ₹1,499 Pro Care. Recurring = subscription + ₹1,499 Pro Care. ':'First month = one-time setup + ₹999 onboarding (charged once) + ₹1,499 Pro Care. Recurring = ₹1,499 Pro Care only. ')+'Published prices only; broker charges and taxes/GST (if applicable) excluded. '+(opt.dataset.capital?('Capital required '+opt.dataset.capital+' · '+opt.dataset.lots+' base lot(s), excluded from estimate. Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin.'):kind==='marketplace'?'Capital required is published per strategy card, excluded from estimate. Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin.':'Capital depends on your strategy. Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin.');
      const spec=`Hi Stratexa, I estimated my deployment cost:\n• Strategy: ${opt.textContent.trim()}\n• Market: ${$('sxEstMarketSel').value}\n• Brokers: ${brokers}\n• Hosting: ${$('sxEstHosting').selectedOptions[0].textContent.trim()}\n• First month: ${money(first)} · Then ${money(monthly)}/month\nI'd like to discuss and get started!`;
      $('sxEstWa').href='https://wa.me/919150087233?text='+encodeURIComponent(spec);
      $('sxEstConsult').dataset.prefill=`[Spec Estimate] ${opt.value} | First month ${money(first)}, then ${money(monthly)}/month.`;
@@ -401,7 +406,7 @@
        <div class="sx-scenario-totals"><div><span>First month from</span><strong>${first}</strong></div><div><span>Then monthly</span><strong>${monthly}</strong></div></div>
        <ul>${rows.map(r=>`<li>${r}</li>`).join('')}</ul><a class="btn btn-secondary btn-block" href="${href}">${cta}</a></article>`;
      sec.innerHTML=`<div class="container"><span class="sx-kicker">Three ways to run a strategy</span><h2>Pick your scenario</h2>
-     <p class="sx-scenario-sub">Published prices only. Broker charges, taxes/GST (if applicable) and trading capital are excluded everywhere; capital &amp; margin are confirmed before subscription.</p>
+     <p class="sx-scenario-sub">Published prices only. Broker charges, taxes/GST (if applicable) and trading capital are excluded everywhere; marketplace capital required is published per strategy (see strategy cards). Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin.</p>
      <div class="sx-scenario-grid">
      ${card('Monthly license','Marketplace subscription','₹3,498','from ₹2,499/mo',
        ['Strategy subscription <b>₹1,000–₹2,500/mo</b> (per strategy)','Onboarding <b>₹999</b> one-time','Pro Care <b>₹1,499/mo</b> — VPS, static IP &amp; server maintenance included','<b>No separate VPS/static IP charge</b>','First month = subscription + ₹999 + ₹1,499 · Recurring = subscription + ₹1,499','Licensed strategy — <b>no code ownership</b>','Included: live dashboard, square-off control, ₹99 history unlock credited per portal terms','Excluded: broker charges, capital, taxes/GST if applicable'],
