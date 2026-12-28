@@ -808,5 +808,6 @@ select option:disabled{color:#7c8aa0}
 
 /* Deploy + risk: fully visible by normal page scroll, no sticky clipping/internal scroll */
 #deploy{position:static!important;max-height:none!important;overflow:visible!important}
-.lower>#sxRiskDetail{grid-column:1/-1;margin-top:0;width:100%;box-sizing:border-box}
-@media(max-width:720px){body{padding-bottom:92px}.lower>#sxRiskDetail{margin-bottom:24px}}
+.sx-risk-section{width:100%;box-sizing:border-box;padding:0 clamp(16px,3vw,48px) 8px}
+.sx-risk-section>#sxRiskDetail{width:100%;box-sizing:border-box;margin:0}
+@media(max-width:720px){body{padding-bottom:92px}.sx-risk-section{padding:0 16px 24px}}

@@ -149,9 +149,10 @@
      bar.innerHTML='<a href="#deploy" class="sx-cta-primary">Subscribe</a><a href="#live">Watch live</a><a href="https://wa.me/919150087233" target="_blank" rel="noopener noreferrer">Talk to us</a>';
      document.body.appendChild(bar);
      const cfg=document.getElementById('deploy');
-     if(cfg){const box=document.createElement('div');box.className='sx-risk sx-risk-detail';box.id='sxRiskDetail';
-       box.innerHTML='<h3 class="sx-risk-title">Before you subscribe</h3><div id="sxRiskVals">Loading risk summary…</div>';
-       (cfg.parentElement||cfg).appendChild(box);}
+     if(cfg){const sec=document.createElement('section');sec.className='sx-risk-section';
+       sec.innerHTML='<div class="sx-risk sx-risk-detail" id="sxRiskDetail"><h3 class="sx-risk-title">Before you subscribe</h3><div id="sxRiskVals">Loading risk summary…</div></div>';
+       const lower=cfg.closest('section.lower')||cfg.parentElement;
+       lower.insertAdjacentElement('afterend',sec);}
    }
  // Homepage: Space-fidelity LiveBar, hero and Strategy marketplace panel.
  if(path==='/'){

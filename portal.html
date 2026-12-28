@@ -1646,7 +1646,10 @@
       const currentYm = `${istNow.getFullYear()}-${String(istNow.getMonth() + 1).padStart(2, "0")}`;
       const visible = m => entitled || m.ym === currentYm;
       (s.monthly_returns || []).forEach(m => { byYm[m.ym] = m; years.add(m.ym.slice(0, 4)); if (visible(m)) maxAbs = Math.max(maxAbs, Math.abs(Number(m.pnl || 0))); });
-      years.add(currentYm.slice(0, 4));
+      const lockedSet = new Set(Array.isArray(s.locked_months) ? s.locked_months : []);
+      lockedSet.forEach(ym => years.add(ym.slice(0, 4)));
+      (s.monthly_years || []).forEach(y => years.add(String(y)));
+      if ((s.monthly_returns || []).length || lockedSet.size) years.add(currentYm.slice(0, 4));
       const ys = Array.from(years).sort().reverse(); if (!ys.length) { grid.innerHTML = ""; return; }
       const light = document.documentElement.getAttribute("data-theme") === "light";
       let h = `<div></div>` + months.map(m => `<div class="hc">${m}</div>`).join("") + `<div class="hc">YR TOTAL</div>`;
@@ -1654,7 +1657,7 @@
         h += `<div class="hy">${y}</div>`; let fy = 0;
         for (let mi = 1; mi <= 12; mi++) {
           const ym = `${y}-${String(mi).padStart(2, "0")}`, r = byYm[ym];
-          if (!r && !entitled && ym < currentYm) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
+          if (!r && !entitled && lockedSet.has(ym)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
           else if (!r) h += `<div class="cell empty">—</div>`;
           else if (!visible(r)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
           else { fy += Number(r.pnl || 0); const a = Math.min(light ? 0.36 : 0.62, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.28 : 0.48)); h += `<div class="cell" style="background:${r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`};" title="${ym}: ${fmtSigned(r.pnl, s.currency)} · ${r.days} sessions · ${r.days ? Math.round(r.wins / r.days * 100) : 0}% WR">${fmtCompact(r.pnl, s.currency)}</div>`; }
@@ -1670,7 +1673,7 @@
           let fy = 0;
           const cells = months.map((mn, i) => {
             const ym = `${y}-${String(i + 1).padStart(2, "0")}`, r = byYm[ym];
-            if (!r && !entitled && ym < currentYm) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
+            if (!r && !entitled && lockedSet.has(ym)) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             if (!r) return `<div class="hm-cell empty"><span>${mn}</span><strong>—</strong></div>`;
             if (!visible(r)) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             fy += Number(r.pnl || 0);

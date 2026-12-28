@@ -68,6 +68,16 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
         strat["monthly_returns"] = [r for r in rows if r.get("ym") == ym]
         strat["locked_months_count"] = max(0, len(rows) - len(strat["monthly_returns"]))
         strat["monthly_history_locked"] = strat["locked_months_count"] > 0
+        # Month identifiers only (no values) so the matrix can show every
+        # year row with earlier months locked. Preserve when re-redacting
+        # an already-public summary.
+        locked_yms = sorted(r["ym"] for r in rows if r.get("ym") and r["ym"] != ym)
+        if locked_yms:
+            strat["locked_months"] = locked_yms
+            strat["monthly_years"] = sorted({x[:4] for x in locked_yms} | {ym[:4]})
+        else:
+            strat.setdefault("locked_months", [])
+            strat.setdefault("monthly_years", [ym[:4]] if strat["monthly_returns"] else [])
         # Basic risk stays free (max_dd_pct, roc, win rate, current month);
         # detailed risk is ₹99-entitled only and must not leak publicly.
         stats = strat.get("stats") or {}
@@ -118,6 +128,9 @@ def _json_violations(rel: str, data, ym: str, trail: str = "") -> list[str]:
                 bad = [r.get("ym") for r in value if isinstance(r, dict) and r.get("ym") != ym]
                 if bad:
                     problems.append(f"{rel}: monthly_returns contains locked months {bad} at {where}")
+            elif key == "locked_months" and isinstance(value, list):
+                if any(not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}", v) for v in value):
+                    problems.append(f"{rel}: locked_months must contain YYYY-MM identifiers only at {where}")
             elif key in {"worst_day", "best_day", "max_dd", "max_consec_losses",
                          "max_consec_wins", "gross_pnl", "avg_day_pnl"} and value is not None:
                 problems.append(f"{rel}: detailed risk metric {key} leaked publicly at {where}")
