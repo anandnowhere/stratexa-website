@@ -68,6 +68,13 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
         strat["monthly_returns"] = [r for r in rows if r.get("ym") == ym]
         strat["locked_months_count"] = max(0, len(rows) - len(strat["monthly_returns"]))
         strat["monthly_history_locked"] = strat["locked_months_count"] > 0
+        # Basic risk stays free (max_dd_pct, roc, win rate, current month);
+        # detailed risk is ₹99-entitled only and must not leak publicly.
+        stats = strat.get("stats") or {}
+        for key in ("worst_day", "best_day", "max_dd", "max_consec_losses",
+                    "max_consec_wins", "gross_pnl", "avg_day_pnl", "exit_reasons"):
+            stats.pop(key, None)
+        strat["stats"] = stats
         strat["equity_curve"] = []
         strat["drawdown_curve"] = []
         strat["locked_preview"] = []
@@ -102,6 +109,9 @@ def _json_violations(rel: str, data, ym: str, trail: str = "") -> list[str]:
                 bad = [r.get("ym") for r in value if isinstance(r, dict) and r.get("ym") != ym]
                 if bad:
                     problems.append(f"{rel}: monthly_returns contains locked months {bad} at {where}")
+            elif key in {"worst_day", "best_day", "max_dd", "max_consec_losses",
+                         "max_consec_wins", "gross_pnl", "avg_day_pnl"} and value is not None:
+                problems.append(f"{rel}: detailed risk metric {key} leaked publicly at {where}")
             elif key in {"equity_curve", "drawdown_curve"} and value:
                 problems.append(f"{rel}: non-empty {key} series at {where}")
             elif key == "sessions" and isinstance(value, list) and len(value) > 3:

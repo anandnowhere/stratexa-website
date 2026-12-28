@@ -107,6 +107,7 @@ def test_report_files_entitled_only(client):
     client.post("/admin/entitlements", headers=h,
                 json={"customer_email": "a@example.com", "strategy_id": "strat_2"})
     full = client.get("/reports/APEX").json()
+    assert "risk_detail" in full and "worst_month" in full["risk_detail"]
     assert full["strategy"]["equity_curve"] and full["history"]["has_csv_file"]
     assert "csv_url" not in full["history"] and "pdf_url" not in full["history"]
     csv = client.get("/reports/APEX/files/csv")
@@ -154,3 +155,11 @@ def test_username_customer_isolation_and_squareoff(client):
     client.post("/auth/logout")
     assert client.post("/auth/login",json={"identifier":"Sandip","password":"temporary-test-password"}).status_code==200
     assert [x["strategy_key"] for x in client.get("/customer/dashboard").json()["strategies"]]==["sandip-1000"]
+
+def test_register_with_chosen_username_and_phone(client):
+    r = client.post("/auth/register", json={"name": "New User", "email": "new@example.com",
+        "password": "correct horse battery", "username": "new_trader", "phone": "+919999999999"})
+    assert r.status_code == 200, r.text
+    assert r.json()["customer"]["username"] == "new_trader"
+    client.post("/auth/logout")
+    assert client.post("/auth/login", json={"identifier": "new_trader", "password": "correct horse battery"}).status_code == 200

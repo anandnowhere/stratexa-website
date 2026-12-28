@@ -27,7 +27,8 @@
 
   window.StratexaCustomer = {
     apiBase,
-    register: (name, email, password) => post("/auth/register", { name, email, password }),
+    register: (name, email, password, username, phone) =>
+      post("/auth/register", { name, email, password, username: username || "", phone: phone || "" }),
     login: (identifier, password) => post("/auth/login", { identifier, password }),
     google: (credential) => post("/auth/google", { credential }),
     logout: () => post("/auth/logout"),

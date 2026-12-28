@@ -65,6 +65,8 @@ class Database:
             cols={r[1] for r in self._conn.execute("PRAGMA table_info(customers)")}
             if "username" not in cols:
                 self._conn.execute("ALTER TABLE customers ADD COLUMN username TEXT")
+            if "phone" not in cols:
+                self._conn.execute("ALTER TABLE customers ADD COLUMN phone TEXT DEFAULT ''")
             self._conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_username ON customers(username) WHERE username IS NOT NULL")
             self._conn.commit()
     @contextmanager
