@@ -811,3 +811,7 @@ select option:disabled{color:#7c8aa0}
 .sx-risk-section{width:100%;box-sizing:border-box;padding:0 clamp(16px,3vw,48px) 8px}
 .sx-risk-section>#sxRiskDetail{width:100%;box-sizing:border-box;margin:0}
 @media(max-width:720px){body{padding-bottom:92px}.sx-risk-section{padding:0 16px 24px}}
+
+.overall-summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:12px 20px;border-top:1px solid var(--sx-border,var(--d-line));font-size:13px;color:var(--sx-dim,var(--d-tx2))}
+.overall-summary strong{color:var(--sx-text,var(--d-tx));font-family:'JetBrains Mono',monospace}
+.overall-summary small{flex-basis:100%;font-size:11px;opacity:.8}

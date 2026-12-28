@@ -842,6 +842,7 @@
         <svg id="equitySvg" viewBox="0 0 960 220" preserveAspectRatio="xMidYMid meet"></svg>
         <svg id="ddSvg" viewBox="0 0 960 76" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
+      <div id="overallSummary" class="overall-summary" aria-label="Overall returns summary"></div>
       <div class="heat-wrap">
         <div class="heat-head"><span>Monthly Gross P&amp;L Matrix</span><span class="mobile-swipe-hint">← Swipe years →</span></div>
         <div class="heat" id="heatmapGrid"></div>
@@ -1552,6 +1553,15 @@
       document.getElementById("curveTitle").textContent = `${s.code} · Equity Curve, Drawdown & Monthly Returns`;
       document.getElementById("curveSpanBadge").textContent = s.has_csv ? `${s.stats.date_from} → ${s.stats.date_to}` : "Paper Mode";
       document.getElementById("curveSessionsBadge").textContent = s.has_csv ? `${s.stats.sessions} Sessions · ${s.stats.trades.toLocaleString("en-IN")} Legs` : "Live Tracking";
+      const osEl = document.getElementById("overallSummary");
+      if (osEl) {
+        if (s.has_csv && s.stats && s.stats.roc_pct != null) {
+          const fmtD = d => { const p = String(d || "").split("-"); const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(p[1]) - 1]; return mn && p[0] ? `${mn} ${p[0]}` : ""; };
+          const roc = Number(s.stats.roc_pct);
+          osEl.innerHTML = `<strong>${esc(s.code)} Overall ${roc >= 0 ? "+" : ""}${roc.toFixed(1)}% ROC</strong><span>${Number(s.stats.sessions).toLocaleString("en-IN")} sessions</span><span>${fmtD(s.stats.date_from)}–${fmtD(s.stats.date_to)}</span><span>gross basis (0 brokerage/slippage/taxes)</span><span>max DD ${Number(s.stats.max_dd_pct).toFixed(1)}%</span><span>Exact monthly &amp; equity values in ₹99 unlock</span><small>Past performance ≠ future returns.</small>`;
+          osEl.style.display = "flex";
+        } else osEl.style.display = "none";
+      }
       document.getElementById("exitDistMini").textContent = Object.entries(s.stats.exit_reasons || {}).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join("  ·  ");
       const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), bgC = cssVar("--d-surface", "#0f1626"), emC = cssVar("--d-em", "#10b981"), rdC = cssVar("--d-rd", "#fb7185");
       if (!s.has_csv || !s.equity_curve.length) {
