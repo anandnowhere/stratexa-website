@@ -1040,6 +1040,10 @@
       "Expiry Settlement": { cls: "pill--expiry", tip: "Contract held cleanly through scheduled expiry." },
       "Flat Exit": { cls: "pill--flat", tip: "Closed near entry price with flat gross outcome." },
       "Open Position": { cls: "pill--open", tip: "Active leg currently monitored by the execution engine." },
+      "Closed for Day": { cls: "pill--eod", tip: "Strategy has closed its session positions for today." },
+      "Waiting Entry": { cls: "pill--flat", tip: "Strategy is armed and waiting for its entry window or trigger." },
+      "Scanning": { cls: "pill--flat", tip: "Strategy is scanning for a valid setup; no position is open." },
+      "No Position": { cls: "pill--flat", tip: "No position is currently open for this strategy." },
     };
 
     const state = {
@@ -1411,8 +1415,11 @@
         sUnrlEl.className = tone(lv.unrealized);
         sUnrlEl.textContent = fmtSigned(lv.unrealized, s.currency, 2);
         sLegsEl.className = "cyan";
-        sLegsEl.textContent = `${(lv.positions || []).filter(p => p.status === "open").length} / ${(lv.positions || []).filter(p => p.status === "closed").length}`;
-        sExitEl.innerHTML = renderExitPill("Open Position");
+        const openCount = (lv.positions || []).filter(p => p.status === "open").length;
+        const closedCount = (lv.positions || []).filter(p => p.status === "closed").length;
+        sLegsEl.textContent = `${openCount} / ${closedCount}`;
+        const liveStatus = String(lv.status || "").toUpperCase();
+        sExitEl.innerHTML = renderExitPill(openCount > 0 ? "Open Position" : (liveStatus === "CLOSED_FOR_DAY" || closedCount > 0 ? "Closed for Day" : (liveStatus.includes("WAITING") ? "Waiting Entry" : (liveStatus === "SCANNING" ? "Scanning" : "No Position"))));
       } else if (latestCsv) {
         document.getElementById("mtmDot").className = "dot idle";
         document.getElementById("mtmHeading").textContent = `${s.code} · Latest Recorded Session`;
@@ -1439,7 +1446,8 @@
         sRealEl.className = "flat"; sRealEl.textContent = "₹0.00";
         sUnrlEl.className = "flat"; sUnrlEl.textContent = "₹0.00";
         sLegsEl.className = "flat"; sLegsEl.textContent = "0 / 0";
-        sExitEl.innerHTML = renderExitPill("Open Position");
+        const standbyStatus = String(lv.status || "").toUpperCase();
+        sExitEl.innerHTML = renderExitPill(standbyStatus === "CLOSED_FOR_DAY" ? "Closed for Day" : (standbyStatus === "SCANNING" ? "Scanning" : "Waiting Entry"));
       }
 
       renderMtmChart(s, lv);
@@ -1766,7 +1774,7 @@
         const open = (String(sd.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (Array.isArray(sd.positions) ? sd.positions : []).filter(p => p.active !== false)).map(p => ({ instrument: stripTs(p.tsym || p.symbol || p.instrument || id), expiry: p.expiry || "—", order_type: p.side || "SELL", status: "open", qty: p.qty || 1, entry_price: Number(p.entry_price || p.entry || 0), spot_at_entry: Number(p.spot_at_entry || d.spots?.NIFTY || 0), ltp: Number(p.current_price || p.ltp || p.entry_price || 0), exit_price: null, spot_at_exit: null, pnl: p.side === "SELL" ? (Number(p.entry_price || 0) - Number(p.current_price || p.entry_price || 0)) * Number(p.qty || 1) : (Number(p.current_price || p.entry_price || 0) - Number(p.entry_price || 0)) * Number(p.qty || 1), exit_reason: "Open Position" }));
         const closed = (Array.isArray(sd.closed_positions) ? sd.closed_positions : []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || p.tsym || p.symbol || id), expiry: p.expiry || "—", order_type: p.order_type || p.side || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), spot_at_entry: Number(p.spot_at_entry || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), spot_at_exit: Number(p.spot_at_exit || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
         const real = closed.reduce((a, p) => a + p.pnl, 0), unrl = Number(sd.pnl || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
-        state.liveState[id] = { realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
+        state.liveState[id] = { status: sd.status || "", realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
       });
       const smap = { big_candle_itm1_h400:"strat_bc", opt_orb30_step2010:"strat_orb", short_4lot_r2_notp:"strat_4l", hw_buy_ce:"strat_hw", decay_momentum:"strat_dm" };
       if (Array.isArray(d.standalone_bots)) {
@@ -1775,7 +1783,7 @@
           const open = (String(bot.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (bot.open_legs || []).filter(l => l.active !== false)).map(l => ({ instrument: stripTs(l.symbol || bot.name), expiry: "—", order_type: l.side || "SELL", status: "open", qty: l.qty || 1, entry_price: Number(l.entry || 0), spot_at_entry: Number(d.spots?.NIFTY || 0), ltp: Number(l.ltp || l.entry || 0), exit_price: null, spot_at_exit: null, pnl: l.side === "SELL" ? (Number(l.entry || 0) - Number(l.ltp || l.entry || 0)) * Number(l.qty || 1) : (Number(l.ltp || l.entry || 0) - Number(l.entry || 0)) * Number(l.qty || 1), exit_reason: "Open Position" }));
           const closed = (bot.closed_positions || []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || bot.name), expiry: p.expiry || "—", order_type: p.order_type || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), spot_at_entry: Number(p.spot_at_entry || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), spot_at_exit: Number(p.spot_at_exit || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
           const real = Number(bot.realized_today != null ? bot.realized_today : closed.reduce((a, p) => a + p.pnl, 0)), unrl = Number(bot.unrealized || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
-          state.liveState[id] = { realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
+          state.liveState[id] = { status: bot.status || "", realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
         });
       }
       if (state.view === "grid") renderMarketplaceGrid();
