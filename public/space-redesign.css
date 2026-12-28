@@ -115,3 +115,7 @@ body:has(#authView) main.grid{max-width:1152px;margin:auto;padding:44px 16px!imp
  main{padding-top:108px!important}.container{padding-left:16px!important;padding-right:16px!important}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.chart-card-wrapper{background:var(--sx-surface)!important;border:1px solid var(--sx-border)!important;border-radius:14px!important;box-shadow:var(--sx-shadow)!important}
+.theme-toggle-btn{font-size:1.05rem!important;line-height:1!important}
+@media(max-width:640px){.sx-livebar{padding:0 16px;box-sizing:border-box}.hero-section .container{padding-left:20px!important;padding-right:20px!important}.hero-title{text-align:left!important}.hero-subtitle,.hero-quote{text-align:left!important}}

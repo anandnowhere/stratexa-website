@@ -10,10 +10,10 @@
      return `<a href="${href}" class="nav-link${active?' active':''}">${label}</a>`;
    }).join('')+'<a href="/#consultation" class="nav-link sx-nav-cta">Book Free Consultation</a>';
  });
- document.querySelectorAll('.theme-toggle-btn').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('.theme-toggle-btn').forEach(btn=>{btn.textContent=document.documentElement.dataset.theme==='light'?'☾':'☀';btn.setAttribute('aria-label','Toggle colour theme');btn.addEventListener('click',()=>{
    const next=document.documentElement.dataset.theme==='light'?'dark':'light';
-   document.documentElement.dataset.theme=next;localStorage.setItem('theme',next);
- }));
+   document.documentElement.dataset.theme=next;localStorage.setItem('theme',next);btn.textContent=next==='light'?'☾':'☀';
+ });});
  // Strategies hub switch on both marketplace and pre-built pages.
  if(path==='/portal.html'||path==='/strategies.html'){
    const main=document.querySelector('main'); if(main){
@@ -55,7 +55,7 @@
    if(main){const bar=document.createElement('div');bar.className='sx-livebar';
      bar.innerHTML='<div class="sx-livebar-inner"><span class="sx-live-dot"></span><strong>Live Marketplace</strong><span class="sx-dim" id="sxLiveSummary">Checking published strategy feed…</span><a href="/portal.html">View live strategies →</a></div>';
      main.prepend(bar);}
-   const panel=document.querySelector('.chart-card');
+   const panel=document.querySelector('.chart-card-wrapper,.chart-card');
    fetch('/portal_summary.json',{cache:'no-store'}).then(r=>r.json()).then(data=>{
      const list=(data.strategies||data||[]).filter(s=>s&&s.code).slice(0,4);
      const el=document.getElementById('sxLiveSummary');
