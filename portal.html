@@ -24,7 +24,7 @@
   </script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261229a"></script>
+  <script defer src="/live-ticker.js?v=20261229c"></script>
 
   <style>
     /* =========================================================================
@@ -398,7 +398,7 @@
     .phead h2 { margin-top: 5px; font-size: 1.04rem; font-weight: 700; }
     .big-mtm { padding: 0 20px 8px; font: 700 clamp(1.55rem, 2.6vw, 2.15rem)/1.05 var(--f-mono); letter-spacing: -0.025em; }
     .big-mtm small { font: 500 10.5px var(--f-mono); color: var(--d-tx3); margin-left: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
-    .chart-box { position: relative; padding: 0 14px 14px; }
+    .chart-box { position: relative; padding: 0 14px 14px; width: 100%; box-sizing: border-box; }
     .chart-box svg { width: 100%; display: block; overflow: visible; }
     .xhair { stroke: var(--d-tx3); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
     .ctip { position: absolute; top: 8px; left: 0; pointer-events: none; padding: 8px 11px; background: var(--d-tip); border: 1px solid var(--d-line-hi); border-radius: 8px; font: 500 11px/1.45 var(--f-mono); color: var(--d-tx1); white-space: nowrap; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38); opacity: 0; transition: opacity 90ms; z-index: 6; }
@@ -588,8 +588,8 @@
       .mobile-swipe-hint { display: inline-flex; align-items: center; gap: 4px; }
       .dual { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px 8px; }
       .dual svg { min-width: 580px; }
-      .chart-box { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-      .chart-box svg { min-width: 440px; }
+      .chart-box { overflow: hidden; }
+      .chart-box svg { min-width: 0; width: 100%; }
       /* Horizontal swipeable Year Cards for Historical Monthly P&L */
       .heat { display: none; }
       .heat-mobile {
@@ -638,7 +638,7 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229a" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229c" />
   </head>
 <body>
 
@@ -842,6 +842,7 @@
         <svg id="equitySvg" viewBox="0 0 960 220" preserveAspectRatio="xMidYMid meet"></svg>
         <svg id="ddSvg" viewBox="0 0 960 76" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
+      <div id="overallSummary" class="overall-summary" aria-label="Overall returns summary"></div>
       <div class="heat-wrap">
         <div class="heat-head"><span>Monthly Gross P&amp;L Matrix</span><span class="mobile-swipe-hint">← Swipe years →</span></div>
         <div class="heat" id="heatmapGrid"></div>
@@ -919,12 +920,12 @@
             <div class="lot-bar"><button type="button" class="lstep" id="lotMinus">−</button><div class="lval"><span id="lotNum">2</span> <span id="lotWord">Lots</span><small id="lotSub">Covered in base license</small></div><button type="button" class="lstep" id="lotPlus">+</button></div>
           </div>
           <div id="liveInfraBlock">
-            <span class="clbl">Cloud VPS &amp; Monitoring Slot</span>
-            <div class="mode-sw"><button type="button" class="active" data-slot="first">1st Strategy · ₹1,500</button><button type="button" data-slot="extra">Add-On · +₹500</button></div>
+            <span class="clbl">Onboarding &amp; Pro Care</span>
+            <div class="mode-sw"><button type="button" class="active" data-slot="first">First deployment · onboarding ₹999</button><button type="button" data-slot="extra">Already onboarded · ₹0</button></div>
           </div>
           <div class="inv" id="invoiceBox"></div>
           <button type="button" class="act act-primary" id="btnStartDeployPay" style="width:100%;">Pay &amp; Request Deployment →</button>
-          <p class="inv-note">Payment opens STRATEXA's official Razorpay checkout. Once paid, send the prefilled WhatsApp confirmation to activate deployment.</p>
+          <p class="inv-note">First month = strategy subscription + ₹999 onboarding (one-time, first deployment only) + ₹1,499 Pro Care. Recurring = subscription + ₹1,499 Pro Care — VPS, static IP &amp; server maintenance included, no separate VPS/static IP charge. Payment opens STRATEXA's official Razorpay checkout.</p>
         </div>
       </aside>
     </section>
@@ -939,7 +940,7 @@
             <path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
             <path class="footer-logo-stroke" d="M25 45V75H55" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span class="footer-brand-name">STRATEXA.IN</span>
+          <span class="footer-logo-text"><span class="footer-brand-name">STRATEXA.IN</span><span class="footer-brand-tagline">AUTOMATE. EXECUTE. ELEVATE.</span></span>
         </div>
         <p class="footer-description">We build secure, low-latency, automated execution software for retail and institutional traders globally. Transform your trading rules into reliable Python-driven machines.</p>
       </div>
@@ -1137,9 +1138,10 @@
       const isPaper = state.mode === "paper", extraLots = Math.max(0, state.lots - 2);
       const lic = isPaper ? 1000 : s.monthly_license;
       const extraCost = isPaper ? 0 : extraLots * 500;
-      const infra = isPaper ? 0 : (state.firstStrategy ? 1500 : 500);
+      const onboarding = isPaper ? 0 : (state.firstStrategy ? 999 : 0);
+      const care = isPaper ? 0 : 1499;
       const credit = state.unlocked[s.id] ? 99 : 0;
-      return { isPaper, extraLots, lic, extraCost, infra, credit, total: lic + extraCost + infra - credit };
+      return { isPaper, extraLots, lic, extraCost, onboarding, care, credit, recurring: lic + extraCost + care, total: lic + extraCost + onboarding + care - credit };
     }
 
     function buildDeployWaUrl(s, ref) {
@@ -1148,7 +1150,7 @@
         "Hi STRATEXA, I have completed payment for strategy deployment.",
         `Strategy: ${s.code} — ${s.name}`,
         `Market: ${isIndia(s) ? "Indian Market" : "Crypto Market"}`,
-        inv.isPaper ? "Mode: Paper Execution" : `Mode: Live Execution | Lots: ${state.lots} | Slot: ${state.firstStrategy ? "1st Strategy VPS" : "Add-On Slot"}`,
+        inv.isPaper ? "Mode: Paper Execution" : `Mode: Live Execution | Lots: ${state.lots} | ${state.firstStrategy ? "First deployment (onboarding ₹999 one-time)" : "Already onboarded (no onboarding fee)"} | Pro Care ₹1,499/mo incl. VPS, static IP & maintenance | Then ₹${inv.recurring.toLocaleString("en-IN")}/month`,
         `Amount Paid: ₹${inv.total.toLocaleString("en-IN")}${inv.credit ? " (includes −₹99 archive credit)" : ""}`,
         ref ? `Payment Ref: ${ref}` : "Payment Ref: (please verify on Razorpay)",
         "Please initiate my deployment and confirm next steps.",
@@ -1473,42 +1475,57 @@
       const wrap = document.getElementById("mtmChartWrap");
       const market = getMarketStatus(), closed = isIndia(s) && !market.isOpen;
       const latest = s.recent_sessions && s.recent_sessions[0];
-      let values = [], lbl = "Session step", finalLbl = "CLOSE";
-      if (!closed && lv.series && lv.series.length > 1) { values = lv.series.map(p => Number(p[1] || 0)); values[values.length - 1] = Number(lv.total || values.at(-1)); }
-      else if (latest && latest.positions && latest.positions.length) {
-        let acc = 0; values = [0];
-        latest.positions.forEach(p => { acc += Number(p.pnl || 0); values.push(Math.round(acc * 100) / 100); });
-        values[values.length - 1] = Number(latest.pnl); // endpoint always equals session summary
-        lbl = `Leg progression · ${latest.date}`; finalLbl = "FINAL";
-      } else if (latest) { values = [0, Number(latest.pnl || 0)]; lbl = `Session · ${latest.date}`; finalLbl = "FINAL"; }
-      else values = [0, 0];
-      const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), uC = cssVar("--d-em-hi", "#34d399"), dC = cssVar("--d-rd", "#fb7185");
-      const W = 680, H = 178, PL = 66, PR = 76, PT = 16, PB = 28;
-      let min = Math.min(...values, 0), max = Math.max(...values, 0);
-      const pad = Math.max(100, (max - min) * 0.14); min -= pad; max += pad;
+      const T0 = 555, T1 = 940; // 09:15–15:40 IST
+      const ticks = [[555,"09:15"],[630,"10:30"],[705,"11:45"],[780,"13:00"],[855,"14:15"],[930,"15:30"],[940,"15:40"]];
+      let feed = [], exits = [], finalV = 0, note = "", historical = false, legSeq = [];
+      if (!closed && lv.series && lv.series.length) {
+        feed = lv.series.filter(p => p[0] >= T0 && p[0] <= T1);
+        exits = lv.exits || [];
+        finalV = Number(lv.total || (feed.at(-1) || [0,0])[1]);
+        note = `Live feed MTM · ${feed.length} recorded point${feed.length === 1 ? "" : "s"}${exits.length ? ` · dots = ${exits.length} recorded leg exit${exits.length === 1 ? "" : "s"} (realised)` : ""} · IST`;
+      } else if (latest) {
+        historical = true;
+        finalV = Number(latest.pnl || 0);
+        let acc = 0;
+        (latest.positions || []).forEach(p => { acc += Number(p.pnl || 0); legSeq.push(Math.round(acc * 100) / 100); });
+        note = `Final recorded ${fmtSigned(finalV, s.currency, 2)} · ${latest.date} · leg clock times not published — intraday path not drawn`;
+      } else {
+        finalV = 0; note = "No recorded session points yet · IST";
+      }
+      const allVals = [0, finalV, ...feed.map(p => p[1]), ...exits.map(p => p[1])];
+      let min = Math.min(...allVals), max = Math.max(...allVals);
+      const pad = Math.max(100, (max - min) * 0.16); min -= pad; max += pad;
       const span = (max - min) || 100;
-      const sx = i => PL + (i / Math.max(1, values.length - 1)) * (W - PL - PR), sy = v => PT + ((max - v) / span) * (H - PT - PB), zy = sy(0);
-      const pts = values.map((v, i) => [sx(i), sy(v)]), dL = smoothPath(pts);
-      const endV = values.at(-1), endC = endV >= 0 ? uC : dC;
-      const gridVals = [max - pad, min + pad];
-      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="height:178px;" role="img" aria-label="Intraday MTM progression ending at ${fmtSigned(endV, s.currency, 2)}">
-        <defs><linearGradient id="mUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${uC}" stop-opacity="0.24"/><stop offset="100%" stop-color="${uC}" stop-opacity="0"/></linearGradient>
-        <linearGradient id="mDn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${dC}" stop-opacity="0"/><stop offset="100%" stop-color="${dC}" stop-opacity="0.24"/></linearGradient>
+      const W = Math.max(320, wrap.clientWidth - 28 || 680), H = W < 520 ? 240 : 300, PL = 64, PR = 18, PT = 18, PB = 34;
+      const sx = t => PL + ((t - T0) / (T1 - T0)) * (W - PL - PR), sy = v => PT + ((max - v) / span) * (H - PT - PB), zy = sy(0);
+      const gC = cssVar("--d-grid", "rgba(148,163,184,0.08)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.35)"), mC = cssVar("--d-tx3", "#64748b"), uC = cssVar("--d-em-hi", "#34d399"), dC = cssVar("--d-rd", "#fb7185");
+      const endC = finalV >= 0 ? uC : dC;
+      const linePts = feed.map(p => [sx(p[0]), sy(p[1])]);
+      const line = linePts.length > 1 ? smoothPath(linePts) : "";
+      const area = line ? `${line} L${linePts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${linePts[0][0].toFixed(1)},${zy.toFixed(1)} Z` : "";
+      const gridVals = [max - pad, (max + min) / 2, min + pad];
+      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;" role="img" aria-label="Session MTM chart, 09:15 to 15:40 IST, ending at ${fmtSigned(finalV, s.currency, 2)}">
+        <defs><linearGradient id="mUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${uC}" stop-opacity="0.22"/><stop offset="100%" stop-color="${uC}" stop-opacity="0"/></linearGradient>
         <clipPath id="mcUp"><rect x="0" y="0" width="${W}" height="${Math.max(0, zy).toFixed(1)}"/></clipPath>
         <clipPath id="mcDn"><rect x="0" y="${zy.toFixed(1)}" width="${W}" height="${Math.max(0, H - zy).toFixed(1)}"/></clipPath></defs>
-        ${gridVals.map(v => `<line x1="${PL}" y1="${sy(v).toFixed(1)}" x2="${W - PR}" y2="${sy(v).toFixed(1)}" stroke="${gC}"/><text x="${PL - 8}" y="${(sy(v) + 4).toFixed(1)}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(v, s.currency)}</text>`).join("")}
+        ${ticks.map(([t]) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/>`).join("")}
+        ${gridVals.map(v => `<line x1="${PL}" y1="${sy(v).toFixed(1)}" x2="${W - PR}" y2="${sy(v).toFixed(1)}" stroke="${gC}"/><text x="${PL - 8}" y="${(sy(v) + 4).toFixed(1)}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtCompact(v, s.currency)}</text>`).join("")}
         <line x1="${PL}" y1="${zy.toFixed(1)}" x2="${W - PR}" y2="${zy.toFixed(1)}" stroke="${zC}" stroke-dasharray="4 4"/>
-        <text x="${PL - 8}" y="${(zy + 4).toFixed(1)}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${s.currency === "USD" ? "$0" : "₹0"}</text>
-        <path d="${dL} L${sx(values.length - 1).toFixed(1)},${zy.toFixed(1)} L${sx(0).toFixed(1)},${zy.toFixed(1)} Z" fill="url(#mUp)" clip-path="url(#mcUp)"/>
-        <path d="${dL} L${sx(values.length - 1).toFixed(1)},${zy.toFixed(1)} L${sx(0).toFixed(1)},${zy.toFixed(1)} Z" fill="url(#mDn)" clip-path="url(#mcDn)"/>
-        <path d="${dL}" fill="none" stroke="${uC}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#mcUp)"/>
-        <path d="${dL}" fill="none" stroke="${dC}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#mcDn)"/>
-        <circle cx="${sx(values.length - 1).toFixed(1)}" cy="${sy(endV).toFixed(1)}" r="4.5" fill="${endC}" stroke="var(--d-surface)" stroke-width="2"/>
-        <text x="${W - 8}" y="${(sy(endV) + 4).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtSigned(endV, s.currency)}</text>
-        <text x="${PL}" y="${H - 7}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace">OPEN</text>
-        <text x="${(PL + W - PR) / 2}" y="${H - 7}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle">${lbl} (No Clock Times)</text>
-        <text x="${W - PR}" y="${H - 7}" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${finalLbl}</text>
-      </svg>`;
+        ${historical ? `<line x1="${sx(T0).toFixed(1)}" y1="${zy.toFixed(1)}" x2="${sx(T1).toFixed(1)}" y2="${sy(finalV).toFixed(1)}" stroke="${endC}" stroke-width="2" stroke-dasharray="3 6" opacity="0.65"/>
+        <circle cx="${sx(T0).toFixed(1)}" cy="${zy.toFixed(1)}" r="4" fill="${mC}"/><text x="${(sx(T0) + 6).toFixed(1)}" y="${(zy - 8).toFixed(1)}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace">09:15 · ₹0</text>
+        <circle cx="${sx(T1).toFixed(1)}" cy="${sy(finalV).toFixed(1)}" r="5" fill="${endC}" stroke="var(--d-surface)" stroke-width="2"/>
+        <text x="${(W - PR).toFixed(1)}" y="${(sy(finalV) - 10).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">FINAL ${fmtSigned(finalV, s.currency)}</text>` : ""}
+        ${area ? `<path d="${area}" fill="url(#mUp)" opacity="0.7"/>` : ""}
+        ${line ? `<path d="${line}" fill="none" stroke="${uC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#mcUp)"/><path d="${line}" fill="none" stroke="${dC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#mcDn)"/>` : ""}
+        ${feed.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="3" fill="${p[1] >= 0 ? uC : dC}"><title>${String(Math.floor(p[0]/60)).padStart(2,"0")}:${String(p[0]%60).padStart(2,"0")} IST · ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+        ${exits.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="4.5" fill="none" stroke="${mC}" stroke-width="1.8"><title>Leg exit ${String(Math.floor(p[0]/60)).padStart(2,"0")}:${String(p[0]%60).padStart(2,"0")} IST · realised ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+        ${!historical && feed.length ? `<text x="${(W - PR).toFixed(1)}" y="${(sy(finalV) - 10).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">${fmtSigned(finalV, s.currency)}</text>` : ""}
+        ${ticks.map(([t, l], i) => `<text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("")}
+      </svg>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:2px 6px 4px;color:var(--d-tx3);font:500 10.5px var(--f-mono);">
+        <span>${esc(note)}</span>
+        ${legSeq.length ? `<span>Recorded leg progression (order only): ${legSeq.map(v => fmtSigned(v, s.currency)).join(" → ")}</span>` : ""}
+      </div>`;
     }
 
     function renderTodayTable() {
@@ -1536,6 +1553,15 @@
       document.getElementById("curveTitle").textContent = `${s.code} · Equity Curve, Drawdown & Monthly Returns`;
       document.getElementById("curveSpanBadge").textContent = s.has_csv ? `${s.stats.date_from} → ${s.stats.date_to}` : "Paper Mode";
       document.getElementById("curveSessionsBadge").textContent = s.has_csv ? `${s.stats.sessions} Sessions · ${s.stats.trades.toLocaleString("en-IN")} Legs` : "Live Tracking";
+      const osEl = document.getElementById("overallSummary");
+      if (osEl) {
+        if (s.has_csv && s.stats && s.stats.roc_pct != null) {
+          const fmtD = d => { const p = String(d || "").split("-"); const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(p[1]) - 1]; return mn && p[0] ? `${mn} ${p[0]}` : ""; };
+          const roc = Number(s.stats.roc_pct);
+          osEl.innerHTML = `<strong>${esc(s.code)} Overall ${roc >= 0 ? "+" : ""}${roc.toFixed(1)}% ROC</strong><span>${Number(s.stats.sessions).toLocaleString("en-IN")} sessions</span><span>${fmtD(s.stats.date_from)}–${fmtD(s.stats.date_to)}</span><span>gross basis (0 brokerage/slippage/taxes)</span><span>max DD ${Number(s.stats.max_dd_pct).toFixed(1)}%</span><span>Exact monthly &amp; equity values in ₹99 unlock</span><small>Past performance ≠ future returns.</small>`;
+          osEl.style.display = "flex";
+        } else osEl.style.display = "none";
+      }
       document.getElementById("exitDistMini").textContent = Object.entries(s.stats.exit_reasons || {}).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join("  ·  ");
       const gC = cssVar("--d-grid", "rgba(148,163,184,0.06)"), zC = cssVar("--d-zero", "rgba(148,163,184,0.32)"), mC = cssVar("--d-tx3", "#64748b"), bgC = cssVar("--d-surface", "#0f1626"), emC = cssVar("--d-em", "#10b981"), rdC = cssVar("--d-rd", "#fb7185");
       if (!s.has_csv || !s.equity_curve.length) {
@@ -1630,7 +1656,10 @@
       const currentYm = `${istNow.getFullYear()}-${String(istNow.getMonth() + 1).padStart(2, "0")}`;
       const visible = m => entitled || m.ym === currentYm;
       (s.monthly_returns || []).forEach(m => { byYm[m.ym] = m; years.add(m.ym.slice(0, 4)); if (visible(m)) maxAbs = Math.max(maxAbs, Math.abs(Number(m.pnl || 0))); });
-      years.add(currentYm.slice(0, 4));
+      const lockedSet = new Set(Array.isArray(s.locked_months) ? s.locked_months : []);
+      lockedSet.forEach(ym => years.add(ym.slice(0, 4)));
+      (s.monthly_years || []).forEach(y => years.add(String(y)));
+      if ((s.monthly_returns || []).length || lockedSet.size) years.add(currentYm.slice(0, 4));
       const ys = Array.from(years).sort().reverse(); if (!ys.length) { grid.innerHTML = ""; return; }
       const light = document.documentElement.getAttribute("data-theme") === "light";
       let h = `<div></div>` + months.map(m => `<div class="hc">${m}</div>`).join("") + `<div class="hc">YR TOTAL</div>`;
@@ -1638,7 +1667,7 @@
         h += `<div class="hy">${y}</div>`; let fy = 0;
         for (let mi = 1; mi <= 12; mi++) {
           const ym = `${y}-${String(mi).padStart(2, "0")}`, r = byYm[ym];
-          if (!r && !entitled && ym < currentYm) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
+          if (!r && !entitled && lockedSet.has(ym)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
           else if (!r) h += `<div class="cell empty">—</div>`;
           else if (!visible(r)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
           else { fy += Number(r.pnl || 0); const a = Math.min(light ? 0.36 : 0.62, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.28 : 0.48)); h += `<div class="cell" style="background:${r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`};" title="${ym}: ${fmtSigned(r.pnl, s.currency)} · ${r.days} sessions · ${r.days ? Math.round(r.wins / r.days * 100) : 0}% WR">${fmtCompact(r.pnl, s.currency)}</div>`; }
@@ -1654,7 +1683,7 @@
           let fy = 0;
           const cells = months.map((mn, i) => {
             const ym = `${y}-${String(i + 1).padStart(2, "0")}`, r = byYm[ym];
-            if (!r && !entitled && ym < currentYm) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
+            if (!r && !entitled && lockedSet.has(ym)) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             if (!r) return `<div class="hm-cell empty"><span>${mn}</span><strong>—</strong></div>`;
             if (!visible(r)) return `<div class="hm-cell empty"><span>${mn}</span><strong>🔒</strong></div>`;
             fy += Number(r.pnl || 0);
@@ -1749,7 +1778,7 @@
       document.getElementById("lotSub").textContent = inv.extraLots > 0 ? `+${inv.extraLots} extra × ₹500/mo` : "Covered in base license";
       document.getElementById("invoiceBox").innerHTML = (inv.isPaper
         ? [`<div class="inv-l"><span>Paper Execution Mode (${esc(s.code)})</span><b>₹1,000</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`]
-        : [`<div class="inv-l"><span>Strategy License · ${esc(s.code)}</span><b>₹${inv.lic.toLocaleString("en-IN")}</b></div>`, inv.extraCost ? `<div class="inv-l"><span>Extra lots (${inv.extraLots} × ₹500)</span><b>₹${inv.extraCost.toLocaleString("en-IN")}</b></div>` : "", `<div class="inv-l"><span>VPS &amp; Monitoring (${state.firstStrategy ? "1st strategy" : "Add-on"})</span><b>₹${inv.infra.toLocaleString("en-IN")}</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`]).join("");
+        : [`<div class="inv-l"><span>Strategy License · ${esc(s.code)}</span><b>₹${inv.lic.toLocaleString("en-IN")}</b></div>`, inv.extraCost ? `<div class="inv-l"><span>Extra lots (${inv.extraLots} × ₹500)</span><b>₹${inv.extraCost.toLocaleString("en-IN")}</b></div>` : "", inv.onboarding ? `<div class="inv-l"><span>Onboarding (one-time)</span><b>₹${inv.onboarding.toLocaleString("en-IN")}</b></div>` : "", `<div class="inv-l"><span>Pro Care · VPS, static IP &amp; maintenance included</span><b>₹${inv.care.toLocaleString("en-IN")}/mo</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today (first month)</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`, `<div class="inv-l"><span>Then monthly · license + Pro Care</span><b>₹${inv.recurring.toLocaleString("en-IN")}/mo</b></div>`]).join("");
       document.getElementById("btnStartDeployPay").textContent = `Pay ₹${inv.total.toLocaleString("en-IN")} & Deploy ${s.code} →`;
     }
 
@@ -1826,6 +1855,30 @@
       showToast(isU ? `Pay ₹99 on Razorpay, then enter Payment ID to unlock ${s.code}` : `Pay ₹${amt.toLocaleString("en-IN")}, then tap WhatsApp to confirm`);
     }
 
+
+    function istMinutes(ts) {
+      const m = String(ts || "").match(/(?:T|\s)(\d{1,2}):(\d{2})/);
+      if (m) return Number(m[1]) * 60 + Number(m[2]);
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+      const h = Number(parts.find(x => x.type === "hour")?.value || 0), mi = Number(parts.find(x => x.type === "minute")?.value || 0);
+      return h * 60 + mi;
+    }
+    function appendFeedPoint(prev, ts, tot) {
+      const t = istMinutes(ts);
+      if (t < 555 || t > 940) return prev;
+      const out = prev.filter(p => p[0] !== t);
+      out.push([t, tot]);
+      return out.sort((a, b) => a[0] - b[0]).slice(-500);
+    }
+    function exitPoints(list, todayIso) {
+      let acc = 0;
+      return (Array.isArray(list) ? list : [])
+        .filter(p => String(p.exit_time || "").slice(0, 10) === todayIso)
+        .map(p => ({ t: istMinutes(p.exit_time), pnl: Number(p.pnl || 0) }))
+        .filter(p => p.t >= 555 && p.t <= 940)
+        .sort((a, b) => a.t - b.t)
+        .map(p => { acc += p.pnl; return [p.t, Math.round(acc * 100) / 100]; });
+    }
     /* Live data ingestion from global live-ticker.js (zero duplicate polling!) */
     function ingestLivePayload(d) {
       if (!d) return;
@@ -1837,7 +1890,7 @@
         const open = (String(sd.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (Array.isArray(sd.positions) ? sd.positions : []).filter(p => p.active !== false)).map(p => ({ instrument: stripTs(p.tsym || p.symbol || p.instrument || id), expiry: p.expiry || "—", order_type: p.side || "SELL", status: "open", qty: p.qty || 1, entry_price: Number(p.entry_price || p.entry || 0), ltp: Number(p.current_price || p.ltp || p.entry_price || 0), exit_price: null, pnl: p.side === "SELL" ? (Number(p.entry_price || 0) - Number(p.current_price || p.entry_price || 0)) * Number(p.qty || 1) : (Number(p.current_price || p.entry_price || 0) - Number(p.entry_price || 0)) * Number(p.qty || 1), exit_reason: "Open Position" }));
         const closed = (Array.isArray(sd.closed_positions) ? sd.closed_positions : []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || p.tsym || p.symbol || id), expiry: p.expiry || "—", order_type: p.order_type || p.side || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
         const real = closed.reduce((a, p) => a + p.pnl, 0), unrl = Number(sd.pnl || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
-        state.liveState[id] = { status: sd.status || "", realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
+        state.liveState[id] = { status: sd.status || "", realized: real, unrealized: unrl, total: tot, series: appendFeedPoint(prev, d.last_update, tot), exits: exitPoints(sd.closed_positions, todayIso), positions: [...open, ...closed] };
       });
       const smap = { big_candle_itm1_h400:"strat_bc", opt_orb30_step2010:"strat_orb", short_4lot_r2_notp:"strat_4l", hw_buy_ce:"strat_hw", decay_momentum:"strat_dm" };
       if (Array.isArray(d.standalone_bots)) {
@@ -1846,13 +1899,14 @@
           const open = (String(bot.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (bot.open_legs || []).filter(l => l.active !== false)).map(l => ({ instrument: stripTs(l.symbol || bot.name), expiry: "—", order_type: l.side || "SELL", status: "open", qty: l.qty || 1, entry_price: Number(l.entry || 0), ltp: Number(l.ltp || l.entry || 0), exit_price: null, pnl: l.side === "SELL" ? (Number(l.entry || 0) - Number(l.ltp || l.entry || 0)) * Number(l.qty || 1) : (Number(l.ltp || l.entry || 0) - Number(l.entry || 0)) * Number(l.qty || 1), exit_reason: "Open Position" }));
           const closed = (bot.closed_positions || []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || bot.name), expiry: p.expiry || "—", order_type: p.order_type || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
           const real = Number(bot.realized_today != null ? bot.realized_today : closed.reduce((a, p) => a + p.pnl, 0)), unrl = Number(bot.unrealized || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
-          state.liveState[id] = { status: bot.status || "", realized: real, unrealized: unrl, total: tot, series: prev.length ? [...prev.slice(-39), [prev.length, tot]] : [[0, 0], [1, tot]], positions: [...open, ...closed] };
+          state.liveState[id] = { status: bot.status || "", realized: real, unrealized: unrl, total: tot, series: appendFeedPoint(prev, d.last_update, tot), exits: exitPoints(bot.closed_positions, todayIso), positions: [...open, ...closed] };
         });
       }
       if (state.view === "grid") renderMarketplaceGrid();
       else { renderHero(); renderTodayTable(); }
     }
     window.addEventListener("sx:live-data", e => ingestLivePayload(e.detail));
+    let sxResizeT; window.addEventListener("resize", () => { clearTimeout(sxResizeT); sxResizeT = setTimeout(() => { if (state.view === "detail") renderHero(); }, 180); });
 
     function initSiteChrome() {
       const btn = document.getElementById("theme-toggle-btn");
@@ -1993,6 +2047,6 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261229a"></script>
+    <script defer src="/space-redesign.js?v=20261229c"></script>
   </body>
 </html>

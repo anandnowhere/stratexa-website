@@ -90,8 +90,8 @@
         document.documentElement.setAttribute('data-theme', theme);
       })();
     </script>
-    <script defer src="/live-ticker.js?v=20261229a"></script>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229a" />
+    <script defer src="/live-ticker.js?v=20261229c"></script>
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229c" />
   </head>
   <body>
     <!-- Google Tag Manager (noscript) -->
@@ -270,21 +270,16 @@
             </div>
           </div>
 
-          <!-- Supported Brokers & Platforms Strip -->
-          <div class="broker-strip-wrapper">
+          <!-- Supported Brokers & Platforms -->
+          <div class="broker-strip-wrapper" id="sxBrokersHome">
             <div class="broker-strip-title">
               <i class="fa-solid fa-plug-circle-check" style="color: var(--accent-green);"></i>
               <span>Supported Brokers &amp; Platforms</span>
             </div>
-            <div class="broker-pill-group">
-              <span class="broker-pill"><i class="fa-solid fa-k" style="color: #ea580c;"></i> Zerodha Kite</span>
-              <span class="broker-pill"><i class="fa-solid fa-d" style="color: #2563eb;"></i> Dhan API</span>
-              <span class="broker-pill"><i class="fa-solid fa-square-root-variable" style="color: #ef4444;"></i> Angel One SmartAPI</span>
-              <span class="broker-pill"><i class="fa-solid fa-f" style="color: #06b6d4;"></i> Fyers API</span>
-              <span class="broker-pill"><i class="fa-solid fa-building-columns" style="color: #8b5cf6;"></i> Interactive Brokers</span>
-              <span class="broker-pill"><i class="fa-solid fa-delta" style="color: #f59e0b;"></i> Delta Exchange</span>
-              <span class="broker-pill"><i class="fa-solid fa-chart-line" style="color: #2962ff;"></i> TradingView Webhooks</span>
-            </div>
+            <p class="sx-scenario-sub" style="margin-top:10px;">Major Indian brokers, listed roughly by popularity (NSE active clients). Connect via broker API where available; API access, static IP and charges depend on the broker. Broker names are shown for compatibility only — no official partnership or endorsement is claimed.</p>
+            <div class="sx-broker-grid"><div class="sx-broker-chip"><span class="sx-broker-rank">1</span><span class="sx-broker-logo"><img data-logo="groww" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Groww logo" width="28" height="28" loading="lazy"></span><strong>Groww</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">2</span><span class="sx-broker-logo"><img data-logo="angel-one" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Angel One logo" width="28" height="28" loading="lazy"></span><strong>Angel One</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">3</span><span class="sx-broker-logo"><img data-logo="zerodha" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Zerodha logo" width="28" height="28" loading="lazy"></span><strong>Zerodha</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">4</span><span class="sx-broker-logo"><img data-logo="icici-direct" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="ICICI Direct logo" width="28" height="28" loading="lazy"></span><strong>ICICI Direct</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">5</span><span class="sx-broker-logo"><img data-logo="upstox" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Upstox logo" width="28" height="28" loading="lazy"></span><strong>Upstox</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">6</span><span class="sx-broker-logo"><img data-logo="kotak-neo" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Kotak Neo logo" width="28" height="28" loading="lazy"></span><strong>Kotak Neo</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">7</span><span class="sx-broker-logo"><img data-logo="hdfc-sky" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="HDFC Sky logo" width="28" height="28" loading="lazy"></span><strong>HDFC Sky</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">8</span><span class="sx-broker-logo"><img data-logo="dhan" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Dhan logo" width="28" height="28" loading="lazy"></span><strong>Dhan</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">9</span><span class="sx-broker-logo"><img data-logo="sbi-securities" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="SBI Securities logo" width="28" height="28" loading="lazy"></span><strong>SBI Securities</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">10</span><span class="sx-broker-logo"><img data-logo="motilal-oswal" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Motilal Oswal logo" width="28" height="28" loading="lazy"></span><strong>Motilal Oswal</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">11</span><span class="sx-broker-logo"><img data-logo="sharekhan" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Sharekhan logo" width="28" height="28" loading="lazy"></span><strong>Sharekhan</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">12</span><span class="sx-broker-logo"><img data-logo="iifl-securities" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="IIFL Securities logo" width="28" height="28" loading="lazy"></span><strong>IIFL Securities</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">13</span><span class="sx-broker-logo"><img data-logo="5paisa" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="5paisa logo" width="28" height="28" loading="lazy"></span><strong>5paisa</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">14</span><span class="sx-broker-logo"><img data-logo="paytm-money" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Paytm Money logo" width="28" height="28" loading="lazy"></span><strong>Paytm Money</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">15</span><span class="sx-broker-logo"><img data-logo="axis-direct" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Axis Direct logo" width="28" height="28" loading="lazy"></span><strong>Axis Direct</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">16</span><span class="sx-broker-logo"><img data-logo="geojit" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Geojit logo" width="28" height="28" loading="lazy"></span><strong>Geojit</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">17</span><span class="sx-broker-logo"><img data-logo="fyers" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Fyers logo" width="28" height="28" loading="lazy"></span><strong>Fyers</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">18</span><span class="sx-broker-logo"><img data-logo="alice-blue" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Alice Blue logo" width="28" height="28" loading="lazy"></span><strong>Alice Blue</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">19</span><span class="sx-broker-logo"><img data-logo="shoonya" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Shoonya by Finvasia logo" width="28" height="28" loading="lazy"></span><strong>Shoonya by Finvasia</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">20</span><span class="sx-broker-logo"><img data-logo="smc" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="SMC logo" width="28" height="28" loading="lazy"></span><strong>SMC</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">21</span><span class="sx-broker-logo"><img data-logo="anand-rathi" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Anand Rathi logo" width="28" height="28" loading="lazy"></span><strong>Anand Rathi</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">22</span><span class="sx-broker-logo"><img data-logo="choice" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Choice logo" width="28" height="28" loading="lazy"></span><strong>Choice</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">23</span><span class="sx-broker-logo"><img data-logo="zebu" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Zebu logo" width="28" height="28" loading="lazy"></span><strong>Zebu</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">24</span><span class="sx-broker-logo"><img data-logo="tradejini" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Tradejini logo" width="28" height="28" loading="lazy"></span><strong>Tradejini</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">25</span><span class="sx-broker-logo"><img data-logo="firstock" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Firstock logo" width="28" height="28" loading="lazy"></span><strong>Firstock</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">26</span><span class="sx-broker-logo"><img data-logo="flattrade" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Flattrade logo" width="28" height="28" loading="lazy"></span><strong>Flattrade</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">27</span><span class="sx-broker-logo"><img data-logo="mstock" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="mStock logo" width="28" height="28" loading="lazy"></span><strong>mStock</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">28</span><span class="sx-broker-logo"><img data-logo="rupeezy" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Rupeezy logo" width="28" height="28" loading="lazy"></span><strong>Rupeezy</strong></div><div class="sx-broker-chip"><span class="sx-broker-rank">29</span><span class="sx-broker-logo"><img data-logo="jainam" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Jainam logo" width="28" height="28" loading="lazy"></span><strong>Jainam</strong></div></div>
+            <p class="sx-est-note" style="margin-top:18px;"><strong>Global, crypto &amp; signal platforms</strong></p><div class="sx-broker-grid" style="margin-top:10px;"><div class="sx-broker-chip"><span class="sx-broker-logo"><img data-logo="interactive-brokers" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Interactive Brokers logo" width="28" height="28" loading="lazy"></span><strong>Interactive Brokers</strong></div><div class="sx-broker-chip"><span class="sx-broker-logo"><img data-logo="delta-exchange" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Delta Exchange logo" width="28" height="28" loading="lazy"></span><strong>Delta Exchange</strong></div><div class="sx-broker-chip"><span class="sx-broker-logo"><img data-logo="binance" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Binance logo" width="28" height="28" loading="lazy"></span><strong>Binance</strong></div><div class="sx-broker-chip"><span class="sx-broker-logo"><img data-logo="bybit" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Bybit logo" width="28" height="28" loading="lazy"></span><strong>Bybit</strong></div><div class="sx-broker-chip"><span class="sx-broker-logo"><img data-logo="tradingview" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="TradingView logo" width="28" height="28" loading="lazy"></span><strong>TradingView</strong></div></div>
+            <p class="sx-est-note">Don’t see your broker? Ask on WhatsApp — if it offers an API or webhook, we can usually automate it.</p>
           </div>
         </div>
       </section>
@@ -395,7 +390,7 @@
                   <div style="color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; font-weight: 700; margin-bottom: 0.4rem;">How It Works:</div>
                   <div style="display: flex; gap: 6px; margin-bottom: 3px;"><i class="fa-solid fa-circle-check" style="color: var(--accent-green); font-size: 0.7rem; margin-top: 3px;"></i> <span><strong>Free 30-min Consultation</strong> to evaluate feasibility &amp; scope</span></div>
                   <div style="display: flex; gap: 6px; margin-bottom: 3px;"><i class="fa-solid fa-circle-check" style="color: var(--accent-green); font-size: 0.7rem; margin-top: 3px;"></i> <span><strong>Fixed Scope Quotation</strong> (50% upfront / 50% post-paper testing)</span></div>
-                  <div style="display: flex; gap: 6px;"><i class="fa-solid fa-circle-check" style="color: var(--accent-green); font-size: 0.7rem; margin-top: 3px;"></i> <span><strong>Onboarding (&#8377;999)</strong> + Optional Pro Care (&#8377;1,499/mo)</span></div>
+                  <div style="display: flex; gap: 6px;"><i class="fa-solid fa-circle-check" style="color: var(--accent-green); font-size: 0.7rem; margin-top: 3px;"></i> <span><strong>Onboarding (&#8377;999 one-time)</strong> + Pro Care (&#8377;1,499/mo, incl. VPS, static IP &amp; maintenance)</span></div>
                 </div>
 
                 <div style="font-size: 0.72rem; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 0.65rem; margin-top: 0.85rem; text-align: center;">
@@ -530,7 +525,7 @@
                   <i class="fa-solid fa-server" title="Choose server hosting or local execution"></i>
                 </label>
                 <select id="calc-hosting" class="calc-select">
-                  <option value="2498" selected>Stratexa Managed Dedicated Server Hosting (+&#8377;2,498 &middot; Onboarding &#8377;999 + Month 1 Care &#8377;1,499 &middot; Recommended)</option>
+                  <option value="2498" selected>Stratexa Managed Server (+&#8377;2,498 &middot; Onboarding &#8377;999 one-time + Month 1 Pro Care &#8377;1,499 incl. VPS/static IP &middot; Recommended)</option>
                   <option value="999">Assisted Setup on Personal PC / Self-Hosted (+&#8377;999 Onboarding &middot; No Monthly Care)</option>
                   <option value="0">Run Locally on Personal PC / Laptop (Free &middot; You run the source code)</option>
                 </select>
@@ -544,7 +539,7 @@
                 <div class="result-cost-val" id="calc-cost-display">&#8377;7,498</div>
                 <span class="badge" style="background: rgba(16, 185, 129, 0.1); color: var(--accent-green-bright); border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.72rem; margin-top: 6px; display: inline-block;">Strategy Setup + Onboarding + Month 1 Pro Care &middot; 100% Code Ownership</span>
                 <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 8px;">
-                  <i class="fa-solid fa-shield-halved" style="color: #f59e0b; margin-right: 4px;"></i> Pro Care: &#8377;1,499/mo after Month 1 (Cancel anytime)
+                  <i class="fa-solid fa-shield-halved" style="color: #f59e0b; margin-right: 4px;"></i> Then Pro Care &#8377;1,499/mo — VPS, static IP &amp; maintenance included (cancel anytime)
                 </div>
               </div>
 
@@ -658,7 +653,6 @@
               <div class="pm-pill"><i class="fa-solid fa-qrcode"></i> Instant UPI (GPay / PhonePe / Paytm / BHIM)</div>
               <div class="pm-pill"><i class="fa-solid fa-credit-card"></i> Razorpay Payment Gateway</div>
               <div class="pm-pill"><i class="fa-solid fa-building-columns"></i> NetBanking &amp; NEFT/IMPS</div>
-              <div class="pm-pill"><i class="fa-solid fa-receipt"></i> GST Invoice Provided</div>
             </div>
             <div class="upi-assurances">
               <span><i class="fa-solid fa-check-double" style="color: var(--accent-green);"></i> 50% Upfront / 50% Post-Testing Delivery</span>
@@ -768,7 +762,7 @@
               <path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
               <path d="M25 45V75H55" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span class="footer-brand-name">STRATEXA.IN</span>
+            <span class="footer-logo-text"><span class="footer-brand-name">STRATEXA.IN</span><span class="footer-brand-tagline">AUTOMATE. EXECUTE. ELEVATE.</span></span>
           </div>
           <p class="footer-description">We build secure, low-latency, automated execution software for retail and institutional traders globally. Transform your trading rules into standard Python-driven machines.</p>
         </div>
@@ -817,6 +811,7 @@
 
     <!-- Script Entry Point -->
     <script type="module" src="/src/main.js"></script>
-      <script defer src="/space-redesign.js?v=20261229a"></script>
+      <script defer src="/broker-logos.js?v=20261229c"></script>
+      <script defer src="/space-redesign.js?v=20261229c"></script>
   </body>
 </html>

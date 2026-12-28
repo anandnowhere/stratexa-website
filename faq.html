@@ -118,67 +118,123 @@
   </style>
   <script type="application/ld+json">
   {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "Will I own the source code of my custom bot?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. Unless otherwise agreed upon in writing, all custom-developed strategies are delivered with full source code ownership. You are free to run, modify, or host the code as you wish."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "How is strategy confidentiality handled? Do you sign an NDA?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Absolutely. Strategy confidentiality is our highest priority. We sign a mutual Non-Disclosure Agreement (NDA) before you share any specific strategy rules, ensuring your intellectual property stays yours."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Which brokers and markets are supported?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "We support Indian markets (Zerodha, Dhan, Angel One via APIs), Exchange Currency Derivatives, Cryptocurrency (Delta Exchange, Binance), and Global Accounts via Interactive Brokers."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Do you host the bot, or do I need my own server?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "We provide fully managed hosting on our secure, high-availability dedicated trading servers via our Pro Care Plan. This ensures 24/7 uptime, automated watchdog restarts, and broker static-IP whitelisting without you managing server infrastructure. Alternatively, because you receive 100% full Python source code, you are free to execute the bot locally on your own personal PC or laptop."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Do you guarantee profits from automated strategies?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "No. Stratexa is a software development and technology agency. We write execution systems according to your exact rules. We do not provide financial advice, trading signals, or guarantee strategy performance."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "How does Strategy Setup pricing work for Pre-Built vs Custom Strategies?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Pre-built library strategies are a flat ₹5,000. Custom strategy automation starts from ₹5,000 based on technical complexity: Simple ₹5,000, Medium ₹8,000-₹10,000, Advanced ₹12,000-₹15,000+. 100% source code ownership with zero profit share."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I cancel the Pro Care Plan anytime?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. The Pro Care Plan has zero lock-in and zero cancellation fees. Cancel anytime via WhatsApp. Your strategy code remains yours permanently."
-        }
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How much does it cost to start — Marketplace, Pre-built and Custom?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Live Marketplace: strategy subscription ₹1,000–₹2,500/month. First month starts at ₹3,498 (₹1,000 subscription + ₹999 one-time onboarding + ₹1,499 Pro Care); recurring starts at ₹2,499/month (subscription + Pro Care), up to ₹3,999/month at the ₹2,500 subscription level. Pre-built template: ₹5,000 one-time setup + ₹999 onboarding + ₹1,499 first-month Pro Care = ₹7,498 first month , then ₹1,499/month . Custom / Bring Your Own Strategy: build starts from ₹5,000 (Simple ₹5,000; Medium ₹8,000–₹10,000; Advanced ₹12,000–₹15,000+), so first month starts at ₹7,498 , then ₹1,499/month for Pro Care. Broker charges, trading capital and taxes/GST (if applicable) are excluded."
       }
-    ]
-  }
+    },
+    {
+      "@type": "Question",
+      "name": "What do the ₹999 onboarding fee and ₹1,499/month Pro Care plan cover?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Onboarding ₹999 is one-time only. It covers the go-live setup: broker API configuration, execution watchdog setup, alerts, paper/live verification checks and final sign-off before real capital is used. Pro Care ₹1,499/month includes the VPS, static IP and server maintenance. There is no separate ₹1,500/month VPS or static-IP charge . Pro Care has no lock-in; you can pause or cancel by contacting us on WhatsApp. If you cancel managed hosting, monitoring/hosting stops, while any pre-built/custom source code you own remains yours."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which Indian brokers are supported?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The homepage lists major Indian brokers roughly by popularity with clean names and logos, including Groww, Angel One, Zerodha, ICICI Direct, Upstox, Kotak Neo, HDFC Sky, Dhan, SBI Securities, Motilal Oswal, Sharekhan, IIFL Securities, 5paisa, Paytm Money, Axis Direct, Geojit, Fyers, Alice Blue, Shoonya by Finvasia, SMC, Anand Rathi, Choice, Zebu, Tradejini, Firstock, Flattrade, mStock, Rupeezy and Jainam. API access, static-IP whitelisting, charges and product permissions depend on your broker account and must be confirmed before go-live. Broker names and logos are shown for compatibility only — no official partnership or endorsement is claimed ."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is phone verification mandatory after Google or email login?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A verified WhatsApp phone number is mandatory for every customer account, including accounts created with Google or email. This helps us confirm account ownership, payment/support communication and important strategy alerts. Current process: after signup, the dashboard shows a verification code and a WhatsApp link. No OTP is sent to you. You send that code to Stratexa on WhatsApp from the number being verified, and the status stays pending until the Stratexa desk confirms it. We do not mark a number verified automatically without that confirmation."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What do I get in Customer Login and the dashboard?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Customer Login gives you one professional dashboard design for your own account only: Buy Strategies, My Strategies, Reports &amp; Payments, and Profile &amp; Security. You can track payments/unlocks, see assigned strategies, open your live customer portal where applicable, and use square-off / kill-switch controls for your strategies. Square-off is authenticated and asks for confirmation. Where execution sits in your customer portal, the central dashboard directs you to confirm Square Off there rather than pretending an order was placed. Always verify the final position in your broker account after any square-off."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How much capital and margin do I need?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Marketplace strategy cards and detail pages publish the capital required per strategy for the stated base lot(s) — for example, APEX shows ₹5,00,000 · 1 base lot. Use the exact figure shown for the strategy you choose; do not rely on a generic amount. Exchange margin applies as applicable in your broker account under SEBI/exchange rules. Keep an additional buffer for mark-to-market movement and peak-margin requirements. Capital required is separate from Stratexa subscription/setup/onboarding/Pro Care charges."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What performance and risk information is free, and what does the ₹99 unlock add?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Free/public: live or latest-session status where published, current-month gross P&amp;L, overall returns summary from published aggregates (for example overall ROC, sessions, date range, gross basis and max drawdown %), basic risk level/max drawdown %, capital required and square-off/kill-switch information. Earlier months and year totals in the Monthly Gross P&amp;L matrix stay locked. The ₹99 unlock adds the exact full monthly history, full equity/drawdown curves, worst day/month in ₹, max drawdown in ₹ and recovery detail, consecutive losses and the day-wise blotter/full report for that strategy, for entitled signed-in accounts only. Published records are gross basis (0 brokerage/slippage/taxes) unless labelled otherwise. Past performance ≠ future returns."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens after I pay? Is provisioning fully automated?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "After payment is verified server-side, we confirm your account/phone verification, broker API access and static-IP whitelisting with you, queue/link the VPS and dashboard, run verification/paper checks where applicable, and then confirm readiness for the first live session. Provisioning is desk-assisted today ; we do not claim the full VPS/static-IP/broker-linking flow is already unattended end-to-end. The dashboard shows the honest status rather than simulating provisioning or execution."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I own the source code?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It depends on the route. Pre-built templates and custom/Bring Your Own Strategy builds include 100% source-code ownership unless otherwise agreed in writing, with zero profit share; you may run, modify or self-host that code. Live Marketplace strategies are licensed subscriptions, not code ownership. You get dashboard/live access and square-off control for the subscribed strategy while the subscription is active, but the underlying marketplace strategy code is not transferred."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do you host the bot, or can I run it on my own machine?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "With Pro Care, Stratexa provides managed hosting: VPS, static IP and server maintenance are included in the ₹1,499/month plan, with watchdog monitoring and alerts, so the bot does not depend on your home computer or Wi-Fi. For pre-built/custom code you own, you may self-host on your own PC/server without Pro Care, but you then own uptime, power, internet, sleep/update settings, static-IP compliance and restarts. Marketplace licensed strategies run through the Stratexa-managed setup."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How is strategy confidentiality handled? Do you sign an NDA?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. For custom strategy work, we sign a mutual Non-Disclosure Agreement (NDA) before you share specific strategy rules, so your intellectual property stays yours. Customer strategies and account details are not shown on public pages."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does Stratexa handle SEBI/static-IP requirements and risk disclosure?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Managed deployments use a dedicated static IP for broker API whitelisting where required, and execution engines include rate-limit protection and reconnection/alert handling. Broker/exchange/SEBI rules, API permissions and margin requirements still apply to your account and can change. Stratexa provides quantitative software engineering, backtesting infrastructure and execution-automation tools only. We are not a SEBI-registered investment advisor or research analyst , do not provide investment advice, trading signals or profit guarantees, and historical/backtest/live records do not guarantee future returns. Trading involves market risk, including possible loss of capital."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are prices inclusive of GST? Will I get a GST invoice?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Published prices exclude broker charges, trading capital and taxes/GST if applicable. GST invoicing is not ready yet, so we do not promise a GST invoice. Please confirm the tax/invoice position with us before paying if that is important for your records."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do you handle API disconnections and rate limits?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Execution engines are built with reconnection handling, order-rate clamps and error notifications so issues are surfaced quickly. No software can remove broker, exchange, internet or market risk completely, so keep alerts on, maintain margin buffer, and verify positions in your broker account if anything looks unusual."
+      }
+    }
+  ]
+}
   </script>
   <!-- Inline Theme Script to prevent theme flash -->
   <script>
@@ -187,8 +243,8 @@
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
-  <script defer src="/live-ticker.js?v=20261229a"></script>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229a" />
+  <script defer src="/live-ticker.js?v=20261229c"></script>
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229c" />
   </head>
 <body>
   <!-- Google Tag Manager (noscript) -->
@@ -234,108 +290,109 @@
       <div class="container" style="max-width: 900px; margin: auto;">
         <span class="badge" style="background: var(--accent-green-glow); color: var(--accent-green-bright); padding: 0.5rem 1rem; border-radius: 50px; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; border: 1px solid var(--border-color-glow); display: inline-block; margin-bottom: 1.5rem;">SUPPORT RESOURCE</span>
         <h1 style="font-family: var(--font-heading); font-size: 3rem; font-weight: 800; line-height: 1.2; margin-bottom: 1.5rem;">Frequently Asked Questions</h1>
-        <p class="large-text" style="color: var(--text-secondary); font-size: 1.25rem; margin-bottom: 0;">Find clear answers to common technical, operational, and billing questions.</p>
+        <p class="large-text" style="color: var(--text-secondary); font-size: 1.25rem; margin-bottom: 0;">Latest pricing, brokers, phone verification, dashboard, capital, risk unlock and go-live answers.</p>
       </div>
     </section>
 
     <div class="faq-container">
       <details class="faq-item">
-        <summary>Will I own the source code of my custom bot?</summary>
+        <summary>How much does it cost to start — Marketplace, Pre-built and Custom?</summary>
         <div class="faq-content">
-          <p>Yes. Unless otherwise agreed upon in writing, all custom-developed strategies are delivered with full source code ownership. You are free to run, modify, or host the code as you wish.</p>
+          <p><strong>Live Marketplace:</strong> strategy subscription ₹1,000–₹2,500/month. First month starts at <strong>₹3,498</strong> (₹1,000 subscription + ₹999 one-time onboarding + ₹1,499 Pro Care); recurring starts at <strong>₹2,499/month</strong> (subscription + Pro Care), up to ₹3,999/month at the ₹2,500 subscription level.</p><p><strong>Pre-built template:</strong> ₹5,000 one-time setup + ₹999 onboarding + ₹1,499 first-month Pro Care = <strong>₹7,498 first month</strong>, then <strong>₹1,499/month</strong>.</p><p><strong>Custom / Bring Your Own Strategy:</strong> build starts from ₹5,000 (Simple ₹5,000; Medium ₹8,000–₹10,000; Advanced ₹12,000–₹15,000+), so first month starts at <strong>₹7,498</strong>, then <strong>₹1,499/month</strong> for Pro Care. Broker charges, trading capital and taxes/GST (if applicable) are excluded.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What do the ₹999 onboarding fee and ₹1,499/month Pro Care plan cover?</summary>
+        <div class="faq-content">
+          <p><strong>Onboarding ₹999 is one-time only.</strong> It covers the go-live setup: broker API configuration, execution watchdog setup, alerts, paper/live verification checks and final sign-off before real capital is used.</p><p><strong>Pro Care ₹1,499/month includes the VPS, static IP and server maintenance.</strong> There is <strong>no separate ₹1,500/month VPS or static-IP charge</strong>. Pro Care has no lock-in; you can pause or cancel by contacting us on WhatsApp. If you cancel managed hosting, monitoring/hosting stops, while any pre-built/custom source code you own remains yours.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Which Indian brokers are supported?</summary>
+        <div class="faq-content">
+          <p>The homepage lists major Indian brokers roughly by popularity with clean names and logos, including Groww, Angel One, Zerodha, ICICI Direct, Upstox, Kotak Neo, HDFC Sky, Dhan, SBI Securities, Motilal Oswal, Sharekhan, IIFL Securities, 5paisa, Paytm Money, Axis Direct, Geojit, Fyers, Alice Blue, Shoonya by Finvasia, SMC, Anand Rathi, Choice, Zebu, Tradejini, Firstock, Flattrade, mStock, Rupeezy and Jainam.</p><p>API access, static-IP whitelisting, charges and product permissions depend on your broker account and must be confirmed before go-live. Broker names and logos are shown for compatibility only — <strong>no official partnership or endorsement is claimed</strong>.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why is phone verification mandatory after Google or email login?</summary>
+        <div class="faq-content">
+          <p>A verified WhatsApp phone number is mandatory for every customer account, including accounts created with Google or email. This helps us confirm account ownership, payment/support communication and important strategy alerts.</p><p>Current process: after signup, the dashboard shows a verification code and a WhatsApp link. <strong>No OTP is sent to you.</strong> You send that code to Stratexa on WhatsApp from the number being verified, and the status stays pending until the Stratexa desk confirms it. We do not mark a number verified automatically without that confirmation.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What do I get in Customer Login and the dashboard?</summary>
+        <div class="faq-content">
+          <p>Customer Login gives you one professional dashboard design for your own account only: Buy Strategies, My Strategies, Reports &amp; Payments, and Profile &amp; Security. You can track payments/unlocks, see assigned strategies, open your live customer portal where applicable, and use square-off / kill-switch controls for your strategies.</p><p>Square-off is authenticated and asks for confirmation. Where execution sits in your customer portal, the central dashboard directs you to confirm Square Off there rather than pretending an order was placed. Always verify the final position in your broker account after any square-off.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much capital and margin do I need?</summary>
+        <div class="faq-content">
+          <p>Marketplace strategy cards and detail pages publish the <strong>capital required per strategy</strong> for the stated base lot(s) — for example, APEX shows ₹5,00,000 · 1 base lot. Use the exact figure shown for the strategy you choose; do not rely on a generic amount.</p><p>Exchange margin applies as applicable in your broker account under SEBI/exchange rules. Keep an additional buffer for mark-to-market movement and peak-margin requirements. Capital required is separate from Stratexa subscription/setup/onboarding/Pro Care charges.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What performance and risk information is free, and what does the ₹99 unlock add?</summary>
+        <div class="faq-content">
+          <p>Free/public: live or latest-session status where published, current-month gross P&amp;L, overall returns summary from published aggregates (for example overall ROC, sessions, date range, gross basis and max drawdown %), basic risk level/max drawdown %, capital required and square-off/kill-switch information.</p><p>Earlier months and year totals in the Monthly Gross P&amp;L matrix stay locked. The <strong>₹99 unlock</strong> adds the exact full monthly history, full equity/drawdown curves, worst day/month in ₹, max drawdown in ₹ and recovery detail, consecutive losses and the day-wise blotter/full report for that strategy, for entitled signed-in accounts only.</p><p>Published records are gross basis (0 brokerage/slippage/taxes) unless labelled otherwise. Past performance ≠ future returns.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What happens after I pay? Is provisioning fully automated?</summary>
+        <div class="faq-content">
+          <p>After payment is verified server-side, we confirm your account/phone verification, broker API access and static-IP whitelisting with you, queue/link the VPS and dashboard, run verification/paper checks where applicable, and then confirm readiness for the first live session.</p><p>Provisioning is <strong>desk-assisted today</strong>; we do not claim the full VPS/static-IP/broker-linking flow is already unattended end-to-end. The dashboard shows the honest status rather than simulating provisioning or execution.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Do I own the source code?</summary>
+        <div class="faq-content">
+          <p>It depends on the route. <strong>Pre-built templates and custom/Bring Your Own Strategy builds include 100% source-code ownership</strong> unless otherwise agreed in writing, with zero profit share; you may run, modify or self-host that code.</p><p><strong>Live Marketplace strategies are licensed subscriptions, not code ownership.</strong> You get dashboard/live access and square-off control for the subscribed strategy while the subscription is active, but the underlying marketplace strategy code is not transferred.</p>
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Do you host the bot, or can I run it on my own machine?</summary>
+        <div class="faq-content">
+          <p>With Pro Care, Stratexa provides managed hosting: VPS, static IP and server maintenance are included in the ₹1,499/month plan, with watchdog monitoring and alerts, so the bot does not depend on your home computer or Wi-Fi.</p><p>For pre-built/custom code you own, you may self-host on your own PC/server without Pro Care, but you then own uptime, power, internet, sleep/update settings, static-IP compliance and restarts. Marketplace licensed strategies run through the Stratexa-managed setup.</p>
         </div>
       </details>
 
       <details class="faq-item">
         <summary>How is strategy confidentiality handled? Do you sign an NDA?</summary>
         <div class="faq-content">
-          <p>Absolutely. Strategy confidentiality is our highest priority. We sign a mutual Non-Disclosure Agreement (NDA) before you share any specific strategy rules, ensuring your intellectual property stays yours.</p>
+          <p>Yes. For custom strategy work, we sign a mutual Non-Disclosure Agreement (NDA) before you share specific strategy rules, so your intellectual property stays yours. Customer strategies and account details are not shown on public pages.</p>
         </div>
       </details>
 
       <details class="faq-item">
-        <summary>Which brokers and markets are supported?</summary>
+        <summary>How does Stratexa handle SEBI/static-IP requirements and risk disclosure?</summary>
         <div class="faq-content">
-          <p>We support <strong>any broker with an accessible REST or WebSocket API</strong>. This includes Indian Market Equities, Futures &amp; Options, and Exchange-Traded Currency Derivatives (Zerodha, Dhan, Angel One, Upstox, Shoonya), Cryptocurrency (Delta Exchange, Binance, Bybit), and Global Multi-Asset accounts via Interactive Brokers.</p>
+          <p>Managed deployments use a dedicated static IP for broker API whitelisting where required, and execution engines include rate-limit protection and reconnection/alert handling. Broker/exchange/SEBI rules, API permissions and margin requirements still apply to your account and can change.</p><p>Stratexa provides quantitative software engineering, backtesting infrastructure and execution-automation tools only. We are <strong>not a SEBI-registered investment advisor or research analyst</strong>, do not provide investment advice, trading signals or profit guarantees, and historical/backtest/live records do not guarantee future returns. Trading involves market risk, including possible loss of capital.</p>
         </div>
       </details>
 
       <details class="faq-item">
-        <summary>How does Stratexa comply with SEBI's Algorithmic Trading regulations (Static IP &amp; Rate Limits)?</summary>
+        <summary>Are prices inclusive of GST? Will I get a GST invoice?</summary>
         <div class="faq-content">
-          <p>We take regulatory compliance and account safety seriously. Under SEBI and exchange mandates (including circulars on retail algorithmic trading):</p>
-          <ul>
-            <li><strong>Dedicated Static IPv4:</strong> Every client bot hosted on our dedicated server infrastructure is allocated a fixed, dedicated static IPv4 address, which is whitelisted directly in your broker's API console for seamless regulatory compliance.</li>
-            <li><strong>Order Rate-Limit Protection:</strong> Our Python execution engines implement hardcoded rate clamps keeping order request bursts safely below exchange thresholds (&lt;10 orders/sec) to prevent broker API bans.</li>
-            <li><strong>100% White-Box Client Isolation:</strong> All API keys, tokens, and TOTP secrets are encrypted and isolated within dedicated, sandboxed execution environments. Stratexa never stores or pools client credentials in central databases.</li>
-          </ul>
-        </div>
-      </details>
-
-      <details class="faq-item">
-        <summary>Do you host the bot, or do I run it on my own machine?</summary>
-        <div class="faq-content">
-          <p>We provide <strong>fully managed hosting on our high-availability dedicated trading servers</strong> via our Pro Care Plan (&#8377;1,499/month, included in your &#8377;7,498 first-month deployment package). This guarantees 24x7 execution, automated watchdog error restarts, dedicated static IP whitelisting, and zero dependency on your home computer or Wi-Fi.</p>
-          <p>Alternatively, because you receive 100% full Python source code ownership, you are completely free to run the bot locally on your personal PC or laptop without any hosting subscription.</p>
-        </div>
-      </details>
-
-      <details class="faq-item">
-        <summary>Do you guarantee profits from automated strategies?</summary>
-        <div class="faq-content">
-          <p>No. Stratexa is a software development and technology agency. We write execution systems according to your exact rules. We do not provide financial advice, trading signals, or guarantee strategy performance.</p>
-        </div>
-      </details>
-
-
-      <details class="faq-item">
-        <summary>What are Pre-Defined Strategies? Are they ready-made bots?</summary>
-        <div class="faq-content">
-          <p>Yes — and no. Pre-defined strategies are production-coded Python automation templates that we've built, tested, and deployed on live accounts. They are <strong>not generic "signal services" or trading tips</strong>. Each strategy is a complete, broker-connected Python program that runs autonomously on a cloud server and executes trades in your own broker account based on the defined logic. You receive the full source code, which you own permanently.</p>
-        </div>
-      </details>
-
-      <details class="faq-item">
-        <summary>How does Strategy Setup pricing work for Pre-Built vs Custom Strategies?</summary>
-        <div class="faq-content">
-          <p>For <strong>Pre-Built Library Strategies</strong> (Supertrend, 9:20 Straddle, ADX, ORB, Server-Side SL), the setup fee is a <strong>flat &#8377;5,000 one-time fee</strong> because the underlying Python template logic is already standardized and battle-tested.</p>
-          <p>For <strong>Custom Strategy Automation (Bring Your Own Strategy)</strong>, pricing is milestone-based and <strong>starts from &#8377;5,000</strong> based on technical complexity:
-            <br>&bull; <strong>Simple (&#8377;5,000)</strong>: Single-indicator trigger or TradingView webhook alert.
-            <br>&bull; <strong>Medium (&#8377;8,000 &ndash; &#8377;10,000)</strong>: Multi-indicator rules, dynamic trailing SL, multi-timeframe filters, Telegram alerts.
-            <br>&bull; <strong>Advanced (&#8377;12,000 &ndash; &#8377;15,000+)</strong>: Multi-leg options execution, dynamic Greek adjustments, multi-account order mirroring.
-          </p>
-          <p>We review your rules and provide a transparent, fixed-scope quote during your free 30-minute consultation. You always receive <strong>100% source code ownership</strong> with zero profit share.</p>
-        </div>
-      </details>
-
-      <details class="faq-item">
-        <summary>What does the ₹999 Onboarding &amp; Deployment fee cover?</summary>
-        <div class="faq-content">
-          <p>The ₹999 one-time onboarding fee covers the complete technical go-live process: securely configuring and encrypting your broker API credentials on our dedicated trading server, setting up background execution watchdogs, setting up your Telegram notification alerts, running live paper trades to verify everything works, and a final sign-off verification before real capital is used. Think of it as your first-time launch service.</p>
-        </div>
-      </details>
-
-      <details class="faq-item">
-        <summary>Can I pause or cancel the ₹1,499/month Pro Care plan?</summary>
-        <div class="faq-content">
-          <p>Absolutely. The Pro Care Plan has <strong>zero lock-in and zero cancellation fees</strong>. You can pause or cancel at any time by messaging us on WhatsApp. If you cancel, your strategy code remains yours — we simply stop the hosting and monitoring services. You can re-subscribe anytime if you want managed hosting again.</p>
-        </div>
-      </details>
-
-      <details class="faq-item">
-        <summary>Can I run the strategy on my own PC without the Pro Care Plan?</summary>
-        <div class="faq-content">
-          <p>Yes, absolutely. Because you receive 100% open Python source code, you can execute the bot directly on your personal computer or laptop with zero monthly fees.</p>
-          <p>However, running locally requires keeping your machine powered on, preventing laptop sleep mode, maintaining stable broadband, and manually restarting after system updates. Most traders choose our <strong>Managed Dedicated Server (Pro Care Plan at &#8377;1,499/mo)</strong> because it provides uninterrupted 24x7 execution on cloud infrastructure with static IP broker whitelisting, automatic error recovery, and instant Telegram trade alerts without keeping your PC running.</p>
+          <p>Published prices exclude broker charges, trading capital and taxes/GST if applicable. <strong>GST invoicing is not ready yet, so we do not promise a GST invoice.</strong> Please confirm the tax/invoice position with us before paying if that is important for your records.</p>
         </div>
       </details>
 
       <details class="faq-item">
         <summary>How do you handle API disconnections and rate limits?</summary>
         <div class="faq-content">
-          <p>Our custom Python engines are engineered with built-in auto-reconnection algorithms, rate-limiting clamps, and error notifications via Slack or Telegram to ensure resilient, round-the-clock trading execution.</p>
+          <p>Execution engines are built with reconnection handling, order-rate clamps and error notifications so issues are surfaced quickly. No software can remove broker, exchange, internet or market risk completely, so keep alerts on, maintain margin buffer, and verify positions in your broker account if anything looks unusual.</p>
         </div>
       </details>
+
     </div>
   </main>
   <footer class="footer">
@@ -346,7 +403,7 @@
             <path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
             <path d="M25 45V75H55" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span class="footer-brand-name">STRATEXA.IN</span>
+          <span class="footer-logo-text"><span class="footer-brand-name">STRATEXA.IN</span><span class="footer-brand-tagline">AUTOMATE. EXECUTE. ELEVATE.</span></span>
         </div>
         <p class="footer-description">We build secure, low-latency, automated execution software for retail and institutional traders globally. Transform your trading rules into standard Python-driven machines.</p>
       </div>
@@ -393,6 +450,6 @@
   </a>
 
   <script type="module" src="/src/main.js"></script>
-    <script defer src="/space-redesign.js?v=20261229a"></script>
+    <script defer src="/space-redesign.js?v=20261229c"></script>
   </body>
 </html>

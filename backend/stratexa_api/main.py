@@ -443,9 +443,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         current_ym = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m")
         rows = strat.get("monthly_returns") or []
         visible = rows if entitled else [r for r in rows if r.get("ym") == current_ym]
+        locked_yms = [] if entitled else sorted(r["ym"] for r in rows if r.get("ym") and r["ym"] != current_ym)
         return {"strategy_id": strat["id"], "code": strat.get("code"), "entitled": entitled,
                 "current_month": current_ym, "monthly_returns": visible,
-                "locked_months": 0 if entitled else max(0, len(rows)-len(visible))}
+                "locked_months": locked_yms, "locked_months_count": len(locked_yms),
+                "monthly_years": sorted({r["ym"][:4] for r in rows if r.get("ym")})}
     @app.get("/reports/{strategy_id}")
     def full_report(strategy_id: str, request: Request):
         row = current_customer(request)
