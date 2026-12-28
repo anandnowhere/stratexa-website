@@ -40,7 +40,8 @@
     .fine{color:var(--mut);font-size:.82rem;line-height:1.6;margin-top:16px}.hidden{display:none!important}
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
-</head>
+    <link rel="stylesheet" href="/space-redesign.css" />
+  </head>
 <body>
 <div class="wrap">
   <header>
@@ -138,5 +139,6 @@
   window.addEventListener("load",async()=>{initGoogle();try{await loadDashboard()}catch{}});
 })();
 </script>
-</body>
+    <script defer src="/space-redesign.js"></script>
+  </body>
 </html>
