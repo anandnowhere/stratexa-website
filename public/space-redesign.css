@@ -763,3 +763,50 @@ body.sx-livebar-collapsed .sx-livebar-inner{opacity:.25}
 .sx-risk-note{box-sizing:border-box;width:100%;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--sx-border);font-size:12.5px;line-height:1.6;color:var(--sx-dim);text-align:left}
 .sx-risk-note+.sx-risk-note{margin-top:8px;padding-top:0;border-top:0}
 @media(max-width:640px){.sx-risk-grid{grid-template-columns:minmax(0,1fr)}.sx-risk-detail{padding:16px}}
+
+/* Broker logo tiles: consistent neutral tile, actual brand marks, no partnership implication */
+.sx-broker-logo{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;background:#fff;border:1px solid var(--sx-border);border-radius:9px;overflow:hidden}
+.sx-broker-logo img{width:28px;height:28px;object-fit:contain;display:block}
+.sx-broker-chip{gap:9px}
+@media(max-width:720px){.sx-broker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-broker-chip{padding:10px}.sx-broker-chip strong{font-size:.86rem}.sx-broker-rank{display:none}}
+@media(max-width:420px){.sx-broker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-broker-chip small{display:none}}
+/* Native select dropdowns: readable options in both themes (legacy option was white-on-cream in light) */
+:root{color-scheme:dark}
+:root[data-theme="light"]{color-scheme:light}
+select{color-scheme:inherit}
+select option,select optgroup{background-color:#182338;color:#e8eef7}
+select optgroup{font-weight:700;color:#8fd8bd}
+select option:checked{background-color:#14532d;color:#ffffff}
+select option:hover,select option:focus{background-color:#1e2b42;color:#ffffff}
+select option:disabled{color:#7c8aa0}
+:root[data-theme="light"] select option,:root[data-theme="light"] select optgroup{background-color:#ffffff;color:#0f172a}
+:root[data-theme="light"] select optgroup{color:#047857;background-color:#f8f6f0}
+:root[data-theme="light"] select option:checked{background-color:#059669;color:#ffffff}
+:root[data-theme="light"] select option:hover,:root[data-theme="light"] select option:focus{background-color:#ecfdf5;color:#0f172a}
+:root[data-theme="light"] select option:disabled{color:#94a3b8}
+:root[data-theme="light"] input,:root[data-theme="light"] select,:root[data-theme="light"] textarea{background-color:#ffffff!important;color:#0f172a!important}
+
+/* Homepage brokers wrapper was legacy flex strip: full-width block grid */
+.broker-strip-wrapper{display:block!important;width:100%;box-sizing:border-box}
+.broker-strip-wrapper .sx-broker-grid{width:100%}
+/* Footer logo lockup matching header, theme-aware */
+.footer-logo{display:flex!important;align-items:center;gap:12px}
+.footer-logo-svg{width:52px!important;height:52px!important;flex:0 0 52px;padding:10px;box-sizing:border-box;border:1px solid var(--sx-border);border-radius:13px;background:var(--sx-surface)}
+.footer-logo-svg path:last-child{stroke:var(--sx-text)}
+.footer-logo-text{display:flex;flex-direction:column;gap:2px;line-height:1.1}
+.footer-brand-name{color:var(--sx-text)!important;font-size:24px!important}
+.footer-brand-tagline{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:8.5px;font-weight:700;letter-spacing:.19em;color:var(--sx-accent)}
+.sx-broker-grid{grid-template-columns:repeat(auto-fill,minmax(248px,1fr))}
+.sx-broker-chip strong{flex:1 1 auto;overflow-wrap:break-word}
+.sx-broker-chip small{flex:0 0 auto}
+@media(max-width:720px){.sx-broker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sx-broker-chip{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;column-gap:9px;row-gap:2px}
+.sx-broker-rank{grid-row:1/3}.sx-broker-logo{grid-row:1/3}
+.sx-broker-chip strong{overflow-wrap:normal;word-break:normal}
+.sx-broker-chip small{grid-column:3}
+@media(max-width:720px){.sx-broker-chip{grid-template-columns:auto minmax(0,1fr)}.sx-broker-chip small{grid-column:2;display:block}}
+
+/* Deploy + risk: fully visible by normal page scroll, no sticky clipping/internal scroll */
+#deploy{position:static!important;max-height:none!important;overflow:visible!important}
+.lower>#sxRiskDetail{grid-column:1/-1;margin-top:0;width:100%;box-sizing:border-box}
+@media(max-width:720px){body{padding-bottom:92px}.lower>#sxRiskDetail{margin-bottom:24px}}

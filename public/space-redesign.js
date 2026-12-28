@@ -3,6 +3,7 @@
  const path=location.pathname.replace(/\/$/,'')||'/';
  const theme=new URLSearchParams(location.search).get('theme')||localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
  document.documentElement.dataset.theme=theme;
+ document.querySelectorAll('img[data-logo]').forEach(img=>{const src=(window.SX_BROKER_LOGOS||{})[img.dataset.logo];if(src)img.src=src;});
  const navItems=[['Home','/'],['Strategies','/portal.html'],['Pricing','/pricing.html'],['Insights','/blogs.html'],['About','/about.html'],['FAQ','/faq.html'],['Customer Login','/login.html']];
  document.querySelectorAll('.nav-menu').forEach(menu=>{
    menu.innerHTML=navItems.map(([label,href])=>{
@@ -150,7 +151,7 @@
      const cfg=document.getElementById('deploy');
      if(cfg){const box=document.createElement('div');box.className='sx-risk sx-risk-detail';box.id='sxRiskDetail';
        box.innerHTML='<h3 class="sx-risk-title">Before you subscribe</h3><div id="sxRiskVals">Loading risk summary…</div>';
-       cfg.appendChild(box);}
+       (cfg.parentElement||cfg).appendChild(box);}
    }
  // Homepage: Space-fidelity LiveBar, hero and Strategy marketplace panel.
  if(path==='/'){
@@ -357,27 +358,25 @@
      const brokers=+$('sxEstBrokers').value||1,extraBroker=brokers>1?(brokers-1)*2000:0;
      const hosting=$('sxEstHosting').value;
      const onboarding=hosting==='local'?0:999;
-     const vps=(kind==='marketplace'&&hosting==='managed')?1500:0;
      const care=hosting==='managed'?1499:0;
-     const monthly=license+vps+care;
-     const first=setup+license+onboarding+vps+care+extraBroker;
+     const monthly=license+care;
+     const first=setup+license+onboarding+care+extraBroker;
      $('sxEstFirst').textContent=money(first);
      $('sxEstMonthly').textContent=money(monthly);
      const lines=[];
      if(setup)lines.push([kind==='byos'?'Custom strategy setup (from)':'Pre-built setup',money(setup)+' one-time']);
      if(license)lines.push(['Marketplace license',money(license)+'/month']);
      if(onboarding)lines.push(['Onboarding',money(onboarding)+' one-time']);
-     if(vps)lines.push(['VPS + static IP slot',money(vps)+'/month']);
-     if(care)lines.push(['Pro Care (managed hosting & monitoring)',money(care)+'/month']);
+     if(care)lines.push(['Pro Care — VPS, static IP & server maintenance included',money(care)+'/month']);
      if(extraBroker)lines.push(['Extra broker accounts',money(extraBroker)+' one-time']);
      if(!lines.length)lines.push(['Local run','₹0']);
      $('sxEstBreakdown').innerHTML=lines.map(([a,b])=>`<li><span>${a}</span><strong>${b}</strong></li>`).join('');
      $('sxEstKind').textContent=kind==='marketplace'?'Live Marketplace · monthly license · no code ownership (licensed strategy)':
        kind==='byos'?'Bring Your Own Strategy · custom build · 100% code ownership · final quote after consultation':
        'Pre-built template · one-time setup · 100% code ownership';
-     $('sxEstHostingHint').textContent=hosting==='managed'?(kind==='marketplace'?'Onboarding ₹999 + VPS/static IP ₹1,500/mo + Pro Care ₹1,499/mo':'Onboarding ₹999 + Pro Care ₹1,499/mo (managed server included)'):
-       hosting==='assisted'?'Onboarding ₹999 one-time · no monthly care':'Free · you run the source code yourself';
-     $('sxEstNote').textContent='Published prices only. Broker charges, taxes/GST (if applicable) and trading capital excluded; capital & margin confirmed before subscription.';
+     $('sxEstHostingHint').textContent=hosting==='managed'?'Onboarding ₹999 one-time + Pro Care ₹1,499/mo — VPS, static IP & server maintenance included, no separate VPS/static IP charge':
+       hosting==='assisted'?'Onboarding ₹999 one-time · no monthly Pro Care':'Free · you run the source code yourself';
+     $('sxEstNote').textContent=(kind==='marketplace'?'First month = strategy subscription + ₹999 onboarding (one-time) + ₹1,499 Pro Care. Recurring = subscription + ₹1,499 Pro Care. ':'First month = one-time setup + ₹999 onboarding (charged once) + ₹1,499 Pro Care. Recurring = ₹1,499 Pro Care only. ')+'Published prices only; broker charges, taxes/GST (if applicable) and trading capital excluded.';
      const spec=`Hi Stratexa, I estimated my deployment cost:\n• Strategy: ${opt.textContent.trim()}\n• Market: ${$('sxEstMarketSel').value}\n• Brokers: ${brokers}\n• Hosting: ${$('sxEstHosting').selectedOptions[0].textContent.trim()}\n• First month: ${money(first)} · Then ${money(monthly)}/month\nI'd like to discuss and get started!`;
      $('sxEstWa').href='https://wa.me/919150087233?text='+encodeURIComponent(spec);
      $('sxEstConsult').dataset.prefill=`[Spec Estimate] ${opt.value} | First month ${money(first)}, then ${money(monthly)}/month.`;
@@ -403,14 +402,14 @@
      sec.innerHTML=`<div class="container"><span class="sx-kicker">Three ways to run a strategy</span><h2>Pick your scenario</h2>
      <p class="sx-scenario-sub">Published prices only. Broker charges, taxes/GST (if applicable) and trading capital are excluded everywhere; capital &amp; margin are confirmed before subscription.</p>
      <div class="sx-scenario-grid">
-     ${card('Monthly license','Marketplace subscription','₹4,997','from ₹3,999/mo',
-       ['Strategy license <b>₹1,000–₹2,500/mo</b> (per strategy)','Onboarding <b>₹999</b> one-time','VPS + static IP slot <b>₹1,500/mo</b>','Pro Care <b>₹1,499/mo</b>','Licensed strategy — <b>no code ownership</b>','Included: live dashboard, square-off control, ₹99 history unlock credited per portal terms','Excluded: broker charges, capital, taxes/GST if applicable'],
+     ${card('Monthly license','Marketplace subscription','₹3,498','from ₹2,499/mo',
+       ['Strategy subscription <b>₹1,000–₹2,500/mo</b> (per strategy)','Onboarding <b>₹999</b> one-time','Pro Care <b>₹1,499/mo</b> — VPS, static IP &amp; server maintenance included','<b>No separate VPS/static IP charge</b>','First month = subscription + ₹999 + ₹1,499 · Recurring = subscription + ₹1,499','Licensed strategy — <b>no code ownership</b>','Included: live dashboard, square-off control, ₹99 history unlock credited per portal terms','Excluded: broker charges, capital, taxes/GST if applicable'],
        'Browse Live Marketplace →','/portal.html')}
      ${card('One-time setup','Pre-built template','₹7,498','₹1,499/mo',
-       ['Template setup <b>₹5,000</b> flat, one-time','Onboarding <b>₹999</b> one-time','Managed server + Pro Care <b>₹1,499/mo</b> (cancel anytime)','No monthly license','<b>100% code ownership</b> · mutual NDA','Included: backtest validation, broker API setup, paper test','Excluded: broker charges, capital, taxes/GST if applicable'],
+       ['Template setup <b>₹5,000</b> flat, one-time','Onboarding <b>₹999</b> one-time','Pro Care <b>₹1,499/mo</b> — VPS, static IP &amp; server maintenance included (cancel anytime)','No monthly license · recurring is Pro Care only','<b>100% code ownership</b> · mutual NDA','Included: backtest validation, broker API setup, paper test','Excluded: broker charges, capital, taxes/GST if applicable'],
        'See Pre-built & Custom →','/strategies.html')}
      ${card('Bring your own','Custom strategy','from ₹7,498','₹1,499/mo',
-       ['Custom build <b>from ₹5,000</b> (Simple) · Medium ₹8,000–₹10,000 · Advanced ₹12,000–₹15,000+','Onboarding <b>₹999</b> one-time','Managed server + Pro Care <b>₹1,499/mo</b> (cancel anytime)','Extra broker accounts +₹2,000 each, one-time','<b>100% code ownership</b> · mutual NDA · zero profit share','Included: fixed-milestone quote before code, paper test, deployment','Excluded: broker charges, capital, taxes/GST if applicable'],
+       ['Custom build <b>from ₹5,000</b> (Simple) · Medium ₹8,000–₹10,000 · Advanced ₹12,000–₹15,000+','Onboarding <b>₹999</b> one-time','Pro Care <b>₹1,499/mo</b> — VPS, static IP &amp; server maintenance included (cancel anytime)','Extra broker accounts +₹2,000 each, one-time','<b>100% code ownership</b> · mutual NDA · zero profit share','Included: fixed-milestone quote before code, paper test, deployment','Excluded: broker charges, capital, taxes/GST if applicable'],
        'Book Free Consultation →','/#consultation')}
      </div></div>`;
      const hero=main.querySelector('.pricing-hero');
@@ -418,15 +417,15 @@
    }
  }
  /* Brokers & platforms (popularity order, approx. NSE active clients) */
- const BROKERS=[['Groww','API available'],['Angel One','API available'],['Zerodha','API available'],['ICICI Direct','API available'],['Upstox','API available'],['Kotak Neo','API available'],['HDFC Sky','API available'],['Dhan','API available'],['SBI Securities','On request'],['Motilal Oswal','API available'],['Sharekhan','On request'],['IIFL Securities','API available'],['5paisa','API available'],['Paytm Money','API available'],['Axis Direct','On request'],['Geojit','On request'],['Fyers','API available'],['Alice Blue','API available'],['Shoonya by Finvasia','API available'],['SMC','On request'],['Anand Rathi','On request'],['Choice','API available'],['Zebu','On request'],['Tradejini','On request'],['Firstock','API available'],['Flattrade','API available'],['mStock','On request'],['Rupeezy','On request'],['Jainam','On request']];
- if(location.pathname==='/'||location.pathname.endsWith('strategies.html')){
+ const BROKERS=[['Groww','groww','API available'],['Angel One','angel-one','API available'],['Zerodha','zerodha','API available'],['ICICI Direct','icici-direct','API available'],['Upstox','upstox','API available'],['Kotak Neo','kotak-neo','API available'],['HDFC Sky','hdfc-sky','API available'],['Dhan','dhan','API available'],['SBI Securities','sbi-securities','On request'],['Motilal Oswal','motilal-oswal','API available'],['Sharekhan','sharekhan','On request'],['IIFL Securities','iifl-securities','API available'],['5paisa','5paisa','API available'],['Paytm Money','paytm-money','API available'],['Axis Direct','axis-direct','On request'],['Geojit','geojit','On request'],['Fyers','fyers','API available'],['Alice Blue','alice-blue','API available'],['Shoonya by Finvasia','shoonya','API available'],['SMC','smc','On request'],['Anand Rathi','anand-rathi','On request'],['Choice','choice','API available'],['Zebu','zebu','On request'],['Tradejini','tradejini','On request'],['Firstock','firstock','API available'],['Flattrade','flattrade','API available'],['mStock','mstock','On request'],['Rupeezy','rupeezy','On request'],['Jainam','jainam','On request']];
+ if(location.pathname.endsWith('strategies.html')){
    const main=document.querySelector('main');
    if(main&&!document.getElementById('sxBrokers')){
      const sec=document.createElement('section');sec.id='sxBrokers';sec.className='sx-brokers';
      sec.innerHTML=`<div class="container"><span class="sx-kicker">Supported brokers &amp; platforms</span>
      <h2>Connect your existing broker account</h2>
      <p class="sx-scenario-sub">Listed roughly by popularity (NSE active clients). Connect via broker API where available; API access, static IP and charges depend on broker. Broker names are shown for compatibility only — no official partnership or endorsement is claimed.</p>
-     <div class="sx-broker-grid">${BROKERS.map(([n,l],i)=>`<div class="sx-broker-chip"><span class="sx-broker-rank">${i+1}</span><strong>${n}</strong><small class="${l==='API available'?'sx-api-yes':'sx-api-req'}">${l}</small></div>`).join('')}</div>
+     <div class="sx-broker-grid">${BROKERS.map(([n,s,l],i)=>`<div class="sx-broker-chip"><span class="sx-broker-rank">${i+1}</span><span class="sx-broker-logo"><img src="${(window.SX_BROKER_LOGOS||{})[s]||''}" alt="${n} logo" width="28" height="28" loading="lazy"></span><strong>${n}</strong><small class="${l==='API available'?'sx-api-yes':'sx-api-req'}">${l}</small></div>`).join('')}</div>
      <p class="sx-est-note">Don’t see your broker? Ask on WhatsApp — if it offers an API or webhook, we can usually automate it.</p></div>`;
      const anchor=document.getElementById('roi-calculator')||document.getElementById('consultation');
      if(anchor)main.insertBefore(sec,anchor);else main.appendChild(sec);

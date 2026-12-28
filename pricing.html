@@ -114,8 +114,8 @@
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
-  <script defer src="/live-ticker.js?v=20261229a"></script>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229a" />
+  <script defer src="/live-ticker.js?v=20261229b"></script>
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229b" />
   </head>
 <body>
   <!-- Google Tag Manager (noscript) -->
@@ -247,6 +247,7 @@
           <div style="font-size: 2.5rem; font-weight: 800; color: #f59e0b; margin-bottom: 0.2rem; font-family: var(--font-heading);">&#8377;1,499</div>
           <span style="background: rgba(245,158,11,0.1); color: #f59e0b; border: 1px solid rgba(245,158,11,0.25); padding: 0.2rem 0.75rem; border-radius: 50px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; display: inline-block; margin-bottom: 1.25rem;">Per Month &middot; Cancel Anytime</span>
           <ul style="list-style:none; padding:0; color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 1.5rem; flex-grow:1;">
+            <li style="margin-bottom:0.55rem; display:flex; align-items:flex-start; gap:8px;"><i class="fa-solid fa-check" style="color:#f59e0b; margin-top:2px; flex-shrink:0;"></i> <strong>VPS, static IP &amp; server maintenance included</strong> — no separate VPS/static IP charge</li>
             <li style="margin-bottom:0.55rem; display:flex; align-items:flex-start; gap:8px;"><i class="fa-solid fa-check" style="color:#f59e0b; margin-top:2px; flex-shrink:0;"></i> High-speed dedicated server hosting &amp; continuous execution</li>
             <li style="margin-bottom:0.55rem; display:flex; align-items:flex-start; gap:8px;"><i class="fa-solid fa-check" style="color:#f59e0b; margin-top:2px; flex-shrink:0;"></i> 24x7 bot execution monitoring</li>
             <li style="margin-bottom:0.55rem; display:flex; align-items:flex-start; gap:8px;"><i class="fa-solid fa-check" style="color:#f59e0b; margin-top:2px; flex-shrink:0;"></i> Auto-restarts &amp; error recovery</li>
@@ -266,10 +267,10 @@
       <div style="max-width: 860px; margin: 0 auto 2.5rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem 2rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;">
         <div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.6;">
           <strong style="color: var(--text-primary); font-size: 1rem;">Example Total to Go Live:</strong><br>
-          &#8377;5,000 (Strategy Setup) + &#8377;999 (Onboarding) + &#8377;1,499 (Month 1 Pro Care) = <strong style="color: var(--accent-green-bright); font-size: 1.1rem;">&#8377;7,498</strong>
+          Pre-built/Custom: &#8377;5,000 (one-time Setup) + &#8377;999 (Onboarding, charged once) + &#8377;1,499 (Month 1 Pro Care) = <strong style="color: var(--accent-green-bright); font-size: 1.1rem;">&#8377;7,498</strong><br>Marketplace: subscription + &#8377;999 onboarding + &#8377;1,499 Pro Care first month; then subscription + &#8377;1,499/mo
         </div>
         <div style="font-size: 0.82rem; color: var(--text-muted); max-width: 380px;">
-          <i class="fa-solid fa-circle-info" style="margin-right:4px; color: var(--accent-green);"></i> Includes full Month 1 Pro Care (&#8377;1,499) for managed server hosting &amp; monitoring. Custom projects quoted upfront based on technical complexity.
+          <i class="fa-solid fa-circle-info" style="margin-right:4px; color: var(--accent-green);"></i> Pro Care (&#8377;1,499/mo) includes VPS, static IP &amp; server maintenance — there is no separate VPS/static IP charge. Custom projects quoted upfront based on technical complexity.
         </div>
       </div>
 
@@ -346,7 +347,6 @@
           <div class="pm-pill"><i class="fa-solid fa-qrcode"></i> Instant UPI (GPay / PhonePe / Paytm / BHIM)</div>
           <div class="pm-pill"><i class="fa-solid fa-credit-card"></i> Razorpay Payment Gateway</div>
           <div class="pm-pill"><i class="fa-solid fa-building-columns"></i> NetBanking &amp; NEFT/IMPS</div>
-          <div class="pm-pill"><i class="fa-solid fa-receipt"></i> GST Invoice Provided</div>
         </div>
         <div class="upi-assurances">
           <span><i class="fa-solid fa-check-double" style="color: var(--accent-green);"></i> 50% Upfront / 50% Post-Testing Delivery</span>
@@ -434,7 +434,7 @@
                 <i class="fa-solid fa-server" title="Choose server hosting or local execution"></i>
               </label>
               <select id="calc-hosting" class="calc-select">
-                <option value="2498" selected>Stratexa Managed Dedicated Server Hosting (+&#8377;2,498 &middot; Onboarding &#8377;999 + Month 1 Care &#8377;1,499 &middot; Recommended)</option>
+                <option value="2498" selected>Stratexa Managed Server (+&#8377;2,498 &middot; Onboarding &#8377;999 one-time + Month 1 Pro Care &#8377;1,499 incl. VPS/static IP &middot; Recommended)</option>
                 <option value="999">Assisted Setup on Personal PC / Self-Hosted (+&#8377;999 Onboarding &middot; No Monthly Care)</option>
                 <option value="0">Run Locally on Personal PC / Laptop (Free &middot; You run the source code)</option>
               </select>
@@ -448,7 +448,7 @@
               <div class="result-cost-val" id="calc-cost-display">&#8377;7,498</div>
               <span class="badge" style="background: rgba(16, 185, 129, 0.1); color: var(--accent-green-bright); border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.72rem; margin-top: 6px; display: inline-block;">Strategy Setup + Onboarding + Month 1 Pro Care &middot; 100% Code Ownership</span>
               <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 8px;">
-                <i class="fa-solid fa-shield-halved" style="color: #f59e0b; margin-right: 4px;"></i> Pro Care: &#8377;1,499/mo after Month 1 (Cancel anytime)
+                <i class="fa-solid fa-shield-halved" style="color: #f59e0b; margin-right: 4px;"></i> Then Pro Care &#8377;1,499/mo — VPS, static IP &amp; maintenance included (cancel anytime)
               </div>
             </div>
 
@@ -486,7 +486,7 @@
             <path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
             <path d="M25 45V75H55" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span class="footer-brand-name">STRATEXA.IN</span>
+          <span class="footer-logo-text"><span class="footer-brand-name">STRATEXA.IN</span><span class="footer-brand-tagline">AUTOMATE. EXECUTE. ELEVATE.</span></span>
         </div>
         <p class="footer-description">We build secure, low-latency, automated execution software for retail and institutional traders globally. Transform your trading rules into standard Python-driven machines.</p>
       </div>
@@ -534,6 +534,6 @@
   </a>
 
   <script type="module" src="/src/main.js"></script>
-    <script defer src="/space-redesign.js?v=20261229a"></script>
+    <script defer src="/space-redesign.js?v=20261229b"></script>
   </body>
 </html>
