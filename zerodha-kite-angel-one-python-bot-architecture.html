@@ -184,7 +184,8 @@
     }
   </style>
   <script defer src="/live-ticker.js"></script>
-</head>
+    <link rel="stylesheet" href="/space-redesign.css" />
+  </head>
 <body>
   <header class="navbar" id="main-header">
     <div class="nav-container">
@@ -203,7 +204,7 @@
         <a href="/pricing.html" class="nav-link">Pricing</a>
         <a href="/faq.html" class="nav-link">FAQ</a>
         <a href="/about.html" class="nav-link">About</a>
-        <a href="/blogs.html" class="nav-link active">Blogs</a>
+        <a href="/blogs.html" class="nav-link active">Insights</a>
         <a href="/login.html" class="nav-link"><i class="fa-solid fa-desktop" style="margin-right: 4px;"></i> Customer Login</a>
         <a href="/#consultation" class="btn btn-primary btn-nav">Book Free Consultation</a>
       </nav>
@@ -225,7 +226,7 @@
       <div class="blog-header-container">
         <div class="breadcrumb-nav">
           <a href="/"><i class="fa-solid fa-house"></i> Home</a> <span>&gt;</span>
-          <a href="/blogs.html">Blogs</a> <span>&gt;</span>
+          <a href="/blogs.html">Insights</a> <span>&gt;</span>
           <span style="color: #cbd5e1;">Broker & API Guides</span>
         </div>
         <h1 style="font-family: 'Outfit', sans-serif; font-size: clamp(2rem, 3.8vw, 2.75rem); font-weight: 800; line-height: 1.25; margin-bottom: 0.75rem;">
@@ -350,7 +351,7 @@ def on_connect(ws, response):
       <div class="footer-links">
         <a href="/#services">Solutions</a>
         <a href="/strategies.html">Strategies</a>
-        <a href="/blogs.html">Blogs</a>
+        <a href="/blogs.html">Insights</a>
       </div>
     </div>
   </footer>
@@ -508,5 +509,6 @@ def on_connect(ws, response):
     });
   </script>
   <script type="module" src="/src/main.js"></script>
-</body>
+    <script defer src="/space-redesign.js"></script>
+  </body>
 </html>
