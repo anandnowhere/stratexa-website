@@ -63,18 +63,12 @@ function initNavbar() {
   const themeToggleBtn = document.querySelector('#theme-toggle-btn');
   
   // Load and apply saved theme
-  const currentTheme = localStorage.getItem('theme') || document.documentElement.getAttribute('data-theme') || 'dark';
+  const currentTheme = new URLSearchParams(location.search).get('theme') || localStorage.getItem('theme') || document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   document.documentElement.setAttribute('data-theme', currentTheme);
   updateThemeIcon(currentTheme);
 
-  if (themeToggleBtn) {
-    themeToggleBtn.addEventListener('click', () => {
-      const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', theme);
-      localStorage.setItem('theme', theme);
-      updateThemeIcon(theme);
-    });
-  }
+  // Click handling lives solely in space-redesign.js. Binding here too made
+  // one click toggle twice (light->dark->light), so the button looked broken.
 
   function updateThemeIcon(theme) {
     if (!themeToggleBtn) return;

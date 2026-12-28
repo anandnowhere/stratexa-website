@@ -64,12 +64,12 @@
   <!-- Inline Theme Script to prevent theme flash -->
   <script>
     (function() {
-      const theme = localStorage.getItem('theme') || 'dark';
+      const theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
-  <script defer src="/live-ticker.js"></script>
-    <link rel="stylesheet" href="/space-redesign.css" />
+  <script defer src="/live-ticker.js?v=20261228f"></script>
+    <link rel="stylesheet" href="/space-redesign.css?v=20261228f" />
   </head>
 <body>
   <!-- Google Tag Manager (noscript) -->
@@ -173,6 +173,6 @@
   </a>
 
   <script type="module" src="/src/main.js"></script>
-    <script defer src="/space-redesign.js"></script>
+    <script defer src="/space-redesign.js?v=20261228f"></script>
   </body>
 </html>
