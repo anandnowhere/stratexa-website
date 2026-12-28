@@ -171,3 +171,53 @@ body:has(#authView) main.grid{width:100%!important;max-width:none!important;marg
  .hero-content>*{max-width:100%!important;box-sizing:border-box!important}
  .hero-subtitle,.hero-quote{margin-left:0!important;margin-right:0!important}
 }
+
+/* Spacing professionalism polish (2026-12-28 audit):
+   one consistent rhythm, no double padding, no duplicate switches. */
+main{padding-top:121px!important}
+section{padding-top:48px!important;padding-bottom:48px!important}
+.hero-section{min-height:0!important;padding-top:40px!important;padding-bottom:48px!important;align-items:flex-start!important}
+.strategies-hero,.pricing-hero,.blogs-hero,.about-hero,.faq-hero{padding-top:40px!important;padding-bottom:36px!important}
+.sx-livebar{margin-top:16px!important}
+.sx-livebar+.hero-section{padding-top:32px!important}
+.section-header{margin-bottom:32px!important}
+body:has(.sx-hub-switch) .hub-switch{display:none!important}
+.sx-hub-switch{margin-top:20px!important;margin-bottom:20px!important}
+.sx-hub-card{padding:18px 20px!important}
+.mp-wrap,.detail-wrap{padding-top:20px!important;padding-bottom:40px!important;gap:16px!important}
+.mp-toolbar{margin:0!important}
+.pricing-steps{width:100%!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr)!important;gap:18px!important;justify-content:stretch!important}
+.pricing-step-card{width:100%!important;max-width:none!important;min-height:0!important}
+.faq-container{width:min(960px,calc(100% - 32px))!important;max-width:960px!important;margin:32px auto 48px!important;padding:0!important}
+.footer{padding-top:48px!important}
+.footer-content{padding-bottom:36px!important;gap:32px!important}
+.footer-bottom{padding:20px 0!important}
+.footer-bottom-container{padding-left:var(--sx-gutter)!important;padding-right:var(--sx-gutter)!important;box-sizing:border-box!important;width:100%!important;max-width:none!important}
+/* Login: compact top, no dead band under ticker/header */
+body:has(#authView) .wrap{padding-top:64px!important;padding-bottom:40px!important}
+body:has(#authView) header{margin-bottom:28px!important}
+body:has(#authView) main.grid{padding-top:0!important;padding-bottom:0!important}
+body:has(#authView) main.grid>section{padding-top:0!important;padding-bottom:0!important}
+#dashView{margin-top:20px!important;margin-bottom:40px!important}
+#dashView section{padding-top:22px!important;padding-bottom:22px!important}
+/* Insights: injected filters duplicate legacy filter row */
+body:has(.sx-insight-filters) .blog-filters,body:has(.sx-insight-filters) .filter-bar{display:none!important}
+@media(max-width:1020px){.pricing-steps{grid-template-columns:minmax(0,1fr)!important}.pricing-step-card{max-width:640px!important;margin:0 auto!important}}
+@media(max-width:640px){
+ main{padding-top:121px!important}
+ section{padding-top:40px!important;padding-bottom:40px!important}
+ .hero-section{padding-top:28px!important;padding-bottom:40px!important}
+ .strategies-hero,.pricing-hero,.blogs-hero,.about-hero,.faq-hero{padding-top:32px!important;padding-bottom:28px!important}
+ .hero-container{width:100%!important;max-width:100%!important;margin:0!important;box-sizing:border-box!important}
+ .hero-section .container{width:100%!important;max-width:100%!important;margin:0!important;box-sizing:border-box!important}
+ .sx-hub-switch{margin-top:16px!important;margin-bottom:16px!important}
+ .footer{padding-top:40px!important}.footer-content{padding-bottom:28px!important}
+ body:has(#authView) .wrap{padding-top:56px!important}
+}
+/* Offset correction: ticker script adds body padding-top:32px; header ends at 121px */
+main{padding-top:89px!important}
+body:not(:has(.intro-inner))>.sx-hub-switch{margin-top:109px!important}
+body:not(:has(.intro-inner))>.sx-hub-switch+main{padding-top:0!important}
+section+div.container[style]{margin-bottom:0!important}
+body:has(#authView) .wrap{padding-top:24px!important}
+@media(max-width:640px){main{padding-top:89px!important}body:has(#authView) .wrap{padding-top:24px!important}}
