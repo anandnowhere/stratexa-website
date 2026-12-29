@@ -295,7 +295,7 @@ def main():
             key = f"{strat['code']} {sess['iso_date']}"
             if series:
                 sess["mtm_series"] = series
-                sess["mtm_source"] = "Reconstructed from Fyers historical prices"
+                sess["mtm_source"] = "Reconstructed from historical market prices"
                 report[key] = {"ok": True, **info}
             else:
                 sess.pop("mtm_series", None)

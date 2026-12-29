@@ -1495,7 +1495,7 @@
       } else if (latest && (feed = parseMtmSeries(latest)).length) {
         mode = "mtm";
         finalV = Number(latest.pnl || 0);
-        note = `Reconstructed from Fyers historical prices · minute MTM (realised + unrealised) · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
+        note = `Reconstructed from historical market prices · minute MTM (realised + unrealised) · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
       } else if (latest && (latest.positions || []).length) {
         mode = "legs";
         finalV = Number(latest.pnl || 0);
@@ -1551,7 +1551,7 @@
         body = `<text x="${(W / 2).toFixed(1)}" y="${(H / 2).toFixed(1)}" fill="${mC}" font-size="12" font-family="JetBrains Mono, monospace" text-anchor="middle">No recorded points to plot</text>`;
         xLabels = "";
       }
-      const aria = mode === "mtm" ? `Intraday MTM reconstructed from Fyers historical prices, ending ${fmtSigned(finalV, s.currency, 2)}`
+      const aria = mode === "mtm" ? `Intraday MTM reconstructed from historical market prices, ending ${fmtSigned(finalV, s.currency, 2)}`
         : mode === "legs" ? `Recorded leg-by-leg cumulative realised P&L, ending ${fmtSigned(finalV, s.currency, 2)}`
         : mode === "live" ? `Live recorded MTM points, currently ${fmtSigned(finalV, s.currency, 2)}`
         : "No recorded session points";
