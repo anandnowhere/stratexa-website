@@ -671,6 +671,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _today=datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d")
         if (snap.get("session_date") or "")>_today or snap.get("pnl_inr") is None:
             _daily=[x for x in (snap.get("daily_pnl") or []) if isinstance(x,dict) and x.get("date") and x["date"]<=_today and isinstance(x.get("pnl"),(int,float))]
+            _now=datetime.now(ZoneInfo("Asia/Kolkata"))
+            if _daily and max(x["date"] for x in _daily)<_today and _now.weekday()<5 and _now.hour*60+_now.minute>15*60+40 and snap.get("pnl_inr")==0:
+                _daily=_daily+[{"date":_today,"pnl":0.0}]
             if _daily:
                 _last=max(_daily,key=lambda x:x["date"])
                 snap={**snap,"session_date":_last["date"],"pnl_inr":_last["pnl"],
