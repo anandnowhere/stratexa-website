@@ -212,7 +212,10 @@
       const arrow = hasVal&&traded[s.id]!==false ? (valNum > 0 ? "▲" : (valNum < 0 ? "▼" : "•")) : "";
       const tag = "";
       const href = `/portal.html?strategy=${encodeURIComponent(s.id)}`;
-      return `<a class="sx-t-item" href="${href}" data-sx-strat="${s.id}" ${isPortal ? 'data-sx-local="1"' : ""}>` +
+      const undLabel={"NIFTY 50":"Nifty","BANKNIFTY":"BankNifty","SENSEX":"Sensex","BTCUSD":"BTC","NIFTY + SENSEX":"Nifty + Sensex"}[String(s.underlying||"").trim().toUpperCase()]||String(s.underlying||"").trim();
+      const nm=String(s.name||"").trim();
+      const sub=!nm?undLabel:!undLabel?nm:(nm.replace(/[^a-z]/gi,"").toLowerCase().includes(undLabel.replace(/[^a-z]/gi,"").toLowerCase())?nm:undLabel+" · "+nm);
+      return `<a class="sx-t-item" href="${href}" data-sx-strat="${s.id}" title="${s.code} — ${sub}" aria-label="${s.code}, ${sub}" ${isPortal ? 'data-sx-local="1"' : ""}>` +
              `<span class="sx-t-code">${s.code}</span>` +
              `<span class="${cls}">${arrow} ${valStr}</span>` +
              `<span class="sx-t-tag" aria-hidden="true"></span></a>`;
