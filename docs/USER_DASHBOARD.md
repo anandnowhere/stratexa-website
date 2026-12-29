@@ -131,3 +131,24 @@ detail tabs, responsive stacking (no mobile-app/bottom-nav shell).
   (₹7,498 first month for new customers, ₹1,499/month recurring).
 - Reports shows orders/provisioning, custom requests and payments with
   purpose labels. Backtests is also a full-width focus view.
+
+## Phone verification (purchase-only) + Stratexa Desk confirmation
+
+- Browsing public pages and viewing the dashboard are never blocked by phone
+  verification. The gate applies only to purchase actions: ₹99 history unlock,
+  marketplace subscribe and pre-built deploy checkout.
+- Customer flow: at checkout, enter WhatsApp number → website shows a 6-digit
+  code → customer sends that code from their own WhatsApp number to Stratexa
+  (+91 91500 87233). No OTP is sent by Stratexa. The customer page polls status
+  every few seconds and resumes checkout automatically after confirmation.
+  "Continue browsing — verify later" always returns to the dashboard.
+- Desk flow (owner only): sign in at www.stratexa.in/login.html with the owner
+  account (ADMIN_EMAILS / is_admin) → account menu (name, top right) →
+  "Desk verifications" → match the WhatsApp sender number and 6-digit code to
+  the pending row → enter code → Confirm (or Reject if number/code mismatch).
+  Every confirm/reject is audit-logged. API equivalents:
+  `GET /admin/phone-verifications`,
+  `POST /admin/phone-verifications/confirm {customer_id, code}`,
+  `POST /admin/phone-verifications/reject {customer_id, reason}`.
+- A verified account is never downgraded by re-submitting the form; changing
+  number requires an explicit change request.

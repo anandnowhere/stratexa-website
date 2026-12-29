@@ -16,7 +16,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-M3LCVRSQTK');</script>
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
-  <script defer src="/customer-auth.js?v=20261229mkt1"></script>
+  <script defer src="/customer-auth.js?v=20261229phonegate1"></script>
   <script defer src="/live-ticker.js?v=20261229top1"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -224,10 +224,10 @@
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
     <link rel="stylesheet" href="/space-redesign.css?v=20261229top1" />
-    <link rel="stylesheet" href="/user-dashboard.css?v=20261229mkt1" />
+    <link rel="stylesheet" href="/user-dashboard.css?v=20261229phonegate1" />
     <link rel="stylesheet" href="/compare.css?v=20261229mkt1" />
     <script defer src="/compare.js?v=20261229mkt1"></script>
-    <script defer src="/user-dashboard.js?v=20261229mkt1"></script>
+    <script defer src="/user-dashboard.js?v=20261229phonegate1"></script>
   </head>
 <body>
 <header class="navbar" id="main-header">
@@ -302,6 +302,7 @@
           <div class="web-user-dropdown hidden" id="userMenu" role="menu" aria-label="Account">
             <button type="button" role="menuitem" data-dtab="profile">Profile</button>
             <button type="button" role="menuitem" data-dtab="services">Services</button>
+            <button type="button" role="menuitem" data-dtab="desk" id="deskMenuBtn" class="hidden">Desk verifications</button>
             <a role="menuitem" href="https://wa.me/919150087233" target="_blank" rel="noopener">Support</a>
             <button type="button" role="menuitem" id="logoutBtn">Sign out</button>
           </div>
@@ -325,13 +326,14 @@
     </div>
     <div id="phoneVerify" class="sx-verify hidden">
       <h2>Verify your WhatsApp number</h2>
-      <p class="lead" style="font-size:.95rem">Phone verification is required before dashboard purchases. We don’t send an OTP — you send us a code on WhatsApp from your number, and the Stratexa desk confirms it.</p>
+      <p class="lead" style="font-size:.95rem">Phone verification is required only before a purchase/unlock — browsing and your dashboard stay open. We don’t send an OTP — you send us a code on WhatsApp from your number, and the Stratexa desk confirms it.</p>
       <label for="verifyPhone">WhatsApp number</label><input id="verifyPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210">
       <button class="primary" id="phoneStartBtn" type="button">Get verification code</button>
       <div id="phoneCodeBox" class="hidden"><div class="code" id="phoneCode"></div>
       <a class="primary" id="phoneWaBtn" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Send code via WhatsApp</a>
       <p class="fine" id="phonePendingNote"></p>
-      <button class="google" id="phoneCheckBtn" type="button" style="margin-top:10px">I’ve sent it — check status</button></div>
+      <button class="google" id="phoneCheckBtn" type="button" style="margin-top:10px">I’ve sent it — check status</button>
+      <button class="google" id="phoneBrowseBtn" type="button" style="margin-top:10px">Continue browsing — verify later</button></div>
       <div class="msg" id="phoneMsg" role="status"></div>
     </div>
     <div id="dashGrid">
@@ -361,6 +363,9 @@
           <div class="sx-actions"><a class="sx-btn primary2" href="https://wa.me/919150087233" target="_blank" rel="noopener">WhatsApp support</a><a class="sx-btn" href="mailto:hello@stratexa.in">Email</a></div></div>
         </div>
         <p class="fine">First month = strategy subscription + ₹999 onboarding + ₹1,499 Pro Care. Paper-test before live deployment; past performance does not guarantee future results.</p>
+      </section>
+      <section data-dpanel="desk" class="hidden" id="deskSection">
+                <div id="deskFull"><p class="empty">Loading desk verifications…</p></div>
       </section>
       <section data-dpanel="profile" class="hidden" id="profileSection">
                 <div id="profileFull"><p class="empty">Loading profile…</p></div>
@@ -445,10 +450,20 @@
   let mode="login";
   const nextParam=new URLSearchParams(location.search).get("next")||"";
   const safeNext=(nextParam.startsWith("/")&&!nextParam.startsWith("//"))?nextParam:"";
+  let phoneResumeTimer=null;
   window.__sxMaybeResume=function(me){
     if(!safeNext)return false;
     if(me&&me.phone_verification_required){
-      show("Verify your WhatsApp number to continue — your ₹99 unlock checkout will resume automatically after verification.",true);
+      /* Purchase intent only: show verification above the dashboard, but
+         never block browsing. Poll and resume checkout once desk confirms. */
+      const panel=$("phoneVerify"); if(panel)panel.classList.remove("hidden");
+      if(me.phone&&$("verifyPhone"))$("verifyPhone").value=me.phone;
+      show("Verify your WhatsApp number to continue checkout — browsing stays open, and checkout resumes automatically after desk confirmation.",true);
+      if(!phoneResumeTimer)phoneResumeTimer=setInterval(async()=>{
+        try{const r=await window.StratexaCustomer.phoneStatus();
+          if(r.phone_verified){clearInterval(phoneResumeTimer);location.href=safeNext;}
+        }catch{}
+      },4000);
       return false;
     }
     location.href=safeNext;return true;
@@ -479,12 +494,14 @@
       if(r.phone_verified){phoneShow("Phone verified.",true);await loadDashboard();return}
       $("phoneCode").textContent=r.code;$("phoneWaBtn").href=r.whatsapp_url;
       $("phonePendingNote").textContent=r.message+" Status: pending confirmation.";
-      $("phoneCodeBox").classList.remove("hidden");phoneShow("Code ready — send it on WhatsApp from your number.",true);
+      $("phoneCodeBox").classList.remove("hidden");phoneShow("Code ready — send it on WhatsApp from your number. This page updates automatically after desk confirmation.",true); if(window.SXPhoneGate)window.SXPhoneGate.startPolling();
     }catch(err){phoneShow(err.message||"Could not start phone verification.")}finally{btn.disabled=false}};
   $("phoneCheckBtn").onclick=async()=>{try{const r=await window.StratexaCustomer.phoneStatus();
-    if(r.phone_verified){phoneShow("Phone verified. Welcome!",true);await loadDashboard()}
-    else phoneShow("Still pending — the Stratexa desk confirms after receiving your WhatsApp code. Please wait a little and check again.");
+    if(r.phone_verified){phoneShow("Phone verified. Welcome!",true);if(safeNext){location.href=safeNext;return}await loadDashboard()}
+    else phoneShow("Still pending — the Stratexa desk confirms after receiving your WhatsApp code. This page checks automatically every few seconds.");
   }catch(err){phoneShow(err.message||"Could not check status.")}};
+  const browseBtn=$("phoneBrowseBtn");
+  if(browseBtn)browseBtn.onclick=()=>{const panel=$("phoneVerify");if(panel)panel.classList.add("hidden");const grid=$("dashGrid");if(grid)grid.classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"})};
   async function initGoogle(){
     const id=(window.STRATEXA_CONFIG||{}).googleClientId;
     if(!id)return;

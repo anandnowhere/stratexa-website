@@ -8,7 +8,7 @@
 
   async function api(path, options = {}) {
     const res = await fetch(apiBase + path, {
-      credentials: "include",
+      credentials: "include", cache: "no-store",
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
       ...options,
     });
@@ -54,6 +54,9 @@
     live: () => api("/customer/live"),
     phoneStart: (phone) => post("/customer/phone/start", { phone }),
     phoneStatus: () => api("/customer/phone/status"),
+    adminPhonePending: () => api("/admin/phone-verifications"),
+    adminPhoneConfirm: (customerId, code) => post("/admin/phone-verifications/confirm", { customer_id: customerId, code }),
+    adminPhoneReject: (customerId, reason) => post("/admin/phone-verifications/reject", { customer_id: customerId, reason: reason || "" }),
     squareOff: (strategyKey) => post("/customer/square-off", { strategy_key: strategyKey || null, confirm: true }),
     addStrategyNote: (key, title, body) => post(`/customer/strategies/${encodeURIComponent(key)}/notes`, { title: title || "", body: body || "" }),
     deleteStrategyNote: (key, noteId) => api(`/customer/strategies/${encodeURIComponent(key)}/notes/${encodeURIComponent(noteId)}`, { method: "DELETE" }),
