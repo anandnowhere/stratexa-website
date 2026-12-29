@@ -156,7 +156,7 @@ def test_username_customer_isolation_and_squareoff(client):
     assert [x["strategy_key"] for x in d["strategies"]]==["krishna-decay"]
     assert client.post("/customer/square-off",json={"confirm":False}).status_code==400
     r=client.post("/customer/square-off",json={"confirm":True})
-    assert r.status_code==409 and r.json()["portal_urls"]==["https://krishna.stratexa.in"]
+    assert r.status_code==409 and "portal_urls" not in r.json() and "krishna.stratexa.in" not in r.text
     client.post("/auth/logout")
     assert client.post("/auth/login",json={"identifier":"Sandip","password":"temporary-test-password"}).status_code==200
     assert [x["strategy_key"] for x in client.get("/customer/dashboard").json()["strategies"]]==["sandip-1000"]
@@ -238,16 +238,16 @@ def test_deployed_dashboard_sections_settings_isolation(client):
     ok=client.post("/customer/strategies/krishna-decay/settings",
         json={"settings":{"lots":2,"hard_exit_time":"15:15"},"confirm":True})
     assert ok.status_code==200 and ok.json()["status"]=="pending_portal_sync"
-    assert client.get("/customer/strategies/krishna-s2/settings").status_code==403
+    s2s=client.get("/customer/strategies/krishna-s2/settings"); assert s2s.status_code==200 and s2s.json()["editable"] is False
     # Per-strategy square-off is portal-confirmed (portal exit is account-wide), audited, own portal only
     r=client.post("/customer/square-off",json={"strategy_key":"krishna-decay","confirm":True})
-    assert r.status_code==409 and r.json()["portal_urls"]==["https://krishna.stratexa.in"]
+    assert r.status_code==409 and "portal_urls" not in r.json() and "krishna.stratexa.in" not in r.text
     client.post("/auth/logout")
     assert client.post("/auth/login",json={"identifier":"Sandip","password":"temporary-test-password"}).status_code==200
     d=client.get("/customer/dashboard").json()
     assert [x["strategy_key"] for x in d["strategies"]]==["sandip-1000"]
     assert client.get("/customer/strategies/krishna-decay").status_code==404
-    assert client.get("/customer/strategies/sandip-1000/settings").status_code==403
+    sss=client.get("/customer/strategies/sandip-1000/settings"); assert sss.status_code==200 and sss.json()["editable"] is False
 
 def _provision(client, username, strategies):
     r = client.post("/admin/customers", headers={"X-Admin-Key": "test-admin-key"},
