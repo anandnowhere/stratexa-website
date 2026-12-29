@@ -925,3 +925,10 @@ select option:disabled{color:#7c8aa0}
 }
 /* Inline-styled hero sections already contain a guttered .container: no double padding */
 section[style]:has(>.container){padding-left:0!important;padding-right:0!important}
+
+/* Live Marketplace intro: balanced two-column, no blank middle */
+.intro-inner{display:grid!important;grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);gap:clamp(28px,4vw,64px);align-items:center}
+.sx-portal-panel{padding:22px 26px}
+.sx-portal-panel .intro-pills{margin-bottom:8px}
+@media(max-width:1024px){.intro-inner{grid-template-columns:minmax(0,1fr)}}
+.sx-panel-row b small{display:block;font-weight:500}
