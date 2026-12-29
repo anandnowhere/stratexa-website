@@ -280,3 +280,25 @@ html.sx-has-ticker body.sx-app{padding-top:0!important}
 .web-group .web-table td.num .sx-meta{max-width:150px;margin-left:auto}
 .web-summary-rows b{max-width:58%}
 @media(max-width:860px){.web-group .web-table{min-width:940px}}
+
+/* Clean deployed table: Strategy | Status | Positions | Today P&L | Actions */
+.web-group .web-table{min-width:0}
+.web-group .web-table th:nth-child(3),.web-group .web-table th:nth-child(4),.web-group .web-table th:nth-child(5){text-align:right}
+.web-group .web-strat-name{min-width:0}
+.web-group .web-strat-name small{white-space:nowrap}
+.web-group .web-row-actions{min-width:252px}
+@media(max-width:860px){
+  .web-group .web-table{min-width:0}
+  .web-group .web-table-wrap{overflow:visible;border:0;border-radius:0}
+  .web-group .web-table thead{display:none}
+  .web-group .web-table,.web-group .web-table tbody,.web-group .web-table tr,.web-group .web-table td{display:block;width:100%;box-sizing:border-box}
+  .web-group .web-table tr{border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:12px;background:var(--card)}
+  .web-group .web-table td{border:0;padding:5px 0;white-space:normal}
+  .web-group .web-table td[data-label="Status"],.web-group .web-table td[data-label="Positions"],.web-group .web-table td[data-label="Today P&L"]{display:flex;justify-content:space-between;align-items:center;gap:16px;text-align:right}
+  .web-group .web-table td[data-label="Status"]::before,.web-group .web-table td[data-label="Positions"]::before,.web-group .web-table td[data-label="Today P&L"]::before{content:attr(data-label);color:var(--mut);font:700 .68rem "JetBrains Mono",monospace;letter-spacing:.07em;text-transform:uppercase}
+  .web-group .web-table td[data-label="Actions"]{padding-top:10px}
+  .web-group .web-row-actions{min-width:0;width:100%}
+  .web-group .web-row-actions .sx-btn{padding:9px 6px;font-size:.8rem}
+}
+.web-status.in-position::before,.web-status.scanning::before,.web-status.waiting::before{background:#10b981}
+.web-status.closed-today::before,.web-status.closed::before{background:#94a3b8}

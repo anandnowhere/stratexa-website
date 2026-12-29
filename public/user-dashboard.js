@@ -443,26 +443,19 @@
   }
 
   function stratRow(x) {
-    const pnl = x.pnl_inr, today = todayOf(x);
+    const pnl = x.pnl_inr;
     const open = num(x.open_positions) ?? 0;
     const closed = num(x.closed_positions_count);
     const status = x.status || "Deployed";
-    const capSrc = capitalSourceOf(x);
+    const mode = x.mode === "LIVE" ? "Live" : "Paper";
     return `<tr>
-      <td><div class="web-strat-name">${esc(x.name)}
-        <small>${esc(x.mode === "LIVE" ? "Live" : "Paper")}${x.deploy_date ? " · deployed " + esc(fmtDateIST(x.deploy_date)) : ""}</small>
+      <td data-label="Strategy"><div class="web-strat-name">${esc(x.name)}
+        <small>${esc(mode)}${x.deploy_date ? " · deployed " + esc(fmtDateIST(x.deploy_date)) : ""}</small>
         <span class="web-tag ${esc(x.section)}">${esc(sectionLabel[x.section])}</span></div></td>
-      <td><span class="web-status ${esc(String(status).toLowerCase().replace(/\s+/g, "-"))}">${esc(status)}</span>
-        <div class="sx-meta" style="margin-top:4px">${esc(x.mode === "LIVE" ? "Live" : "Paper")}${syncStatusOf(x) ? " · " + esc(syncStatusOf(x)) : ""}${asOfOf(x) ? "<br>" + esc(fmtIST(asOfOf(x))) : ""}</div></td>
-      <td class="num">${x.capital_inr != null ? inr(x.capital_inr) : "—"}
-        <div class="sx-meta">shared${capSrc ? " · " + esc(capSrc) : ""}</div></td>
-      <td class="num">${esc(open)} open${closed !== null ? `<div class="sx-meta">${esc(closed)} closed</div>` : ""}</td>
-      <td class="num ${pnlCls(pnl)}"><b>${pnl == null ? "Sync pending" : signed(pnl)}</b>
-        <div class="sx-meta">${esc(x.pnl_label || "Today P&L")}</div></td>
-      <td class="num ${pnlCls(realisedOf(x))}">${realisedOf(x) === null ? "—" : signed(realisedOf(x))}</td>
-      <td class="num ${pnlCls(unrealisedOf(x))}">${unrealisedOf(x) === null ? "—" : signed(unrealisedOf(x))}
-        <div class="sx-meta">${today.wins != null || today.losses != null ? `${esc(today.wins ?? 0)}W / ${esc(today.losses ?? 0)}L` : ""}</div></td>
-      <td><div class="web-row-actions">
+      <td data-label="Status"><span class="web-status ${esc(String(status).toLowerCase().replace(/\s+/g, "-"))}">${esc(status)}</span></td>
+      <td data-label="Positions" class="num">${esc(open)} open${closed !== null ? ` · ${esc(closed)} closed` : ""}</td>
+      <td data-label="Today P&L" class="num ${pnlCls(pnl)}"><b>${pnl == null ? "Sync pending" : signed(pnl)}</b></td>
+      <td data-label="Actions"><div class="web-row-actions">
         <button class="sx-btn primary2" type="button" data-detail="${esc(x.strategy_key)}">Manage</button>
         ${settingsBtn(x)}
         <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button>
@@ -481,15 +474,14 @@
         <div class="web-group-head"><h3>${esc(sectionLabel[k])}</h3>
           <span>${rows.length} ${rows.length === 1 ? "strategy" : "strategies"}${rows.length && a.capital !== null ? " · account capital " + inr(a.capital) + " (shared)" : ""}${pnl !== null && rows.length ? ` · P&amp;L <b class="${pnlCls(pnl)}">${signed(pnl)}</b>` : ""}</span></div>
         ${rows.length ? `<div class="web-table-wrap"><table class="web-table"><thead><tr>
-          <th>Strategy</th><th>Status</th><th class="num">Capital (shared)</th>
-          <th class="num">Positions</th><th class="num">P&amp;L</th><th class="num">Realised</th>
-          <th class="num">Unrealised</th><th class="num">Actions</th></tr></thead>
+          <th>Strategy</th><th>Status</th><th class="num">Positions</th>
+          <th class="num">Today P&amp;L</th><th class="num">Actions</th></tr></thead>
           <tbody>${rows.map(stratRow).join("")}</tbody></table></div>`
           : `<div class="web-empty">No ${esc(sectionLabel[k])} strategies on this account yet.</div>`}
       </div>`;
     }).join("");
     box.innerHTML = `<div class="web-panel-head"><div><h2>Deployed strategies</h2>
-      <p class="sub">Same account view for every user — only your assigned strategies are shown, grouped by type. Capital is account-level and shared, never added up per strategy.</p></div></div>
+      <p class="sub">Same account view for every user — only your assigned strategies are shown, grouped by type. Account capital is in the summary above; realised/unrealised detail is inside Manage.</p></div></div>
       <div class="web-filters" role="group" aria-label="Strategy type">
         ${sectionOrder.map(k => `<button type="button" data-section-toggle="${k}" aria-pressed="${sectionOn[k]}" class="${sectionOn[k] ? "active" : ""}">${esc(sectionLabel[k])}</button>`).join("")}
       </div>
@@ -1316,7 +1308,7 @@
   }
   let tourStep = 0;
   const tourSteps = [
-    ["Your deployed strategies", "The Deployed tab lists every strategy linked to your account — Subscribed, Pre-Built and Own Coded — with account capital, positions, realised/unrealised P&L and status."],
+    ["Your deployed strategies", "The Deployed tab lists every strategy linked to your account — Subscribed, Pre-Built and Own Coded — with status, positions and today P&L. Account capital and realised/unrealised detail are in the summary and inside Manage."],
     ["Strategy detail", "Click Manage on any strategy for Positions, Statistics, Payoff, Intraday P&L, Notification Log, Backtests, Description, User Notes and Settings where provided."],
     ["Positions & charts", "Inside Positions, click a symbol to see its orders, net position and price chart where recorded market data is available."],
     ["Live P&L ticker", "The scrolling strip on top shows Stratexa strategy P&L — live during market hours, last session after close — on public pages and inside your dashboard."],
