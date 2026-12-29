@@ -1,0 +1,114 @@
+# User Deployed Dashboard (staging design)
+
+Common dashboard for every customer after login (`login.html`), Tradetron-style:
+Deployed (Subscribed | Pre-Built | My Own Strategy) · Buy/Deploy ·
+Reports & Payments · Profile & Security. Aggregate P&L/status band, strategy
+cards (P&L, live/paper, broker, capital), click-through detail (metrics,
+positions/LTPs, historical trades, reports), Settings only where
+`settings_enabled`, Square Off per strategy / all with double confirmation.
+
+## Data model
+`customer_strategies` assignments carry section, broker, capital, status,
+settings schema/values/status and a last-known `snapshot_json`
+(pnl/metrics/positions/history/trades) supplied by admin provisioning or a
+future portal feed sync. Server-side isolation: every endpoint resolves the
+strategy under the signed-in customer; another customer's key returns 404.
+
+## Settings (Krishna model)
+Krishna portal exposes `/api/config`, `/api/strategy2/config`,
+`/api/strategy3/config` (GET/POST); Sandip portal has no config endpoint.
+Central settings are schema-validated (number range / boolean / select /
+HH:MM), confirmation-gated and audited, then stored as
+`pending_portal_sync`. They deliberately do **not** write to a live bot
+instantly — write-back per bot (portal token + config endpoint mapping +
+apply timing, e.g. next session) is a follow-up.
+
+## Square-off
+Existing Krishna/Sandip `POST /api/emergency_exit` is account-wide.
+Central Square Off All proxies it when `CUSTOMER_PORTAL_TOKENS` is linked;
+otherwise (and for per-strategy requests) it audits the request and returns
+`portal_confirmation_required` with the customer's own portal URL. It never
+pretends execution.
+
+## Gaps before customer rollout
+1. Portal token linking (`CUSTOMER_PORTAL_TOKENS`) + per-portal status sync
+   so aggregate/cards/detail stream live MTM/positions/LTPs centrally
+   instead of last-known snapshots + portal links.
+2. Provisioning automation: purchase → VPS/static IP → assignment row with
+   section/broker/capital → dashboard appears (desk-assisted today).
+3. Settings write-back per bot with safe apply timing and rollback.
+4. Per-strategy square-off endpoint on customer portals.
+5. Fresh Krishna/Sandip central passwords via secure provisioning script;
+   never reuse passwords shared in chat.
+
+## Unified view (Tradetron reference, Stratexa-branded)
+Today/Last-session aggregate header (open count, P&L, %, as-of, execution
+mode), Summary card (capital, position value, open positions, explanation),
+strategy-wise P&L bars, Greeks aggregate only when snapshot data provides
+them (otherwise honest unavailable/no-open-positions), Deployed | My
+strategies | Backtests views above Subscribed | Pre-Built | My Own Strategy
+sections, search/filter, expandable positions on cards. Detail tabs:
+Overview | Positions | Orders | Alerts | Notes + Settings where editable.
+Orders/alerts/notes/Greeks come only from snapshot data; empty states are
+honest, never fabricated. Clean desktop/web dashboard: slim top navigation, KPI row, uniform
+deployed-strategy table, right Summary/Greeks/strategy P&L/Alerts rail,
+detail tabs, responsive stacking (no mobile-app/bottom-nav shell).
+
+## Adapted dashboard API contract (backend)
+- Sanitization: customer dashboard/detail payloads never name Stratexa's
+  internal data broker. An exact broker value becomes `Linked broker`;
+  phrases like "from Fyers historical prices" become "from historical
+  market prices", recursively through snapshot strings. `spot_in`/`spot_out`
+  keys are dropped (they would reveal strategy logic). Generic
+  supported-broker lists elsewhere are unaffected.
+- Aggregate adds `archived_count` (status archived/inactive/closed/expired
+  or `snapshot.archived`) and `shared_count` (status/visibility shared,
+  `snapshot.shared`/`is_shared`, or `shared_with_count > 0`).
+- User Notes: `customer_strategy_notes(id, customer_id, strategy_key,
+  title, body, created_at, updated_at)`. `POST
+  /customer/strategies/{key}/notes {title, body}` (201) and `DELETE
+  /customer/strategies/{key}/notes/{id}`; assigned-only (another
+  customer's strategy or note is 404). Detail `notes` = persisted notes
+  (`source: "user"`, newest first) followed by snapshot notes
+  (`source: "snapshot"`). Client: `StratexaCustomer.addStrategyNote(key,
+  title, body)` / `deleteStrategyNote(key, id)`.
+- Detail (`GET /customer/strategies/{key}`) adds `description`,
+  `notifications` (= `alerts`), `backtests`/`reports` (snapshot reports
+  plus a report-store descriptor with entitled/locked state), `intraday`,
+  `payoff`, `statistics`, `candles`/`position_drawers` (snapshot candles
+  passthrough only), alongside existing positions/closed/orders/history/
+  trades/greeks.
+- Statistics are computed only from real daily series: snapshot
+  `daily_pnl`/`daily_history`/`history` (de-duped by date) or `trades`
+  (summed per day), in that priority so sources never double-count; or,
+  when the strategy maps to a private report (`strategy_key` or snapshot
+  `report_strategy_id`/`code`) and the customer holds the ₹99 entitlement,
+  from entitled report history/equity/monthly/stats. Shape:
+  `{available, locked, unlock_price_inr, basis ("Gross, before charges"
+  unless the snapshot states one), period, sessions, runs, grade,
+  grade_score, grade_formula, metrics{total_pnl, avg_day, win_rate_pct,
+  profit_factor, sharpe, sortino, max_drawdown_inr (<=0),
+  max_drawdown_pct (of capital, else null), best/worst day/month,
+  max_consec_wins/losses, roc_pct}, daily[{date,pnl,cumulative,drawdown}],
+  monthly[{ym,pnl,days,wins}], current_month, calendar, distribution,
+  rolling_sharpe (20-session), weekday, risk_flags, cost_lab}`.
+  Grade needs >=20 sessions (else `—`): score 0-100 = Sharpe 35pts (full
+  at 2.0) + profit factor 25pts (0 at 0.8, full at 2.0) + win rate 20pts
+  (0 at 35%, full at 65%) + drawdown 20pts (full at 0% of capital, 0 at
+  >=25%, neutral 10 when capital unknown); A>=80, B>=65, C>=50, D>=35,
+  else E. `cost_lab` is available only when the snapshot carries
+  fills/costs/charges fields — never estimated.
+- Locked statistics: report exists, no ₹99 entitlement, and no own daily
+  series → `{available: false, locked: true, unlock_price_inr: 99}` with
+  only public-safe basics (sessions, period, current-month P&L); detailed
+  risk (worst day/month, drawdown, streaks, curves) is null/empty. Own
+  daily data is always shown to its owner, with `report_locked: true`
+  flagging the still-locked report.
+- Payoff: expiry payoff computed only when every open leg has strike,
+  CE/PE, signed qty (or side; lots need lot size) and entry price; spot
+  from snapshot `spot`/`underlying_spot`. Otherwise
+  `{available: false, reason, spot, points: [], legs}` — never fabricated.
+  Leg summaries exclude Spot In/Out.
+- Intraday: snapshot `mtm_series`/`intraday_series`/`recent_sessions`, or
+  entitled report `recent_sessions`, under a neutral `source_label`;
+  honest unavailable state otherwise.
