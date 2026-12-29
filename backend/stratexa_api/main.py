@@ -61,13 +61,16 @@ class LeadIn(BaseModel):
     source: str = Field(default="website", max_length=80); website: str = Field(default="", max_length=200)  # honeypot
 class EntitlementIn(BaseModel):
     customer_email: EmailStr; strategy_id: str = Field(min_length=1, max_length=80); kind: str = "history_unlock"
-class PhoneStartIn(BaseModel): phone: str = Field(min_length=10, max_length=20)
+class PhoneStartIn(BaseModel):
+    phone: str = Field(min_length=10, max_length=20); change_phone: bool = False
 class ProfileEmailIn(BaseModel): email: EmailStr
 class PasswordChangeIn(BaseModel):
     current_password: str = Field(max_length=200)
     new_password: str = Field(min_length=8, max_length=200)
 class AdminPhoneConfirmIn(BaseModel):
     customer_id: int | None = None; customer_email: EmailStr | None = None; code: str = Field(min_length=6, max_length=6)
+class AdminPhoneRejectIn(BaseModel):
+    customer_id: int | None = None; customer_email: EmailStr | None = None; reason: str = Field(default="", max_length=200)
 class AdminConfirmIn(BaseModel):
     customer_email: EmailStr; strategy_id: str; razorpay_payment_id: str; amount_paise: int = 9900
 class OrderQuoteIn(BaseModel):
@@ -606,7 +609,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def public_customer(row):
         keys=row.keys(); status=phone_state(row)
         return {"id": row["id"], "name": row["name"], "email": row["email"],
-            "username": row["username"] if "username" in keys else None, "is_admin": bool(row["is_admin"]),
+            "username": row["username"] if "username" in keys else None, "is_admin": bool(row["is_admin"]) or str(row["email"]).lower() in s.admin_emails,
             "phone": row["phone"] if "phone" in keys else "",
             "phone_verification_status": status,
             "phone_verified": status=="verified",
@@ -752,7 +755,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def require_admin(request: Request, x_admin_key: str | None = Header(default=None)):
         if s.admin_api_key and x_admin_key and hmac.compare_digest(x_admin_key, s.admin_api_key): return {"email": "owner-api-key", "is_admin": 1}
         row = optional_customer(request)
-        if row and row["is_admin"]: return row
+        if row and (row["is_admin"] or str(row["email"]).lower() in s.admin_emails): return row
         err(403, "Admin access required")
     def entitlements_for(customer_id: int):
         rows = db.all("""SELECT strategy_id,kind,payment_id,created_at FROM entitlements
@@ -1162,8 +1165,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def phone_start(body: PhoneStartIn, request: Request):
         row=current_customer(request); phone=normalize_phone(body.phone)
         if not phone: err(422,"Enter a valid WhatsApp phone number")
-        if phone_state(row)=="verified" and row["phone"]==phone:
-            return {"status":"verified","phone":phone,"phone_verified":True}
+        if phone_state(row)=="verified" and not body.change_phone:
+            # Never accidentally downgrade a verified account when the customer
+            # re-opens/re-submits the form. Changing number is explicit.
+            return {"status":"verified","phone":row["phone"],"phone_verified":True,
+                    "phone_verification_required":False,
+                    "message":"Phone already verified."}
         recent=db.one("SELECT COUNT(*) c FROM phone_verifications WHERE customer_id=? AND created_at>?",
                       (row["id"], iso(now()-timedelta(hours=1))))["c"]
         if recent>=3: err(429,"Too many verification codes requested. Try again in an hour.")
@@ -1189,10 +1196,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/admin/phone-verifications")
     def admin_phone_pending(request: Request, admin=Depends(require_admin)):
         rows=db.all("""SELECT c.id customer_id,c.name,c.email,c.username,c.phone,
-                       v.id verification_id,v.expires_at,v.created_at FROM customers c
-                       JOIN phone_verifications v ON v.customer_id=c.id
+                       v.id verification_id,v.expires_at,v.created_at,v.attempts
+                       FROM customers c JOIN phone_verifications v ON v.customer_id=c.id
                        WHERE c.phone_verification_status='pending' AND v.confirmed_at IS NULL
-                       ORDER BY v.created_at DESC LIMIT 100""")
+                         AND v.rejected_at IS NULL AND v.expires_at>?
+                         AND v.id=(SELECT MAX(v2.id) FROM phone_verifications v2
+                                   WHERE v2.customer_id=c.id AND v2.confirmed_at IS NULL
+                                     AND v2.rejected_at IS NULL)
+                       ORDER BY v.created_at DESC LIMIT 100""",(iso(now()),))
         return {"pending":[dict(r) for r in rows]}
     @app.post("/admin/phone-verifications/confirm")
     def admin_phone_confirm(body: AdminPhoneConfirmIn, request: Request, admin=Depends(require_admin)):
@@ -1201,7 +1212,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else: err(422,"customer_id or customer_email required")
         if not row: err(404,"Customer not found")
         v=db.one("""SELECT * FROM phone_verifications WHERE customer_id=? AND confirmed_at IS NULL
-                    AND expires_at>? ORDER BY created_at DESC LIMIT 1""",(row["id"],iso(now())))
+                    AND rejected_at IS NULL AND expires_at>? ORDER BY created_at DESC LIMIT 1""",(row["id"],iso(now())))
         if not v: err(400,"No active verification code for this customer")
         if v["attempts"]>=5: err(429,"Too many incorrect attempts; ask the customer to request a new code")
         if not hmac.compare_digest(token_hash(body.code.strip()),v["code_hash"]):
@@ -1213,6 +1224,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                          phone_verified_at=?,updated_at=? WHERE id=?""",(v["phone"],iso(now()),iso(now()),row["id"]))
         audit(str(admin["email"]),"admin.phone_verified","customer",row["id"],"whatsapp_manual")
         return {"status":"verified","customer":public_customer(db.one("SELECT * FROM customers WHERE id=?",(row["id"],)))}
+    @app.post("/admin/phone-verifications/reject")
+    def admin_phone_reject(body: AdminPhoneRejectIn, request: Request, admin=Depends(require_admin)):
+        if body.customer_id: row=db.one("SELECT * FROM customers WHERE id=?",(body.customer_id,))
+        elif body.customer_email: row=db.one("SELECT * FROM customers WHERE email=?",(str(body.customer_email).lower(),))
+        else: err(422,"customer_id or customer_email required")
+        if not row: err(404,"Customer not found")
+        with db.tx() as c:
+            c.execute("""UPDATE phone_verifications SET rejected_at=? WHERE customer_id=?
+                         AND confirmed_at IS NULL AND rejected_at IS NULL""",(iso(now()),row["id"]))
+            if phone_state(row)=="pending":
+                c.execute("""UPDATE customers SET phone_verification_status='unverified',updated_at=?
+                             WHERE id=?""",(iso(now()),row["id"]))
+        audit(str(admin["email"]),"admin.phone_rejected","customer",row["id"],body.reason or "whatsapp_manual")
+        return {"status":"rejected","customer":public_customer(db.one("SELECT * FROM customers WHERE id=?",(row["id"],)))}
     def persisted_notes(customer_id, strategy_key):
         rows=db.all("""SELECT id,customer_id,strategy_key,title,body,created_at,updated_at
                        FROM customer_strategy_notes WHERE customer_id=? AND strategy_key=?

@@ -146,7 +146,10 @@ class Database:
              id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
              phone TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at TEXT NOT NULL,
              attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, confirmed_at TEXT,
-             method TEXT NOT NULL DEFAULT 'whatsapp_manual')""")
+             method TEXT NOT NULL DEFAULT 'whatsapp_manual', rejected_at TEXT)""")
+            pv_cols={r[1] for r in self._conn.execute("PRAGMA table_info(phone_verifications)")}
+            if "rejected_at" not in pv_cols:
+                self._conn.execute("ALTER TABLE phone_verifications ADD COLUMN rejected_at TEXT")
             # Deployed-dashboard assignment metadata (Tradetron-style sections/settings).
             cs_cols={r[1] for r in self._conn.execute("PRAGMA table_info(customer_strategies)")}
             for col,ddl in {

@@ -212,7 +212,8 @@
     buy: ["Create / Custom", "Automate your own strategy, or start from a proven Stratexa template."],
     reports: ["Reports & Payments", "Payments and unlocked history tied to this account."],
     services: ["Services", "Onboarding, Pro Care and support — one clear price, no surprises."],
-    profile: ["Profile & Security", "Your account, phone verification and dashboard tour."]
+    profile: ["Profile & Security", "Your account, phone verification and dashboard tour."],
+    desk: ["Stratexa Desk", "Owner-only phone verification confirmations."]
   };
   function applyHead() {
     const head = TAB_HEADS[currentTab] || TAB_HEADS.deployed;
@@ -280,6 +281,81 @@
     return unread;
   }
 
+
+  let phonePollTimer = null, pendingPurchaseResume = null;
+  function phoneVerifiedNow() {
+    return !!(me && (me.phone_verified === true ||
+      String(me.phone_verification_status || "") === "verified" ||
+      me.phone_verification_required === false));
+  }
+  async function refreshPhoneStatus() {
+    try {
+      const r = await window.StratexaCustomer.phoneStatus();
+      if (me) Object.assign(me, r);
+      if (dashData && dashData.profile) Object.assign(dashData.profile, r);
+      if (r.phone_verified) {
+        const panel = $("phoneVerify"); if (panel) panel.classList.add("hidden");
+        const grid = $("dashGrid"); if (grid) grid.classList.remove("hidden");
+        if (phonePollTimer) { clearInterval(phonePollTimer); phonePollTimer = null; }
+        const resume = pendingPurchaseResume; pendingPurchaseResume = null;
+        renderReportsProfile();
+        if (resume) resume();
+      }
+      return r;
+    } catch { return null; }
+  }
+  function startPhonePolling() {
+    if (phonePollTimer) return;
+    phonePollTimer = setInterval(() => { if (!document.hidden) refreshPhoneStatus(); }, 4000);
+  }
+  function showPhoneGate(resume) {
+    if (resume) pendingPurchaseResume = resume;
+    const panel = $("phoneVerify"), grid = $("dashGrid");
+    if (grid) grid.classList.remove("hidden"); /* browsing is never blocked */
+    if (panel) {
+      panel.classList.remove("hidden");
+      if (me && me.phone && $("verifyPhone")) $("verifyPhone").value = me.phone;
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    startPhonePolling();
+  }
+  window.SXPhoneGate = { show: showPhoneGate, refresh: refreshPhoneStatus, startPolling: startPhonePolling };
+  async function renderDesk() {
+    const box = $("deskFull"); if (!box) return;
+    if (!me || !me.is_admin) { box.innerHTML = `<div class="web-panel"><p class="empty">Owner access required.</p></div>`; return; }
+    box.innerHTML = `<div class="web-panel"><h2>Pending WhatsApp verifications</h2><p class="empty">Loading…</p></div>`;
+    try {
+      const r = await window.StratexaCustomer.adminPhonePending();
+      const rows = asArr(r.pending);
+      box.innerHTML = `<div class="web-panel"><h2>Pending WhatsApp verifications</h2>
+        <p class="sub">Ask the customer to send the 6-digit code from their own WhatsApp number to Stratexa. Match sender number + code below, then Confirm. Reject if number/code do not match.</p>
+        ${rows.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:760px"><thead><tr>
+          <th>Customer</th><th>WhatsApp number</th><th>Requested</th><th>Expires</th><th>Code from WhatsApp</th><th>Action</th></tr></thead><tbody>
+          ${rows.map(x => `<tr><td><b>${esc(x.name || x.username || "Customer")}</b><br><small>${esc(x.email || "")}</small></td>
+            <td>${esc(x.phone || "")}</td><td>${esc(fmtIST(x.created_at))}</td><td>${esc(fmtIST(x.expires_at))}</td>
+            <td><input inputmode="numeric" maxlength="6" placeholder="6-digit code" id="deskCode-${esc(x.customer_id)}" style="max-width:130px"></td>
+            <td><div class="web-row-actions"><button class="sx-btn primary2" type="button" data-desk-confirm="${esc(x.customer_id)}">Confirm</button>
+            <button class="sx-btn danger" type="button" data-desk-reject="${esc(x.customer_id)}">Reject</button></div></td></tr>`).join("")}
+          </tbody></table></div>` : `<p class="empty">No pending verifications.</p>`}
+        <div class="msg" id="deskMsg" role="status"></div></div>`;
+      const msg = (t, ok) => { const m = $("deskMsg"); if (m) { m.textContent = t; m.className = "msg show " + (ok ? "ok" : "err"); } };
+      box.querySelectorAll("[data-desk-confirm]").forEach(b => b.onclick = async () => {
+        const id = b.dataset.deskConfirm, code = ($("deskCode-" + id) || {}).value || "";
+        if (!/^\d{6}$/.test(code.trim())) { msg("Enter the exact 6-digit code received on WhatsApp."); return; }
+        b.disabled = true;
+        try { await window.StratexaCustomer.adminPhoneConfirm(Number(id), code.trim()); msg("Verified. Customer screen updates automatically.", true); renderDesk(); }
+        catch (e) { msg(e.message || "Could not confirm."); b.disabled = false; }
+      });
+      box.querySelectorAll("[data-desk-reject]").forEach(b => b.onclick = async () => {
+        if (!confirm("Reject this verification request?")) return;
+        b.disabled = true;
+        try { await window.StratexaCustomer.adminPhoneReject(Number(b.dataset.deskReject), "desk_rejected"); msg("Rejected. Customer can request a new code.", true); renderDesk(); }
+        catch (e) { msg(e.message || "Could not reject."); b.disabled = false; }
+      });
+    } catch (e) {
+      box.innerHTML = `<div class="web-panel"><h2>Pending WhatsApp verifications</h2><p class="web-warn">${esc(e.message || "Owner access required.")}</p></div>`;
+    }
+  }
   async function load() {
     me = await window.StratexaCustomer.me();
     $("authView").classList.add("hidden");
@@ -287,10 +363,13 @@
     $("dashView").classList.remove("hidden");
     document.body.classList.add("sx-app");
     if (window.__sxMaybeResume && window.__sxMaybeResume(me)) return me;
-    const needsPhone = !!me.phone_verification_required;
-    $("phoneVerify").classList.toggle("hidden", !needsPhone);
-    $("dashGrid").classList.toggle("hidden", needsPhone);
-    if (needsPhone && me.phone) $("verifyPhone").value = me.phone;
+    /* Phone verification gates purchases only — never browsing/dashboard. */
+    $("phoneVerify").classList.add("hidden");
+    $("dashGrid").classList.remove("hidden");
+    if (me.phone && $("verifyPhone")) $("verifyPhone").value = me.phone;
+    const deskBtn = $("deskMenuBtn");
+    if (deskBtn) deskBtn.classList.toggle("hidden", !me.is_admin);
+    if (me.phone_verification_required) startPhonePolling();
     dashData = await window.StratexaCustomer.dashboard().catch(() => ({}));
     await enrichDashData();
     const prof0 = (dashData && dashData.profile) || {};
@@ -304,7 +383,7 @@
     renderReportsProfile();
     const params = new URLSearchParams(location.search);
     const tabParam = params.get("tab");
-    if (["deployed", "marketplace", "backtests", "buy", "reports", "profile", "services"]
+    if (["deployed", "marketplace", "backtests", "buy", "reports", "profile", "services", "desk"]
         .includes(tabParam)) {
       showTab(tabParam);
       const prebuiltId = params.get("prebuilt");
@@ -337,6 +416,7 @@
     if (liveRefreshTimer) return;
     liveRefreshTimer = setInterval(async () => {
       if (document.hidden) return;
+      if (me && me.phone_verification_required) refreshPhoneStatus();
       const modal = document.querySelector("dialog[open]");
       if (modal) return;
       try {
@@ -1154,7 +1234,7 @@
         your order request is still saved and the desk confirms payment steps on WhatsApp.</p>`;
     $("omClose").onclick = () => modal.close();
     const phoneGo = $("omPhoneGo");
-    if (phoneGo) phoneGo.onclick = () => { modal.close(); showTab("profile"); };
+    if (phoneGo) phoneGo.onclick = () => { modal.close(); showPhoneGate(() => openOrderModal(kind, strategyId)); };
     $("orderForm").onsubmit = async e => {
       e.preventDefault();
       const msg = $("omMsg"), payBtn = $("omPay");
@@ -1827,6 +1907,7 @@
       document.querySelectorAll("[data-dpanel]").forEach(p => p.classList.toggle("hidden", p.dataset.dpanel !== tab));
       if (tab === "buy") { renderCreate(); loadPrebuilt(); refreshOrders().then(() => renderCreate()); }
       if (tab === "reports") refreshOrders().then(() => renderReportsProfile());
+      if (tab === "desk") renderDesk();
     }
     applyHead();
     window.scrollTo({ top: 0 });
@@ -2002,10 +2083,10 @@
       e.preventDefault();
       try {
         const r = await window.StratexaCustomer.phoneStart($("profilePhone").value.trim());
-        if (r.phone_verified) { msg("phoneFormMsg", "Phone verified.", true); return; }
+        if (r.phone_verified) { msg("phoneFormMsg", "Phone verified.", true); await refreshPhoneStatus(); return; }
         $("phoneFormCode").innerHTML = `<div class="code" style="font-family:'JetBrains Mono',monospace;font-size:1.5rem;letter-spacing:.2em;text-align:center;padding:12px;border:1px dashed var(--line);border-radius:12px;margin:10px 0">${esc(r.code || "")}</div>
           <a class="sx-btn primary2" href="${esc(r.whatsapp_url || "#")}" target="_blank" rel="noopener">Send code via WhatsApp</a>`;
-        msg("phoneFormMsg", (r.message || "Code ready.") + " Status: pending confirmation.", true);
+        msg("phoneFormMsg", (r.message || "Code ready.") + " Status: pending confirmation. This page updates automatically after desk confirmation.", true); startPhonePolling();
       } catch (err) { msg("phoneFormMsg", err.message || "Could not start phone verification."); }
     };
     $("passwordForm").onsubmit = async e => {

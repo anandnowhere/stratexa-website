@@ -403,3 +403,35 @@ def test_profile_email_password_change_sessions_logout_all(client):
     # unauthenticated account endpoints
     assert client.post("/customer/profile/email", json={"email": "z@example.com"}).status_code == 401
     assert client.get("/auth/sessions").status_code == 401
+
+def test_phone_gate_purchase_only_admin_desk_and_no_downgrade(client):
+    register(client,"desk-flow@example.com")
+    # Browsing/dashboard APIs stay open while unverified; purchase is gated.
+    assert client.get("/customer/dashboard").status_code==200
+    assert client.post("/payments/unlock-order",json={"strategy_id":"strat_2"}).status_code==403
+    start=client.post("/customer/phone/start",json={"phone":"9999999999"}).json()
+    h={"X-Admin-Key":"test-admin-key"}
+    pending=client.get("/admin/phone-verifications",headers=h).json()["pending"]
+    mine=[x for x in pending if x["email"]=="desk-flow@example.com"]
+    assert len(mine)==1 and mine[0]["phone"]=="+919999999999"
+    # Non-admin cannot list/confirm.
+    assert client.get("/admin/phone-verifications").status_code==403
+    ok=client.post("/admin/phone-verifications/confirm",headers=h,
+        json={"customer_id":mine[0]["customer_id"],"code":start["code"]})
+    assert ok.status_code==200 and ok.json()["customer"]["phone_verified"] is True
+    assert client.get("/customer/phone/status").json()["phone_verification_required"] is False
+    # Re-submitting form (even another number) must not downgrade verified.
+    again=client.post("/customer/phone/start",json={"phone":"8888888888"})
+    assert again.status_code==200 and again.json()["phone_verified"] is True
+    assert client.get("/auth/me").json()["phone_verification_required"] is False
+
+def test_admin_phone_reject_then_new_code(client):
+    register(client,"reject-flow@example.com")
+    start=client.post("/customer/phone/start",json={"phone":"9999999999"}).json()
+    h={"X-Admin-Key":"test-admin-key"}
+    rej=client.post("/admin/phone-verifications/reject",headers=h,
+        json={"customer_email":"reject-flow@example.com","reason":"number mismatch"})
+    assert rej.status_code==200 and rej.json()["status"]=="rejected"
+    assert client.get("/customer/phone/status").json()["phone_verification_status"]=="unverified"
+    assert client.post("/admin/phone-verifications/confirm",headers=h,
+        json={"customer_email":"reject-flow@example.com","code":start["code"]}).status_code==400
