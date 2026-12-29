@@ -24,7 +24,7 @@
   </script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js"></script>
-  <script defer src="/live-ticker.js?v=20261229e"></script>
+  <script defer src="/live-ticker.js?v=20261229g"></script>
 
   <style>
     /* =========================================================================
@@ -638,7 +638,7 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229e" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229g" />
   </head>
 <body>
 
@@ -1134,6 +1134,24 @@
       return { isOpen: true, label: "Market Active" };
     }
 
+    // A strategy present in today's feed is "today" even at ₹0 with no
+    // positions (SCANNING / WAITING_ENTRY / no trade yet). Never fall back
+    // to the last recorded session during market hours for such strategies.
+    function liveStatusLabel(lv) {
+      const st = String((lv && lv.status) || "").toUpperCase();
+      if (st === "SCANNING") return "Scanning";
+      if (st.includes("WAITING")) return "Waiting entry";
+      if (st === "CLOSED_FOR_DAY") return "Closed for day";
+      if (st === "ACTIVE") return "Live";
+      return st ? st.replace(/_/g, " ").toLowerCase().replace(/^\w/, c => c.toUpperCase()) : "Live";
+    }
+    function inTodayFeed(s, lv, market) {
+      return !!(state.liveConnected && lv && lv.inFeed && (market.isOpen || !isIndia(s)));
+    }
+    function tradedToday(lv) {
+      return !!(lv && ((lv.positions && lv.positions.length > 0) || Math.abs(Number(lv.total || 0)) > 0 || lv.tradeTaken === true));
+    }
+
     function computeInvoice(s) {
       const isPaper = state.mode === "paper", extraLots = Math.max(0, state.lots - 2);
       const lic = isPaper ? 1000 : s.monthly_license;
@@ -1254,7 +1272,7 @@
       const market = getMarketStatus();
       const renderCard = (s) => {
         const lv = state.liveState[s.id];
-        const hasLive = state.liveConnected && lv && (lv.positions.length > 0 || Math.abs(lv.total) > 0);
+        const hasLive = inTodayFeed(s, lv, market);
         const isUnl = !!state.unlocked[s.id];
         const latest = s.recent_sessions && s.recent_sessions[0];
         const styleChip = isBuy(s)
@@ -1274,10 +1292,14 @@
         let pnlSub = s.has_csv ? `${s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) + " gross PnL · " : ""}${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions` : "Forward tracking active setups";
 
         const dailyStripHtml = hasLive
-          ? `<div class="mc-daily-strip"><span><i class="dot live" style="margin-right:5px;"></i>Today Live P&amp;L</span><strong class="${tone(lv.total)}">${fmtSigned(lv.total, s.currency, 2)}</strong></div>`
-          : (latest
-              ? `<div class="mc-daily-strip"><span>${market.isOpen?"Daily P&amp;L":"Last session P&amp;L"} · ${esc(latest.date)}</span><strong class="${tone(latest.pnl)}">${fmtSigned(latest.pnl, s.currency, 2)}</strong></div>`
-              : `<div class="mc-daily-strip"><span>${s.has_csv?"Last session":"Paper"}</span><strong class="flat">${s.has_csv?"No trade":"Paper"}</strong></div>`);
+          ? (tradedToday(lv)
+              ? `<div class="mc-daily-strip"><span><i class="dot live" style="margin-right:5px;"></i>Today Live P&amp;L</span><strong class="${tone(lv.total)}">${fmtSigned(lv.total, s.currency, 2)}</strong></div>`
+              : `<div class="mc-daily-strip"><span><i class="dot live" style="margin-right:5px;"></i>Today · ${esc(liveStatusLabel(lv))} · No trade</span><strong class="flat">${fmtSigned(0, s.currency, 2)}</strong></div>`)
+          : (market.isOpen && isIndia(s)
+              ? `<div class="mc-daily-strip"><span>Today · ${state.liveConnected ? "Not in today's feed" : "Connecting"}</span><strong class="flat">Awaiting</strong></div>`
+              : (latest
+                  ? `<div class="mc-daily-strip"><span>Last session P&amp;L · ${esc(latest.date)}</span><strong class="${tone(latest.pnl)}">${fmtSigned(latest.pnl, s.currency, 2)}</strong></div>`
+                  : `<div class="mc-daily-strip"><span>${s.has_csv?"Last session":"Paper"}</span><strong class="flat">${s.has_csv?"No trade":"Paper"}</strong></div>`));
 
         return `
           <button type="button" class="mcard" data-open="${s.id}">
@@ -1399,7 +1421,7 @@
 
       // Align Summary Card with the exact session plotted on the graph (holiday/weekend fallback = latest recorded session!)
       const marketClosed = isIndia(s) && !market.isOpen;
-      const hasLivePos = !marketClosed && ((lv.positions && lv.positions.length > 0) || Math.abs(lv.total) > 0);
+      const hasLivePos = inTodayFeed(s, lv, market);
       const latestCsv = s.recent_sessions && s.recent_sessions[0];
       const mtmEl = document.getElementById("mtmValue");
       const sEye = document.getElementById("summaryEyebrow");
@@ -1415,8 +1437,8 @@
         document.getElementById("mtmHeading").textContent = `${s.code} · Live Session MTM`;
         document.getElementById("mtmBasis").textContent = s.has_csv ? "LIVE FEED · GROSS" : "PAPER FEED · GROSS";
         mtmEl.className = `big-mtm ${tone(lv.total)}`;
-        mtmEl.innerHTML = `${fmtSigned(lv.total, s.currency, 2)}<small>Current Session</small>`;
-        sEye.textContent = "Today Status · Live";
+        mtmEl.innerHTML = `${fmtSigned(lv.total, s.currency, 2)}<small>${tradedToday(lv) ? "Current Session" : `No trade yet · ${esc(liveStatusLabel(lv))}`}</small>`;
+        sEye.textContent = `Today Status · ${liveStatusLabel(lv)}`;
         sHead.textContent = "Live Desk Summary";
         sRealEl.className = tone(lv.realized);
         sRealEl.textContent = fmtSigned(lv.realized, s.currency, 2);
@@ -1428,7 +1450,7 @@
         sLegsEl.textContent = `${openCount} / ${closedCount}`;
         const liveStatus = String(lv.status || "").toUpperCase();
         sExitEl.innerHTML = renderExitPill(openCount > 0 ? "Open Position" : (liveStatus === "CLOSED_FOR_DAY" || closedCount > 0 ? "Closed for Day" : (liveStatus.includes("WAITING") ? "Waiting Entry" : (liveStatus === "SCANNING" ? "Scanning" : "No Position"))));
-      } else if (latestCsv) {
+      } else if (marketClosed && latestCsv) {
         document.getElementById("mtmDot").className = "dot idle";
         document.getElementById("mtmEyebrow").textContent = `Latest Recorded Session · Market Closed`;
         document.getElementById("mtmHeading").textContent = `${s.code} · Latest Recorded Session`;
@@ -1448,10 +1470,12 @@
         document.getElementById("mtmDot").className = "dot paper";
         document.getElementById("mtmEyebrow").textContent = marketClosed ? "Latest Recorded Session · Market Closed" : "Current Session · Intraday MTM";
         document.getElementById("mtmHeading").textContent = `${s.code} · Standby`;
-        document.getElementById("mtmBasis").textContent = "PAPER FEED · GROSS";
+        document.getElementById("mtmBasis").textContent = s.has_csv ? "LIVE FEED · GROSS" : "PAPER FEED · GROSS";
         mtmEl.className = "big-mtm flat";
-        mtmEl.innerHTML = `₹0.00<small>Armed · Waiting for entry</small>`;
-        sEye.textContent = "Live Paper Status";
+        mtmEl.innerHTML = marketClosed
+          ? `₹0.00<small>Armed · Waiting for entry</small>`
+          : `—<small>${state.liveConnected ? "Not in today's feed yet" : "Connecting to live feed"}</small>`;
+        sEye.textContent = marketClosed ? "Live Paper Status" : "Today Status · Awaiting";
         sHead.textContent = "Session Summary";
         sRealEl.className = "flat"; sRealEl.textContent = "₹0.00";
         sUnrlEl.className = "flat"; sUnrlEl.textContent = "₹0.00";
@@ -1486,17 +1510,17 @@
         return pts;
       };
       let mode = "empty", feed = [], exits = [], legSeq = [], finalV = 0, note = "";
-      if (!closed && lv.series && lv.series.length) {
+      if (!closed && lv && lv.inFeed && lv.series && lv.series.length) {
         mode = "live";
         feed = lv.series.filter(p => p[0] >= T0 && p[0] <= T1);
         exits = (lv.exits || []).filter(p => p[0] >= T0 && p[0] <= T1);
         finalV = Number(lv.total || (feed.at(-1) || [0,0])[1]);
         note = `Live feed MTM · ${feed.length} recorded point${feed.length === 1 ? "" : "s"} joined in order (no smoothing)${exits.length ? ` · rings = recorded leg-exit realised P&L` : ""} · IST`;
-      } else if (latest && (feed = parseMtmSeries(latest)).length) {
+      } else if (closed && latest && (feed = parseMtmSeries(latest)).length) {
         mode = "mtm";
         finalV = Number(latest.pnl || 0);
         note = `Reconstructed from historical market prices · minute MTM (realised + unrealised) · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
-      } else if (latest && (latest.positions || []).length) {
+      } else if (closed && latest && (latest.positions || []).length) {
         mode = "legs";
         finalV = Number(latest.pnl || 0);
         let acc = 0;
@@ -1504,7 +1528,8 @@
         note = `Recorded leg-by-leg cumulative realised P&L · intraday MTM not recorded for this session · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
       } else {
         finalV = 0;
-        note = s.has_csv ? "No recorded session points yet" : "Paper strategy — live session points appear during market hours";
+        note = !closed ? "Today · awaiting live feed points (no trade yet or feed connecting)"
+          : (s.has_csv ? "No recorded session points yet" : "Paper strategy — live session points appear during market hours");
       }
       const vals = [0, finalV, ...feed.map(p => p[1]), ...exits.map(p => p[1]), ...legSeq];
       let min = Math.min(...vals), max = Math.max(...vals);
@@ -1569,8 +1594,9 @@
     function renderTodayTable() {
       const s = state.byId[state.activeId]; if (!s) return;
       const lv = state.liveState[s.id] || { positions: [] };
-      let rows = (lv.positions || []).slice(), note = `${s.code} · Live session feed`;
-      if (!rows.length && s.recent_sessions && s.recent_sessions[0]) { const lat = s.recent_sessions[0]; rows = lat.positions.map(p => ({ ...p, status: "closed", ltp: p.exit_price })); note = `Latest recorded session (${lat.date}) · Market standby`; }
+      const night0 = isIndia(s) && !getMarketStatus().isOpen;
+      let rows = (lv.positions || []).slice(), note = night0 ? `${s.code} · Live session feed` : `${s.code} · Today · ${lv.inFeed ? liveStatusLabel(lv) : "Awaiting feed"}${rows.length ? "" : " · no legs yet"}`;
+      if (!rows.length && night0 && s.recent_sessions && s.recent_sessions[0]) { const lat = s.recent_sessions[0]; rows = lat.positions.map(p => ({ ...p, status: "closed", ltp: p.exit_price })); note = `Latest recorded session (${lat.date}) · Market standby`; }
       const filtered = rows.filter(p => state.todayFilter === "all" || p.status === state.todayFilter);
       document.getElementById("todayMeta").textContent = note;
       const night = isIndia(s) && !getMarketStatus().isOpen;
@@ -1958,7 +1984,7 @@
         const open = (String(sd.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (Array.isArray(sd.positions) ? sd.positions : []).filter(p => p.active !== false)).map(p => ({ instrument: stripTs(p.tsym || p.symbol || p.instrument || id), expiry: p.expiry || "—", order_type: p.side || "SELL", status: "open", qty: p.qty || 1, entry_price: Number(p.entry_price || p.entry || 0), ltp: Number(p.current_price || p.ltp || p.entry_price || 0), exit_price: null, pnl: p.side === "SELL" ? (Number(p.entry_price || 0) - Number(p.current_price || p.entry_price || 0)) * Number(p.qty || 1) : (Number(p.current_price || p.entry_price || 0) - Number(p.entry_price || 0)) * Number(p.qty || 1), exit_reason: "Open Position" }));
         const closed = (Array.isArray(sd.closed_positions) ? sd.closed_positions : []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || p.tsym || p.symbol || id), expiry: p.expiry || "—", order_type: p.order_type || p.side || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
         const real = closed.reduce((a, p) => a + p.pnl, 0), unrl = Number(sd.pnl || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
-        state.liveState[id] = { status: sd.status || "", realized: real, unrealized: unrl, total: tot, series: appendFeedPoint(prev, d.last_update, tot), exits: exitPoints(sd.closed_positions, todayIso), positions: [...open, ...closed] };
+        state.liveState[id] = { status: sd.status || "", inFeed: true, tradeTaken: sd.trade_taken, feedDate: todayIso, realized: real, unrealized: unrl, total: tot, series: appendFeedPoint(prev, d.last_update, tot), exits: exitPoints(sd.closed_positions, todayIso), positions: [...open, ...closed] };
       });
       const smap = { big_candle_itm1_h400:"strat_bc", opt_orb30_step2010:"strat_orb", short_4lot_r2_notp:"strat_4l", hw_buy_ce:"strat_hw", decay_momentum:"strat_dm" };
       if (Array.isArray(d.standalone_bots)) {
@@ -1967,7 +1993,7 @@
           const open = (String(bot.status || "").toUpperCase() === "CLOSED_FOR_DAY" ? [] : (bot.open_legs || []).filter(l => l.active !== false)).map(l => ({ instrument: stripTs(l.symbol || bot.name), expiry: "—", order_type: l.side || "SELL", status: "open", qty: l.qty || 1, entry_price: Number(l.entry || 0), ltp: Number(l.ltp || l.entry || 0), exit_price: null, pnl: l.side === "SELL" ? (Number(l.entry || 0) - Number(l.ltp || l.entry || 0)) * Number(l.qty || 1) : (Number(l.ltp || l.entry || 0) - Number(l.entry || 0)) * Number(l.qty || 1), exit_reason: "Open Position" }));
           const closed = (bot.closed_positions || []).filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso).map(p => ({ instrument: stripTs(p.instrument || bot.name), expiry: p.expiry || "—", order_type: p.order_type || "SELL", status: "closed", qty: p.qty || 1, entry_price: Number(p.entry_price || 0), ltp: Number(p.exit_price || 0), exit_price: Number(p.exit_price || 0), pnl: Number(p.pnl || 0), exit_reason: stripTs(p.exit_reason || (Number(p.pnl || 0) >= 0 ? "Profit Exit" : "Risk Exit")) }));
           const real = Number(bot.realized_today != null ? bot.realized_today : closed.reduce((a, p) => a + p.pnl, 0)), unrl = Number(bot.unrealized || 0), tot = real + unrl, prev = state.liveState[id]?.series || [];
-          state.liveState[id] = { status: bot.status || "", realized: real, unrealized: unrl, total: tot, series: appendFeedPoint(prev, d.last_update, tot), exits: exitPoints(bot.closed_positions, todayIso), positions: [...open, ...closed] };
+          state.liveState[id] = { status: bot.status || "", inFeed: true, tradeTaken: bot.trade_taken, feedDate: todayIso, realized: real, unrealized: unrl, total: tot, series: appendFeedPoint(prev, d.last_update, tot), exits: exitPoints(bot.closed_positions, todayIso), positions: [...open, ...closed] };
         });
       }
       if (state.view === "grid") renderMarketplaceGrid();
@@ -2133,6 +2159,6 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261229e"></script>
+    <script defer src="/space-redesign.js?v=20261229g"></script>
   </body>
 </html>
