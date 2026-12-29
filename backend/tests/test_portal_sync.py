@@ -192,3 +192,24 @@ def test_parse_targets_and_market_hours():
     ist = ZoneInfo("Asia/Kolkata")
     assert sync_mod.market_open(datetime(2026, 12, 29, 12, 0, tzinfo=ist)) is True
     assert sync_mod.market_open(datetime(2026, 12, 29, 20, 0, tzinfo=ist)) is False
+
+def test_next_day_waiting_preserves_final_snapshot(client):
+    _provision(client, "Krishna", [{"strategy_key": "krishna-decay", "name": "Decay Momentum",
+                                   "mode": "LIVE", "section": "own"}])
+    db = client.app.state.db
+    kid = db.one("SELECT id FROM customers WHERE username='Krishna'")["id"]
+    sync_mod.store_payload(db, kid, _payload(pnl=4264.0))
+    nxt = _payload(pnl=None)
+    nxt["as_of"] = "2026-12-29T20:32:00+05:30"
+    nxt["account"] = {**nxt["account"], "capital_inr": None, "margin_available_inr": None}
+    s = nxt["strategies"][0]
+    s["session_date"] = "2999-01-01"; s["status"] = "WAITING_FOR_ENTRY"
+    s["today"] = {"date": "2999-01-01", "pnl_inr": None}
+    s["open_legs"] = []; s["closed_legs"] = []
+    sync_mod.store_payload(db, kid, nxt)
+    assert client.post("/auth/login", json={"identifier": "Krishna",
+                                            "password": "temporary-test-password"}).status_code == 200
+    d = client.get("/customer/dashboard").json()
+    assert d["summary"]["today_pnl_inr"] == 4264.0
+    assert d["summary"]["capital_inr"] == 88947.76
+    assert d["strategies"][0]["session_date"] == "2026-12-29"
