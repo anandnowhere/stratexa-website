@@ -466,3 +466,122 @@
  })();
 })();
 
+
+/* Animated scroll (2026-12-29): progress bar, blueprint parallax,
+   IntersectionObserver scroll-reveal with stagger, static count-up.
+   Content is visible by default; this only enhances. Reduced motion = off.
+   Live PnL/prices are never count-up animated. */
+(function(){
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduced)return;
+ const doc=document.documentElement;
+ /* Progress bar + parallax, rAF-throttled, transform only */
+ const bar=document.createElement('div');bar.id='sx-scroll-progress';bar.setAttribute('aria-hidden','true');
+ document.body.appendChild(bar);
+ let ticking=false;
+ const onScroll=()=>{
+   if(ticking)return;ticking=true;
+   requestAnimationFrame(()=>{
+     ticking=false;
+     const max=doc.scrollHeight-innerHeight;
+     const y=scrollY;
+     bar.style.transform='scaleX('+(max>0?Math.min(1,Math.max(0,y/max)):0)+')';
+     if(innerWidth>768&&y<1000)doc.style.setProperty('--sx-par',Math.min(48,y*.08).toFixed(1)+'px');
+   });
+ };
+ addEventListener('scroll',onScroll,{passive:true});
+ addEventListener('resize',onScroll,{passive:true});
+ onScroll();
+ /* Scroll reveal */
+ const SEL=[
+  '.section-header','.sx-featured-head','.service-card','.testimonial-card','.process-step-card',
+  '.strategy-card','.sx-broker-chip','.sx-scenario-card','.sx-timeline li','.sx-risk',
+  '.calculator-card','.consultation-form-card','.contact-item','.security-trust-item',
+  '.pricing-step-card','.result-stat-card','.article-card','.featured-article-card',
+  '.faq-item','.perk','.mcard','.mp-toolbar','.panel','.twrap','.heat-wrap',
+  '.web-kpi','.web-panel','.web-reminder','.kpi-card','.panel-card','.metric-card-editorial',
+  '.obs-card','.web-card','.section-card','.lead-magnet-card','.lock-card','.pricing-strip',
+  '.sx-livebar','.sx-conv','.footer-content>*','.sx-estimator'
+ ].join(',');
+ const SKIP='header,#sx-global-ticker,dialog,.sx-cmp-tray,.sx-cmp-overlay,.sticky-cta,.sx-sticky-cta,.hero-content,.hero-visual,.intro-inner,.sx-hero-split,.sx-hub-switch,.sx-login-main .card';
+ const io=new IntersectionObserver(es=>{
+   es.forEach(e=>{
+     if(!e.isIntersecting)return;
+     io.unobserve(e.target);
+     e.target.classList.add('sx-in');
+     const el=e.target,delay=parseFloat(getComputedStyle(el).getPropertyValue('--sx-d'))||0;
+     setTimeout(()=>{el.classList.remove('sx-reveal','sx-in','sx-from-left','sx-from-right','sx-zoom');
+       el.style.removeProperty('--sx-d');},950+delay);
+   });
+ },{threshold:.1,rootMargin:'0px 0px -6% 0px'});
+ const tag=(root)=>{
+   const els=[];
+   if(root.nodeType!==1)return;
+   if(root.matches&&root.matches(SEL))els.push(root);
+   if(root.querySelectorAll)root.querySelectorAll(SEL).forEach(el=>els.push(el));
+   els.forEach(el=>{
+     if(el.dataset.sxTagged||el.closest(SKIP))return;
+     el.dataset.sxTagged='1';
+     const parent=el.parentElement;
+     /* Re-rendered batches (filter/search/tab switch) appear instantly:
+        only the first batch in a container gets the entrance stagger. */
+     if(parent&&parent.dataset.sxBatchDone)return;
+     const sibs=parent?[...parent.children].filter(c=>c.matches(SEL)):[el];
+     const idx=Math.max(0,sibs.indexOf(el));
+     const step=el.classList.contains('sx-broker-chip')?40:70;
+     el.style.setProperty('--sx-d',(idx%8)*step+'ms');
+     if(el.classList.contains('sx-hero-panel')||el.classList.contains('calculator-card')||
+        el.classList.contains('consultation-form-card'))el.classList.add('sx-zoom');
+     el.classList.add('sx-reveal');
+     const r=el.getBoundingClientRect();
+     if(r.top<innerHeight*.88&&r.bottom>0){
+       /* Already in view at tag time: show without a hidden flash.
+          Async-rendered cards (marketplace grid) still stagger in. */
+       if(el.classList.contains('mcard')||el.classList.contains('web-kpi')||el.classList.contains('web-panel')){
+         requestAnimationFrame(()=>requestAnimationFrame(()=>io.observe(el)));
+       }else{
+         el.classList.remove('sx-reveal','sx-zoom');el.style.removeProperty('--sx-d');
+       }
+     }else io.observe(el);
+   });
+   /* Mark containers whose first batch is in, after a grace period so the
+      initial async render still animates but later re-renders do not. */
+   document.querySelectorAll('.mp-grid,.web-main,#detailView').forEach(c=>{
+     if(!c.dataset.sxBatchTimer){c.dataset.sxBatchTimer='1';
+       setTimeout(()=>{c.dataset.sxBatchDone='1';},6000);}
+   });
+ };
+ tag(document.body);
+ let moTimer=null;
+ new MutationObserver(muts=>{
+   const added=[];
+   muts.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)added.push(n);}));
+   if(!added.length)return;
+   clearTimeout(moTimer);
+   moTimer=setTimeout(()=>added.forEach(tag),120);
+ }).observe(document.body,{childList:true,subtree:true});
+ /* Safety: never leave in-view content hidden */
+ setTimeout(()=>{
+   document.querySelectorAll('.sx-reveal:not(.sx-in)').forEach(el=>{
+     const r=el.getBoundingClientRect();
+     if(r.top<innerHeight&&r.bottom>0)el.classList.add('sx-in');
+   });
+ },4000);
+ /* Count-up: static published counts only (data-sx-count), never live PnL */
+ const cio=new IntersectionObserver(es=>{
+   es.forEach(e=>{
+     if(!e.isIntersecting)return;
+     cio.unobserve(e.target);
+     const el=e.target,end=parseFloat(el.textContent.replace(/[^0-9.]/g,''))||parseFloat(el.dataset.sxCount),dec=+(el.dataset.sxDecimals||0);
+     if(!isFinite(end))return;
+     const pre=el.dataset.sxPrefix||'',suf=el.dataset.sxSuffix||'',t0=performance.now(),dur=900;
+     const step=t=>{
+       const p=Math.min(1,(t-t0)/dur),ease=1-Math.pow(1-p,3);
+       el.textContent=pre+(end*ease).toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;
+       if(p<1)requestAnimationFrame(step);
+     };
+     requestAnimationFrame(step);
+   });
+ },{threshold:.4});
+ document.querySelectorAll('[data-sx-count]').forEach(el=>cio.observe(el));
+})();
