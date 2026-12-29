@@ -7,7 +7,7 @@
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const num = v => (v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Number(v));
-  const inr = v => { const n = num(v); return n === null ? "—" : (n < 0 ? "−₹" : "₹") + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 }); };
+  const inr = v => { const n = num(v); return n === null ? "—" : (n < 0 ? "−₹" : "₹") + Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   const signed = v => { const n = num(v); return n === null ? "—" : (n > 0 ? "+" : "") + inr(n); };
   const pct = v => { const n = num(v); return n === null ? "—" : (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2) + "%"; };
   const plainPct = v => { const n = num(v); return n === null ? "—" : n.toFixed(2) + "%"; };
@@ -96,7 +96,7 @@
       sync_pending: "Sync pending", pending_portal_sync: "Pending sync",
       unavailable: "Unavailable", ok: "Synced", never: "Sync pending" };
     if (map[t]) return map[t];
-    if (/^[A-Z_]+$/.test(t)) return t.toLowerCase().replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+    if (/^[A-Za-z_]+$/.test(t) && t.includes("_")) return t.toLowerCase().replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
     return t;
   };
   const syncStatusOf = x => {

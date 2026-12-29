@@ -274,3 +274,9 @@ html.sx-has-ticker body.sx-app{padding-top:0!important}
 .web-group .web-row-actions{min-width:226px}
 @media(max-width:1120px){.web-grid{grid-template-columns:minmax(0,1fr)}.web-right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
 @media(max-width:860px){.web-grid{grid-template-columns:minmax(0,1fr)}.web-right{grid-template-columns:minmax(0,1fr)}.web-panel{min-width:0}}
+
+/* Integration pass: readable grouped table, no per-word wrapping */
+.web-group .web-table{min-width:1020px}
+.web-group .web-table td.num .sx-meta{max-width:150px;margin-left:auto}
+.web-summary-rows b{max-width:58%}
+@media(max-width:860px){.web-group .web-table{min-width:940px}}
