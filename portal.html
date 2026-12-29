@@ -708,13 +708,13 @@
   <main class="mp-wrap" id="mpView">
     <div class="mp-toolbar">
       <div class="market-tabs" role="tablist" aria-label="Market segments">
-        <button class="mtab" role="tab" aria-selected="true" data-mkt="india">Indian Market <span class="cnt" id="cntIndia" data-sx-count="18">18</span></button>
-        <button class="mtab" role="tab" aria-selected="false" data-mkt="crypto">Crypto Market <span class="cnt" id="cntCrypto" data-sx-count="1">1</span></button>
+        <button class="mtab" role="tab" aria-selected="true" data-mkt="india">Indian Market <span class="cnt" id="cntIndia">18</span></button>
+        <button class="mtab" role="tab" aria-selected="false" data-mkt="crypto">Crypto Market <span class="cnt" id="cntCrypto">1</span></button>
       </div>
       <div class="style-tabs" id="styleTabs" role="tablist" aria-label="Strategy style">
-        <button class="stab" role="tab" aria-selected="true" data-style="all">All <span class="cnt" id="cntAll" data-sx-count="18">18</span></button>
-        <button class="stab" role="tab" aria-selected="false" data-style="short">Shorting <span class="cnt" id="cntShort" data-sx-count="13">13</span></button>
-        <button class="stab" role="tab" aria-selected="false" data-style="buy">Buying <span class="cnt" id="cntBuy" data-sx-count="5">5</span></button>
+        <button class="stab" role="tab" aria-selected="true" data-style="all">All <span class="cnt" id="cntAll">18</span></button>
+        <button class="stab" role="tab" aria-selected="false" data-style="short">Shorting <span class="cnt" id="cntShort">13</span></button>
+        <button class="stab" role="tab" aria-selected="false" data-style="buy">Buying <span class="cnt" id="cntBuy">5</span></button>
       </div>
       <div class="mp-controls">
         <div class="search-box">
@@ -1582,11 +1582,11 @@
           return "Minute MTM · smooth curve through points reconstructed from historical market prices";
         return "Minute MTM · smooth curve through recorded points";
       };
-      if (!closed && lv && lv.inFeed && ((lv.series && lv.series.length) || backendUsable)) {
+      if (!closed && ((lv && lv.inFeed && lv.series && lv.series.length) || backendUsable)) {
         mode = "live";
         feed = mergedLive();
-        exits = (lv.exits || []).filter(p => p[0] >= T0 && p[0] <= T1);
-        finalV = Number(lv.total ?? (feed.at(-1) || [0,0])[1]);
+        exits = ((lv && lv.exits) || []).filter(p => p[0] >= T0 && p[0] <= T1);
+        finalV = Number((lv && lv.inFeed ? lv.total : null) ?? (feed.at(-1) || [0,0])[1]);
         if (feed.length && Math.abs(feed.at(-1)[1] - finalV) > 0.011) feed = [...feed.slice(0, -1), [feed.at(-1)[0], finalV, "recorded"]];
         note = `${sourceNote(feed)} · ${feed.length} points${exits.length ? " · rings = leg-exit realised P&L" : ""} · IST`;
       } else if (closed && backendUsable) {
