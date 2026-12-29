@@ -1105,6 +1105,7 @@
     function fmtCompact(v, cur = "INR") { const n = Number(v || 0), sg = n < 0 ? "−" : (n > 0 ? "+" : ""), a = Math.abs(n); if (cur === "USD") return `${sg}$${a.toFixed(0)}`; if (a >= 1e5) return `${sg}₹${(a / 1e5).toFixed(2)}L`; if (a >= 1e3) return `${sg}₹${(a / 1e3).toFixed(1)}k`; return `${sg}₹${a.toFixed(0)}`; }
     function tone(v) { return v > 0 ? "pos" : (v < 0 ? "neg" : "flat"); }
     function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    function fmtDateFull(d) { const q = String(d || "").slice(0, 10).split("-"); const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(q[1]) - 1]; return mn && q[0] && q[2] ? `${Number(q[2])} ${mn} ${q[0]}` : String(d || ""); }
     function stripTs(s) { return String(s ?? "").replace(/\b\d{1,2}:\d{2}(:\d{2})?\s*(IST|AM|PM)?\b/gi, "").trim(); }
     function cssVar(n, fb) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb; }
 
@@ -1306,7 +1307,7 @@
           : (market.isOpen && isIndia(s)
               ? `<div class="mc-daily-strip"><span>Today · ${state.liveConnected ? "Not in today's feed" : "Connecting"}</span><strong class="flat">Awaiting</strong></div>`
               : (latest
-                  ? `<div class="mc-daily-strip"><span>Last session P&amp;L · ${esc(latest.date)}</span><strong class="${tone(latest.pnl)}">${fmtSigned(latest.pnl, s.currency, 2)}</strong></div>`
+                  ? `<div class="mc-daily-strip"><span>Last session P&amp;L · ${esc(fmtDateFull(latest.date))}</span><strong class="${tone(latest.pnl)}">${fmtSigned(latest.pnl, s.currency, 2)}</strong></div>`
                   : `<div class="mc-daily-strip"><span>${s.has_csv?"Last session":"Paper"}</span><strong class="flat">${s.has_csv?"No trade":"Paper"}</strong></div>`));
 
         return `
@@ -1465,7 +1466,7 @@
         document.getElementById("mtmBasis").textContent = "VERIFIED · GROSS";
         mtmEl.className = `big-mtm ${tone(latestCsv.pnl)}`;
         mtmEl.innerHTML = `${fmtSigned(latestCsv.pnl, s.currency, 2)}<small>${esc(latestCsv.date)} · Final · ${esc(latestCsv.exit_reason)}</small>`;
-        sEye.textContent = `Last Market Date · ${latestCsv.date}`;
+        sEye.textContent = `Last Market Date · ${fmtDateFull(latestCsv.date)}`;
         sHead.textContent = "Session Summary";
         sRealEl.className = tone(latestCsv.pnl);
         sRealEl.textContent = fmtSigned(latestCsv.pnl, s.currency, 2);
@@ -1593,17 +1594,17 @@
         mode = "mtm";
         feed = backendPts;
         finalV = feed.at(-1)[1];
-        note = `${sourceNote(feed)} · final ${fmtSigned(finalV, s.currency, 2)} · ${backend.date}`;
+        note = `${sourceNote(feed)} · final ${fmtSigned(finalV, s.currency, 2)} · ${fmtDateFull(backend.date)}`;
       } else if (closed && latest && (feed = parseMtmSeries(latest)).length) {
         mode = "mtm";
         finalV = Number(latest.pnl || 0);
-        note = `Minute MTM · smooth curve through points reconstructed from historical market prices · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
+        note = `Minute MTM · smooth curve through points reconstructed from historical market prices · final ${fmtSigned(finalV, s.currency, 2)} · ${fmtDateFull(latest.date)}`;
       } else if (closed && latest && (latest.positions || []).length) {
         mode = "legs";
         finalV = Number(latest.pnl || 0);
         let acc = 0;
         (latest.positions || []).forEach(p => { acc = Math.round((acc + Number(p.pnl || 0)) * 100) / 100; legSeq.push(acc); });
-        note = `Recorded leg-by-leg cumulative realised P&L · intraday MTM not recorded for this session · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
+        note = `Recorded leg-by-leg cumulative realised P&L · intraday MTM not recorded for this session · final ${fmtSigned(finalV, s.currency, 2)} · ${fmtDateFull(latest.date)}`;
       } else {
         finalV = 0;
         note = !closed ? "Today · awaiting live feed points (no trade yet or feed connecting)"
@@ -1676,7 +1677,7 @@
       const lv = state.liveState[s.id] || { positions: [] };
       const night0 = isIndia(s) && !getMarketStatus().isOpen;
       let rows = (lv.positions || []).slice(), note = night0 ? `${s.code} · Live session feed` : `${s.code} · Today · ${lv.inFeed ? liveStatusLabel(lv) : "Awaiting feed"}${rows.length ? "" : " · no legs yet"}`;
-      if (!rows.length && night0 && s.recent_sessions && s.recent_sessions[0]) { const lat = s.recent_sessions[0]; rows = lat.positions.map(p => ({ ...p, status: "closed", ltp: p.exit_price })); note = `Latest recorded session (${lat.date}) · Market standby`; }
+      if (!rows.length && night0 && s.recent_sessions && s.recent_sessions[0]) { const lat = s.recent_sessions[0]; rows = lat.positions.map(p => ({ ...p, status: "closed", ltp: p.exit_price })); note = `Latest recorded session (${fmtDateFull(lat.date)}) · Market standby`; }
       const filtered = rows.filter(p => state.todayFilter === "all" || p.status === state.todayFilter);
       document.getElementById("todayMeta").textContent = note;
       const night = isIndia(s) && !getMarketStatus().isOpen;
@@ -1695,7 +1696,7 @@
       const s = state.byId[state.activeId]; if (!s) return;
       const eqSvg = document.getElementById("equitySvg"), ddSvg = document.getElementById("ddSvg"), tip = document.getElementById("eqTip");
       document.getElementById("curveTitle").textContent = `${s.code} · Equity Curve, Drawdown & Monthly Returns`;
-      document.getElementById("curveSpanBadge").textContent = s.has_csv ? `${s.stats.date_from} → ${s.stats.date_to}` : "Paper Mode";
+      document.getElementById("curveSpanBadge").textContent = s.has_csv ? `${fmtDateFull(s.stats.date_from)} → ${fmtDateFull(s.stats.date_to)}` : "Paper Mode";
       document.getElementById("curveSessionsBadge").textContent = s.has_csv ? `${s.stats.sessions} Sessions · ${s.stats.trades.toLocaleString("en-IN")} Legs` : "Live Tracking";
       const osEl = document.getElementById("overallSummary");
       if (osEl) {
@@ -1900,7 +1901,7 @@
             <span class="br-pnl ${r.cls}">${r.amt}</span>
           </div>`).join("");
         document.getElementById("lockTitle").textContent = `Unlock ${s.code} ${s.name} · ₹99`;
-        document.getElementById("lockBody").innerHTML = `Last <strong>3 sessions free</strong>. Unlock all <strong>${s.stats.sessions} verified sessions</strong> (${esc(s.stats.date_from)} → ${esc(s.stats.date_to)}) for <strong>${esc(s.code)}</strong> only.`;
+        document.getElementById("lockBody").innerHTML = `Last <strong>3 sessions free</strong>. Unlock all <strong>${s.stats.sessions} verified sessions</strong> (${esc(fmtDateFull(s.stats.date_from))} → ${esc(fmtDateFull(s.stats.date_to))}) for <strong>${esc(s.code)}</strong> only.`;
         document.getElementById("btnOpenUnlock").textContent = `Unlock ${s.code} · ₹99 →`;
       }
     }
@@ -1974,7 +1975,7 @@
     function openUnlockModal() {
       const s = state.byId[state.activeId]; if (!s) return;
       document.getElementById("uTitle").textContent = `Unlock ${s.code} · ₹99`;
-      document.getElementById("uDesc").textContent = `All ${s.stats.sessions} verified sessions (${s.stats.date_from} → ${s.stats.date_to}), exit reasons, PDF & CSV for ${s.name}. 100% credited on deployment.`;
+      document.getElementById("uDesc").textContent = `All ${s.stats.sessions} verified sessions (${fmtDateFull(s.stats.date_from)} → ${fmtDateFull(s.stats.date_to)}), exit reasons, PDF & CSV for ${s.name}. 100% credited on deployment.`;
       document.getElementById("uNote").textContent = `${s.code} Archive`;
       document.getElementById("unlockRefInput").value = ""; document.getElementById("unlockErr").style.display = "none";
       document.getElementById("unlockDialog").showModal();
@@ -2239,7 +2240,7 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261229top1"></script>
+    <script defer src="/space-redesign.js?v=20261229ist1"></script>
     <script defer src="/compare.js?v=20261229a"></script>
   </body>
 </html>
