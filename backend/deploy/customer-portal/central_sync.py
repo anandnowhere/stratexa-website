@@ -316,7 +316,6 @@ def _file_meta(path: Path, kind: str):
         "file_id": hashlib.sha256(str(path).encode()).hexdigest()[:16],
         "name": path.name, "kind": kind, "size_bytes": path.stat().st_size,
         "generated_at": datetime.datetime.fromtimestamp(path.stat().st_mtime, IST).isoformat(timespec="seconds"),
-        "_path": str(path),
     }
 
 
