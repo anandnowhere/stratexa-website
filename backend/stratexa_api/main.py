@@ -2029,19 +2029,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not strat: err(404, "Strategy not found")
         if not has_entitlement(row["id"], strat["id"]): err(403, "Unlock this strategy history to download its report files")
         media = "application/pdf" if kind == "pdf" else "text/csv"
-        # Raw imported report files are paused: they contain Spot at
-        # Entry/Exit, strikes and entry/exit prices. Serve only the
-        # generated day-level interim report until the approved format lands.
-        generated = reports.generated_report(strat["id"], kind)
-        if generated is None:
+        # Serve the latest valid daily PDF/CSV (synced into the private
+        # reports dir by sync_latest_reports.py). Files failing validation
+        # (spot/internal-broker CSV columns, bad or spot/Fyers-bearing PDF)
+        # are skipped for the newest older valid file, else the generated
+        # day-level interim report -- a spot-bearing file is never served.
+        download = reports.report_download(strat["id"], kind)
+        if download is None:
             return JSONResponse({"status": "private_data_unavailable",
                 "error": "This report is not available yet. Please contact "
                          "hello@stratexa.in and we will send it to you."},
                 status_code=503)
-        body, filename = generated
-        audit(row["email"], "report.download.generated", "strategy", strat["id"], kind)
-        return Response(content=body, media_type=media, headers={
-            "Content-Disposition": f'attachment; filename="{filename}"'})
+        body, filename, source, updated_at = download
+        audit(row["email"], f"report.download.{source}", "strategy", strat["id"],
+              f"{kind}:{filename}")
+        headers = {"Content-Disposition":
+                   'attachment; filename="' + filename.replace('"', "") + '"',
+                   "X-Stratexa-Report-Source": source}
+        if updated_at is not None:
+            from email.utils import format_datetime
+            headers["Last-Modified"] = format_datetime(
+                updated_at.astimezone(timezone.utc), usegmt=True)
+            headers["X-Stratexa-Report-Updated-At"] = updated_at.isoformat(timespec="seconds")
+        return Response(content=body, media_type=media, headers=headers)
 
     @app.post("/leads", status_code=201)
     def create_lead(body: LeadIn):

@@ -1,0 +1,24 @@
+[Unit]
+Description=Stratexa daily report sync (latest PDF/CSV into private reports dir)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=stratexa-api
+Group=stratexa-api
+WorkingDirectory=/opt/stratexa-api/backend
+EnvironmentFile=/etc/stratexa-api.env
+# Generation dir written by the daily background task on OVH (read-only here).
+# Override in /etc/stratexa-api.env if the generator moves.
+Environment=REPORT_SOURCE_DIR=/home/ubuntu/STRATEXA/Website/public/reports
+ExecStart=/opt/stratexa-api/backend/.venv/bin/python /opt/stratexa-api/backend/scripts/sync_latest_reports.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths=/home/ubuntu/STRATEXA/Website/public/reports
+ReadWritePaths=/var/lib/stratexa-api/private
+
+[Install]
+WantedBy=multi-user.target

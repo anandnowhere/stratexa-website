@@ -1,7 +1,10 @@
 from __future__ import annotations
-import json, smtplib, time
+import csv, io, json, re, smtplib, time, zlib
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from email.message import EmailMessage
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import httpx
 from .config import Settings
 
@@ -82,6 +85,185 @@ def filter_live_for_strategies(data: dict, strategy_ids: list[str]) -> dict:
         elif sid in data: out["strategies"][sid] = data[sid]
     return out
 
+IST = ZoneInfo("Asia/Kolkata")
+REPORT_MAX_BYTES = 64 * 1024 * 1024
+_FILENAME_DATE_RE = re.compile(
+    r"(20\d{2})[-_.](\d{2})[-_.](\d{2})|(20\d{2})(\d{2})(\d{2})"
+    r"|(\d{2})[-_.](\d{2})[-_.](20\d{2})")
+# CSV columns that must never reach an entitled download: spot (reveals
+# strategy logic) and internal-broker / account identifiers.
+_FORBIDDEN_CSV_TOKENS = ("spot", "clientid", "fyers", "shoonya",
+                         "finvasia", "orderid", "tradeid", "portalurl")
+# Exact broker-identity columns only: a legit "brokerage" column passes.
+_FORBIDDEN_CSV_EXACT = {"broker", "brokername", "brokerid", "brokeraccount"}
+_PDF_FORBIDDEN = (b"spot at entry", b"spot at exit", b"spot_at_entry",
+                  b"spot_at_exit", b"spot entry", b"spot exit",
+                  b"entry spot", b"exit spot", b"fyers")
+
+def filename_date(name: str) -> date | None:
+    """First plausible YYYY-MM-DD / YYYYMMDD / DD-MM-YYYY date in a name."""
+    for m in _FILENAME_DATE_RE.finditer(name or ""):
+        g = m.groups()
+        try:
+            if g[0]: return date(int(g[0]), int(g[1]), int(g[2]))
+            if g[3]: return date(int(g[3]), int(g[4]), int(g[5]))
+            return date(int(g[8]), int(g[7]), int(g[6]))
+        except ValueError:
+            continue
+    return None
+
+def validate_csv_bytes(data: bytes) -> tuple[bool, str]:
+    if not data.strip():
+        return False, "empty_csv"
+    text = data[:65536].decode("utf-8-sig", "replace")
+    first = next((ln for ln in text.splitlines() if ln.strip()), "")
+    try:
+        headers = next(csv.reader(io.StringIO(first)))
+    except Exception:
+        return False, "unparseable_csv_header"
+    headers = [h.strip() for h in headers if h.strip()]
+    if len(headers) < 2:
+        return False, "csv_header_too_few_columns"
+    for h in headers:
+        norm = re.sub(r"[^a-z0-9]", "", h.lower())
+        if norm in _FORBIDDEN_CSV_EXACT or \
+                any(tok in norm for tok in _FORBIDDEN_CSV_TOKENS):
+            return False, f"forbidden_csv_column:{h}"
+    return True, "ok"
+
+def validate_pdf_bytes(data: bytes) -> tuple[bool, str]:
+    if not data.startswith(b"%PDF"):
+        return False, "missing_pdf_header"
+    if b"%%EOF" not in data[-4096:]:
+        return False, "truncated_pdf_no_eof"
+    # Raw-byte scan plus FlateDecode stream scan (stdlib zlib only, no
+    # heavy PDF dependency). Compressed text that is not Flate, or text
+    # drawn as glyph ids, will not be caught here -- the daily generator
+    # must still emit the approved spot-free format; this is a guardrail.
+    haystacks = [data.lower()]
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
+        try:
+            haystacks.append(zlib.decompress(m.group(1)).lower())
+        except Exception:
+            pass
+    for hay in haystacks:
+        for needle in _PDF_FORBIDDEN:
+            if needle in hay:
+                return False, f"forbidden_pdf_text:{needle.decode()}"
+    return True, "ok"
+
+def validate_report_bytes(kind: str, data: bytes) -> tuple[bool, str]:
+    if len(data) > REPORT_MAX_BYTES:
+        return False, "report_too_large"
+    return validate_pdf_bytes(data) if kind == "pdf" else validate_csv_bytes(data)
+
+def validate_report_file(path: Path, kind: str) -> tuple[bool, str]:
+    try:
+        if path.stat().st_size > REPORT_MAX_BYTES:
+            return False, "report_too_large"
+        return validate_report_bytes(kind, path.read_bytes())
+    except OSError as e:
+        return False, f"unreadable:{type(e).__name__}"
+
+def _norm_stem(stem: str) -> str:
+    return re.sub(r"[\s]+", "_", str(stem or "").strip().lower())
+
+def report_refs(strat: dict | None, record: dict | None, kind: str) -> tuple[str, list[str], set[str]]:
+    """(exact filename from the history record, candidate stems, generic stems).
+
+    Stems cover the record's pdf_file/csv_file stems (both kinds, since a
+    daily pair often shares one base name) plus CODE_id / id_CODE / id /
+    code, so dated variants like STEM_2026-12-29.pdf and
+    CODE_strat_7_2026-12-29.pdf map to the strategy.
+    """
+    record = record or {}
+    exact = Path(str(record.get(f"{kind}_file") or record.get(f"{kind}_url") or "")).name
+    stems: list[str] = []
+    for k in (kind, "pdf" if kind == "csv" else "csv"):
+        ref = Path(str(record.get(f"{k}_file") or record.get(f"{k}_url") or "")).name
+        if ref:
+            stems.append(_norm_stem(Path(ref).stem))
+    sid = _norm_stem((strat or {}).get("id") or "")
+    code = _norm_stem((strat or {}).get("code") or "")
+    for s in (f"{code}_{sid}" if code and sid else "", f"{sid}_{code}" if code and sid else "",
+              sid, code):
+        if s:
+            stems.append(s)
+    seen, out = set(), []
+    for s in stems:
+        if s and s not in seen:
+            seen.add(s); out.append(s)
+    # Bare id/code stems are generic: APEX_2026-12-29.pdf maps to APEX, but
+    # APEX_PRO_2026-12-29.pdf must not (it may be another strategy).
+    generic = {s for s in (sid, code) if s and s not in
+               {_norm_stem(Path(str(record.get(f"{k}_file") or "")).stem)
+                for k in ("pdf", "csv")}}
+    return exact, out, generic
+
+def _stem_matches(stem: str, stems: list[str], generic: set[str] | None = None) -> bool:
+    stem = _norm_stem(stem)
+    generic = generic or set()
+    for base in stems:
+        if stem == base:
+            return True
+        if stem.startswith(base) and len(stem) > len(base) and stem[len(base)] in "_-. ":
+            rest = stem[len(base):].strip("_-. ")
+            if rest in {"latest", "current", "updated", "report", "reports"}:
+                return True
+            if base in generic:
+                # Generic code/id: only a pure dated suffix counts.
+                if _FILENAME_DATE_RE.fullmatch(rest):
+                    return True
+            elif filename_date(rest) is not None:
+                return True
+        if stem.endswith(base) and len(stem) > len(base) and stem[-len(base) - 1] in "_-. ":
+            if filename_date(stem[: -len(base)]) is not None:
+                return True
+    return False
+
+def candidate_report_files(directory: Path, strat: dict | None,
+                           record: dict | None, kind: str) -> list[Path]:
+    """Matching files in `directory` (top level only), newest mtime first;
+    filename date then name break mtime ties."""
+    exact, stems, generic = report_refs(strat, record, kind)
+    if not stems or not directory.is_dir():
+        return []
+    out = []
+    for path in directory.iterdir():
+        if not path.is_file() or path.suffix.lower() != f".{kind}":
+            continue
+        if exact and path.name.lower() == exact.lower():
+            out.append(path)
+        elif _stem_matches(path.stem, stems, generic):
+            out.append(path)
+    def key(path: Path):
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        fdate = filename_date(path.name)
+        return (mtime, fdate.toordinal() if fdate else 0, path.name.lower())
+    return sorted(out, key=key, reverse=True)
+
+@dataclass(frozen=True)
+class LatestReport:
+    path: Path
+    kind: str
+    updated_at: datetime  # aware, Asia/Kolkata, from file mtime
+    @property
+    def filename(self) -> str:
+        return self.path.name
+    @property
+    def updated_at_iso(self) -> str:
+        return self.updated_at.isoformat(timespec="seconds")
+    @property
+    def updated_at_human(self) -> str:
+        return self.updated_at.strftime("%d %b %Y, %I:%M %p IST")
+
+def ist_from_mtime(mtime: float) -> datetime:
+    return datetime.fromtimestamp(mtime, tz=timezone.utc).astimezone(IST)
+
+
 class PrivateDataUnavailable(FileNotFoundError):
     """Private report payloads have not been imported to OVH yet."""
 
@@ -92,7 +274,9 @@ class ReportStore:
     misconfiguration can never re-expose locked history through the API
     while the same files are also downloadable statically.
     """
-    def __init__(self, settings: Settings): self.s = settings
+    def __init__(self, settings: Settings):
+        self.s = settings
+        self._valid_cache: dict[tuple, bool] = {}
     def _guard_path(self, path: Path) -> Path:
         if self.s.app_env == "production" and "public" in path.parts:
             raise PrivateDataUnavailable("private data path points into a public web root")
@@ -111,6 +295,37 @@ class ReportStore:
         for s in self._summary().get("strategies", []):
             if strategy_id in {s.get("id"), s.get("code")}: return s
         return None
+    def _is_valid(self, path: Path, kind: str) -> bool:
+        try:
+            st = path.stat()
+        except OSError:
+            return False
+        key = (str(path), kind, st.st_mtime_ns, st.st_size)
+        if key not in self._valid_cache:
+            self._valid_cache[key] = validate_report_file(path, kind)[0]
+        return self._valid_cache[key]
+
+    def _latest(self, strat: dict | None, record: dict | None, kind: str) -> LatestReport | None:
+        """Newest VALID report file for a strategy in the private reports
+        dir. Invalid newer files (spot CSV, bad/leaky PDF) are skipped in
+        favour of the newest older valid file; None means the caller
+        falls back to the generated day-level interim report."""
+        if kind not in {"pdf", "csv"} or not record:
+            return None
+        files_dir = self._guard_path(Path(self.s.files_dir))
+        for path in candidate_report_files(files_dir, strat, record, kind):
+            if self._is_valid(path, kind):
+                return LatestReport(path=path, kind=kind,
+                                    updated_at=ist_from_mtime(path.stat().st_mtime))
+        return None
+
+    def latest_report(self, strategy_id: str, kind: str) -> LatestReport | None:
+        try:
+            strat, record = self._history_record(strategy_id)
+            return self._latest(strat, record, kind)
+        except PrivateDataUnavailable:
+            return None
+
     def history(self, strategy_id: str) -> dict | None:
         # Resolve code -> id first so APEX and strat_2 both work, without path traversal.
         strat = self.strategy(strategy_id)
@@ -118,35 +333,48 @@ class ReportStore:
         if not sid or "/" in sid or ".." in sid: return None
         p = self._guard_path(Path(self.s.history_dir) / f"{sid}.json")
         if not p.is_file(): return None
-        data = json.loads(p.read_text())
+        record = json.loads(p.read_text())
         # Never hand back public download URLs; files are served entitled-only
-        # via /reports/{id}/files/{pdf,csv}. Expose availability flags instead.
-        data = dict(data)
-        pdf_ref = data.pop("pdf_url", None) or data.pop("pdf_file", None)
-        csv_ref = data.pop("csv_url", None) or data.pop("csv_file", None)
-        gen = bool(data.get("sessions"))
-        # Raw imported files paused (spot/strike/price leakage); only the
-        # generated day-level interim report is downloadable.
-        data["has_pdf_file"] = gen
-        data["has_csv_file"] = gen
+        # via /reports/{id}/files/{pdf,csv}. Expose availability + freshness.
+        data = dict(record)
+        data.pop("pdf_url", None); data.pop("pdf_file", None)
+        data.pop("csv_url", None); data.pop("csv_file", None)
+        gen = bool(data.get("sessions") or (strat and strat.get("monthly_returns")))
+        latest = {k: self._latest(strat, record, k) for k in ("pdf", "csv")}
+        for kind in ("pdf", "csv"):
+            found = latest[kind]
+            data[f"has_{kind}_file"] = bool(found or gen)
+            data[f"has_{kind}"] = data[f"has_{kind}_file"]
+            data[f"{kind}_updated_at"] = found.updated_at_iso if found else None
+            data[f"{kind}_updated_at_human"] = found.updated_at_human if found else None
+        stamps = [x.updated_at for x in latest.values() if x]
+        newest = max(stamps) if stamps else None
+        data["report_updated_at"] = newest.isoformat(timespec="seconds") if newest else None
+        data["report_updated_at_human"] = (
+            newest.strftime("%d %b %Y, %I:%M %p IST") if newest else None)
         return data
-    def report_file(self, strategy_id: str, kind: str) -> Path | None:
-        """Resolve an entitled report PDF/CSV inside the private files dir.
 
-        The filename comes from the private history record (basename only),
-        so callers cannot traverse outside the private directory.
-        """
-        strat = self.strategy(strategy_id)
-        sid = strat.get("id") if strat else strategy_id
-        if not sid or "/" in sid or ".." in sid: return None
-        hist_path = self._guard_path(Path(self.s.history_dir) / f"{sid}.json")
-        if not hist_path.is_file(): return None
-        record = json.loads(hist_path.read_text())
-        raw = record.get(f"{kind}_file") or record.get(f"{kind}_url") or ""
-        name = Path(str(raw)).name
-        if not name: return None
-        candidate = self._guard_path(Path(self.s.files_dir) / name)
-        return candidate if candidate.is_file() else None
+    def report_file(self, strategy_id: str, kind: str) -> Path | None:
+        """Latest valid entitled report file in the private files dir
+        (basename-mapped from the private history record; no traversal)."""
+        found = self.latest_report(strategy_id, kind)
+        return found.path if found else None
+
+    def report_download(self, strategy_id: str, kind: str) -> tuple[bytes, str, str, datetime | None] | None:
+        """(bytes, filename, source, updated_at): the latest valid daily
+        file when one exists, else the generated day-level interim report.
+        A spot-bearing CSV / leaky PDF is never served."""
+        found = self.latest_report(strategy_id, kind)
+        if found is not None:
+            try:
+                return found.path.read_bytes(), found.filename, "latest", found.updated_at
+            except OSError:
+                pass
+        generated = self.generated_report(strategy_id, kind)
+        if generated is None:
+            return None
+        body, filename = generated
+        return body, filename, "generated", None
 
     # -- Generated entitled reports (real private data only) ----------------
     # If the original imported PDF/CSV file is absent but the private

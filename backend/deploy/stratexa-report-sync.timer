@@ -1,0 +1,15 @@
+[Unit]
+Description=Run Stratexa daily report sync after market close (IST)
+
+[Timer]
+# After the daily generator should have written today's PDF/CSV, with an
+# evening retry that also surfaces the stale alert the same day.
+# Adjust to sit after the actual generator job if its time differs.
+OnCalendar=Mon..Fri *-*-* 17:15:00 Asia/Kolkata
+OnCalendar=Mon..Fri *-*-* 19:00:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=120
+Unit=stratexa-report-sync.service
+
+[Install]
+WantedBy=timers.target
