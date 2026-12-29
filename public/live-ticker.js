@@ -186,13 +186,31 @@
 
   function istNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));}
   function marketOpen(){const d=istNow(),day=d.getDay(),mins=d.getHours()*60+d.getMinutes();return day>=1&&day<=5&&mins>=555&&mins<930;}
-  function totalMtm(values){return strategies.filter(s=>s.currency!=="USD"&&values[s.id]!==null&&values[s.id]!==undefined).reduce((a,s)=>a+Number(values[s.id]||0),0);}
+  // Headline = top performer only (Ganapathy: aggregate MTM adds no customer
+  // value). Every strategy still scrolls below with its own PnL, losers included.
+  // Paper strategies compete on equal footing and are labelled Paper when top.
+  function topPerformer(values,traded){
+    let best=null;
+    strategies.forEach(s=>{
+      if(s.currency==="USD")return; // INR strategies only; ORION shows in track in $
+      const v=values[s.id];
+      if(v===null||v===undefined||traded[s.id]===false)return;
+      const n=Number(v);
+      if(!best||n>best.value)best={id:s.id,code:s.code,value:n,paper:!s.has_csv};
+    });
+    return best;
+  }
   function renderCap(){
     const cap=document.getElementById("sx-t-cap"); if(!cap)return;
-    const {st,values}=displayValues(), tot=totalMtm(values), has=Object.keys(values).length>0;
-    const short=window.innerWidth<640?(st.mode==="live"?"LIVE · TODAY":st.mode==="final"?"CLOSED · TODAY FINAL":"CLOSED · "+fmtDate(st.date).replace(/ \d{4}$/,"").toUpperCase()):st.label+" · MTM";
-    cap.innerHTML=`<span class="sx-t-dot" style="background:${st.mode==="live"?"#10b981":"#64748b"}"></span><span>${short}</span>`+(has?`<span class="sx-t-mtm ${tot>=0?"sx-t-up":"sx-t-dn"}">${fmtSigned(tot,"INR")}</span>`:"");
-    window.__sxSession={mode:st.mode,date:st.date,label:st.label,total:has?tot:null,values,traded:displayValues().traded};
+    const {st,values,traded}=displayValues(), top=topPerformer(values,traded);
+    const mobile=window.innerWidth<640;
+    const dateShort=fmtDate(st.date).replace(/ \d{4}$/,"");
+    const base=mobile?(st.mode==="live"?"LIVE":st.mode==="final"?"TODAY FINAL":"LAST SESSION "+dateShort.toUpperCase())
+      :(st.mode==="live"?"LIVE · TODAY":st.mode==="final"?"CLOSED · TODAY FINAL · "+fmtDate(st.date):st.mode==="last"?"LAST SESSION · "+fmtDate(st.date):"CLOSED · LAST SESSION");
+    const arrow=top?(top.value>0?"▲":top.value<0?"▼":"•"):"";
+    cap.innerHTML=`<span class="sx-t-dot" style="background:${st.mode==="live"?"#10b981":"#64748b"}"></span><span>${base}</span>`+(top?`<span>· TOP ${top.code}${top.paper?" · Paper":""}</span><span class="sx-t-mtm ${top.value>=0?"sx-t-up":"sx-t-dn"}">${arrow} ${fmtSigned(top.value,"INR")}</span>`:"");
+    cap.title=top?`Top performer ${st.mode==="live"?"today":"last session"}: ${top.code}${top.paper?" (Paper)":""} ${fmtSigned(top.value,"INR")} · all strategies scroll below`:"";
+    window.__sxSession={mode:st.mode,date:st.date,label:st.label,top,values,traded};
     const totEl=document.getElementById("sx-t-tot");
     if(totEl){const d=istNow();totEl.textContent=d.toLocaleTimeString("en-GB",{hour12:false})+" IST";}
   }
@@ -205,8 +223,7 @@
     const buildItem = (s) => {
       const hasVal = values[s.id]!==null && values[s.id]!==undefined;
       const valNum = hasVal ? Number(values[s.id]) : 0;
-      const valStr = !s.has_csv ? "Paper"
-        : hasVal ? (traded[s.id]===false ? "No trade" : fmtSigned(valNum, s.currency))
+      const valStr = hasVal ? (traded[s.id]===false ? "No trade" : fmtSigned(valNum, s.currency)+(s.has_csv?"":" · Paper"))
         : (st.mode==="live" ? "Awaiting" : "No trade");
       const cls = hasVal&&traded[s.id]!==false ? (valNum > 0 ? "sx-t-up" : (valNum < 0 ? "sx-t-dn" : "")) : "";
       const arrow = hasVal&&traded[s.id]!==false ? (valNum > 0 ? "▲" : (valNum < 0 ? "▼" : "•")) : "";
@@ -288,7 +305,7 @@
     bar.setAttribute("role", "region");
     bar.setAttribute("aria-label", "STRATEXA Live Strategy P&L Ticker");
     bar.innerHTML =
-      `<a class="sx-t-cap" id="sx-t-cap" href="/portal.html"><span class="sx-t-dot"></span>CLOSED · LAST SESSION · MTM</a>` +
+      `<a class="sx-t-cap" id="sx-t-cap" href="/portal.html"><span class="sx-t-dot"></span>LAST SESSION</a>` +
       `<div class="sx-t-vp"><div class="sx-t-track" id="sx-t-track"></div></div>` +
       `<div class="sx-t-tot" id="sx-t-tot">--:--:-- IST</div>` +
       `<button class="sx-t-pause" id="sx-t-pause" aria-label="Pause ticker" title="Pause ticker" aria-hidden="false">▮▮</button>`;

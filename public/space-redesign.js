@@ -185,7 +185,7 @@
    if(main){bar=document.createElement('div');bar.className='sx-livebar';
      bar.innerHTML=`<div class="sx-livebar-inner">
        <div class="sx-livebar-row"><span class="sx-standby-dot"></span><strong class="sx-standby" id="sxStandby">STANDBY</strong><span class="sx-dim" id="sxSessionNote">Checking market session…</span><span class="sx-mono sx-clock" id="sxLiveClock">${clock()}</span>
-       <span class="sx-livebar-total sx-aggregate">All <span id="sxStratCount">19</span> strategies <span id="sxSessionScope">last session</span> <strong class="sx-mono" id="sxTotalMtm">—</strong></span></div>
+       <span class="sx-livebar-total"><span id="sxSessionScope">Last session</span> top performer <strong class="sx-mono" id="sxTopMtm">—</strong></span></div>
        <div class="sx-livebar-row sx-livebar-sub"><span class="sx-top-performers" id="sxTopPerformers">Top last session: awaiting data</span><span class="sx-feed-note" id="sxFeedNote">Live positions feed connecting</span></div>
      </div>`;
      main.prepend(bar);
@@ -209,7 +209,7 @@
      const rows=rankedIds.filter(id=>totals[id]!==null&&totals[id]!==undefined).length?rankedIds.filter(id=>totals[id]!==null&&totals[id]!==undefined).slice(0,5).map(id=>stratById[id]||{id,code:codeById[id]||id,name:'',has_csv:true}).filter(Boolean):featured;
      panel.innerHTML=`<div class="sx-panel-head"><span class="sx-panel-dot"></span><h3>Strategy marketplace${rankedIds.length?(sess.mode==='live'?' · top today':' · top last session'):''}</h3><span class="sx-mono sx-panel-clock" id="sxPanelClock">${clock()}</span></div>`+
        rows.map(s=>{const has=totals[s.id]!==null&&totals[s.id]!==undefined;const v=has?Number(totals[s.id]):null;
-         return `<a class="sx-market-row" href="/portal.html?strategy=${encodeURIComponent(s.id)}" title="${s.code} — ${subtitle(s)}"><span class="sx-row-main"><strong>${s.code}</strong><small>${subtitle(s)}</small></span><span class="sx-row-mtm ${v===null?'':v>=0?'sx-pos':'sx-neg'}">${v===null?(s.has_csv?(sess.mode==='live'?'Awaiting':'No trade'):'Paper'):(sess.mode==='live'&&sess.traded&&sess.traded[s.id]===false?'No trade':fmt(v))}</span></a>`}).join('')+
+         return `<a class="sx-market-row" href="/portal.html?strategy=${encodeURIComponent(s.id)}" title="${s.code} — ${subtitle(s)}"><span class="sx-row-main"><strong>${s.code}</strong><small>${subtitle(s)}</small></span><span class="sx-row-mtm ${v===null?'':v>=0?'sx-pos':'sx-neg'}">${v===null?(s.has_csv?(sess.mode==='live'?'Awaiting':'No trade'):'Paper'):(sess.mode==='live'&&sess.traded&&sess.traded[s.id]===false?'No trade':fmt(v)+(s.has_csv?'':' · Paper'))}</span></a>`}).join('')+
        `<a class="sx-panel-open" href="/portal.html">Open the Live Marketplace <span aria-hidden="true">→</span></a>
         <p class="sx-panel-foot">Gross basis (0 brokerage, 0 slippage, 0 taxes) · past performance ≠ future returns</p>`;
    }
@@ -223,14 +223,16 @@
      if(note)note.textContent=open?'Market open · closes 3:30 PM IST'
        :sess.mode==='final'?`Today final · ${fmtD(sess.date)} · next session 9:15 AM IST`
        :sess.date?`Last session · ${fmtD(sess.date)} · next session 9:15 AM IST`:'Market closed';
-     const scope=document.getElementById('sxSessionScope');if(scope)scope.textContent=open?'today':sess.mode==='final'?'today final':'last session';
-     const total=document.getElementById('sxTotalMtm');
-     if(total&&entries.length){const sum=entries.reduce((a,[,v])=>a+Number(v),0);total.textContent=fmt(sum);total.className='sx-mono '+(sum>=0?'sx-pos':'sx-neg');}
+     const scope=document.getElementById('sxSessionScope');if(scope)scope.textContent=open?'Today':sess.mode==='final'?'Today final':'Last session';
+     // Headline is the top performer, never an aggregate across strategies.
+     const topEl2=document.getElementById('sxTopMtm');
+     const top=sess.top||null;
+     if(topEl2&&top){topEl2.textContent=top.code+(top.paper?' · Paper':'')+' '+(top.value>0?'▲ ':top.value<0?'▼ ':'')+fmt(top.value);topEl2.className='sx-mono '+(top.value>=0?'sx-pos':'sx-neg');}
      const feed=document.getElementById('sxFeedNote');
      if(feed&&window.__sxLivePayload)feed.textContent=open?'Live positions feed connected':'Live positions feed connected · showing last completed session';
      const topEl=document.getElementById('sxTopPerformers');
      if(topEl){const ranked=entries.map(([id,v])=>[codeById[id]||id,Number(v)]).sort((a,b)=>b[1]-a[1]).slice(0,3);
-       if(ranked.length)topEl.innerHTML=(open?'Top today: ':'Top last session: ')+entries.map(([id,v])=>[id,codeById[id]||id,Number(v)]).sort((a,b)=>b[2]-a[2]).slice(0,3).map(([id,c,v])=>`<strong title="${c} — ${stratById[id]?subtitle(stratById[id]):''}">${c}</strong> <span class="${v>=0?'sx-pos':'sx-neg'}">${fmt(v)}</span>`).join(' · ');}
+       if(ranked.length)topEl.innerHTML=(open?'Top today: ':'Top last session: ')+entries.map(([id,v])=>[id,codeById[id]||id,Number(v)]).sort((a,b)=>b[2]-a[2]).slice(0,3).map(([id,c,v])=>`<strong title="${c} — ${stratById[id]?subtitle(stratById[id]):''}">${c}${stratById[id]&&!stratById[id].has_csv?' · Paper':''}</strong> <span class="${v>=0?'sx-pos':'sx-neg'}">${fmt(v)}</span>`).join(' · ');}
      renderPanel();
    }
    function renderFeatured(list){
@@ -448,7 +450,7 @@
      if(anchor)main.insertBefore(sec,anchor);else main.appendChild(sec);
    }
  }
- /* Floating UX: no STANDBY pill (ticker + LiveBar already show status/MTM).
+ /* Floating UX: no STANDBY pill (ticker + LiveBar already show status/top performer).
     Mobile consultation/portal sticky bars hide near consultation form,
     footer, open menu or modal so they never overlap headings/content. */
  (function(){
