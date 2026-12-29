@@ -383,7 +383,7 @@ body:has(.sx-hub-switch)>.sx-hub-switch{margin-top:101px!important;margin-bottom
  -webkit-mask-image:radial-gradient(ellipse 90% 85% at 50% 30%,#000 55%,transparent 100%);pointer-events:none}
 .desk-top>* ,.strategies-hero>*{position:relative;z-index:1}
 .desk-top{padding-top:0!important}
-.intro-inner{padding-top:40px!important;padding-bottom:40px!important;align-items:flex-end!important}
+.intro-inner{padding-top:40px!important;padding-bottom:40px!important;align-items:center!important}
 .strategies-hero{padding-top:40px!important;padding-bottom:40px!important;text-align:left!important}
 body:has(.sx-hub-switch) main{padding-top:0!important}
 .intro-inner h1,.strategies-hero h1{font-size:clamp(38px,4vw,56px)!important;line-height:1.05!important;letter-spacing:-.032em!important;margin:10px 0 12px!important}
@@ -928,8 +928,81 @@ select option:disabled{color:#7c8aa0}
 section[style]:has(>.container){padding-left:0!important;padding-right:0!important}
 
 /* Live Marketplace intro: balanced two-column, no blank middle */
-.intro-inner{display:grid!important;grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);gap:clamp(28px,4vw,64px);align-items:center}
+.intro-inner{display:grid!important;grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);gap:clamp(28px,4vw,64px);align-items:center!important}
 .sx-portal-panel{padding:22px 26px}
 .sx-portal-panel .intro-pills{margin-bottom:8px}
 @media(max-width:1024px){.intro-inner{grid-template-columns:minmax(0,1fr)}}
 .sx-panel-row b small{display:block;font-weight:500}
+
+/* ===== Animated scroll (2026-12-29 Ganapathy feedback) =====
+   Professional motion only: smooth anchors, scroll-reveal fade/slide with
+   stagger, hero entrance, thin progress bar, subtle blueprint parallax,
+   hover lifts. Transform/opacity only (no CLS); content is visible by
+   default and only hidden once JS tags it (.sx-reveal), so no-JS and
+   reduced-motion visitors always see everything immediately. */
+html{scroll-behavior:smooth;scroll-padding-top:118px}
+#sx-scroll-progress{position:fixed;top:0;left:0;height:3px;width:100%;z-index:1200;pointer-events:none;
+ background:linear-gradient(90deg,#059669,#10b981 55%,#06b6d4);transform-origin:0 50%;transform:scaleX(0)}
+/* Scroll reveal (JS adds .sx-reveal, IO adds .sx-in, classes cleaned after) */
+.sx-reveal{opacity:0;transform:translate3d(0,26px,0);
+ transition:opacity .7s ease,transform .7s cubic-bezier(.22,.61,.36,1);transition-delay:var(--sx-d,0ms)}
+.sx-reveal.sx-from-left{transform:translate3d(-28px,0,0)}
+.sx-reveal.sx-from-right{transform:translate3d(28px,0,0)}
+.sx-reveal.sx-zoom{transform:translate3d(0,18px,0) scale(.985)}
+.sx-reveal.sx-in{opacity:1;transform:none}
+/* Hero entrance on load (pure CSS, staggered) */
+@keyframes sx-rise{from{opacity:0;transform:translate3d(0,22px,0)}to{opacity:1;transform:none}}
+@keyframes sx-rise-side{from{opacity:0;transform:translate3d(26px,0,0)}to{opacity:1;transform:none}}
+.hero-content>*,.intro-inner>div,.sx-hero-split>.sx-hero-copy{animation:sx-rise .75s cubic-bezier(.22,.61,.36,1) both}
+.hero-content>:nth-child(2){animation-delay:.08s}.hero-content>:nth-child(3){animation-delay:.16s}
+.hero-content>:nth-child(4){animation-delay:.24s}.hero-content>:nth-child(5){animation-delay:.32s}
+.hero-visual,.intro-inner>.sx-hero-panel,.sx-hero-split>.sx-hero-panel{animation:sx-rise-side .8s .15s cubic-bezier(.22,.61,.36,1) both}
+.sx-hub-switch .sx-hub-card{animation:sx-rise .65s cubic-bezier(.22,.61,.36,1) both}
+.sx-hub-switch .sx-hub-card:nth-child(2){animation-delay:.1s}
+.sx-login-main .card{animation:sx-rise .7s cubic-bezier(.22,.61,.36,1) both}
+/* Subtle blueprint-grid parallax (JS sets --sx-par on scroll, desktop) */
+.desk-top::before,.strategies-hero::before{inset:-64px 0;transform:translate3d(0,var(--sx-par,0px),0)}
+.hero-bg-gradient{transform:translate3d(0,calc(var(--sx-par,0px)*.55),0)}
+/* Hover lifts (transform/box-shadow only) */
+.service-card,.testimonial-card,.process-step-card,.article-card,.featured-article-card,
+.sx-scenario-card,.sx-broker-chip,.faq-item,.strategy-card,.perk,.pricing-step-card,
+.result-stat-card,.security-trust-item,.sx-hub-card,.web-card,.section-card,.obs-card,
+.metric-card-editorial,.panel-card{
+ transition:transform .32s cubic-bezier(.22,.61,.36,1),box-shadow .32s ease,border-color .32s ease}
+@media(hover:hover) and (pointer:fine){
+ .service-card:hover,.testimonial-card:hover,.process-step-card:hover,.article-card:hover,
+ .featured-article-card:hover,.sx-scenario-card:hover,.faq-item:hover,.strategy-card:hover,
+ .perk:hover,.pricing-step-card:hover,.result-stat-card:hover,.sx-hub-card:hover,
+ .web-card:hover,.section-card:hover,.obs-card:hover,.metric-card-editorial:hover,.panel-card:hover{
+  transform:translateY(-4px);box-shadow:0 18px 38px -18px rgba(2,32,24,.28)}
+ .sx-broker-chip:hover{transform:translateY(-2px);box-shadow:0 10px 22px -14px rgba(2,32,24,.3)}
+ .security-trust-item:hover{transform:translateY(-2px)}
+}
+/* Buttons: gentle lift everywhere */
+.btn,.act{transition:transform .22s cubic-bezier(.22,.61,.36,1),box-shadow .22s ease,background-color .22s ease,border-color .22s ease}
+@media(hover:hover) and (pointer:fine){.btn:hover,.act:hover{transform:translateY(-1.5px)}}
+.btn:active,.act:active{transform:translateY(0) scale(.985)}
+/* Mobile: lighter motion */
+@media(max-width:640px){
+ .sx-reveal{transform:translate3d(0,16px,0);transition-duration:.55s}
+ .sx-reveal.sx-from-left,.sx-reveal.sx-from-right{transform:translate3d(0,16px,0)}
+ html{scroll-padding-top:104px}
+}
+@media print{
+ .sx-reveal{opacity:1!important;transform:none!important}
+ #sx-scroll-progress{display:none!important}
+ .hero-content>*,.hero-visual,.intro-inner>*,.sx-hero-split>*,.sx-hub-card{animation:none!important}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ .sx-reveal{opacity:1!important;transform:none!important;transition:none!important}
+ .hero-content>*,.hero-visual,.intro-inner>div,.intro-inner>.sx-hero-panel,
+ .sx-hero-split>.sx-hero-copy,.sx-hero-split>.sx-hero-panel,.sx-hub-switch .sx-hub-card,
+ .sx-login-main .card{animation:none!important}
+ #sx-scroll-progress{display:none!important}
+ .desk-top::before,.strategies-hero::before,.hero-bg-gradient{transform:none!important}
+ .service-card,.testimonial-card,.process-step-card,.article-card,.sx-scenario-card,
+ .sx-broker-chip,.faq-item,.strategy-card,.perk,.btn,.act{transition:none!important}
+ .service-card:hover,.testimonial-card:hover,.article-card:hover,.sx-scenario-card:hover,
+ .faq-item:hover,.strategy-card:hover,.perk:hover,.btn:hover,.act:hover{transform:none!important}
+}
