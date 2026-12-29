@@ -140,6 +140,12 @@ def store_payload(db, customer_id: int, payload: dict) -> dict:
     minutes upsert, notifications insert-or-ignore by event id."""
     payload_as_of = payload.get("as_of") or ist_iso()
     account = payload.get("account") or {}
+    # Never let a null/unavailable account feed erase last known capital/margin.
+    _prev_acct = db.one("SELECT payload_json FROM portal_account_snapshots WHERE customer_id=?", (customer_id,))
+    if _prev_acct:
+        try: _old_acct = json.loads(_prev_acct["payload_json"] or "{}")
+        except Exception: _old_acct = {}
+        account = {**_old_acct, **{k: v for k, v in account.items() if v is not None and v != []}}
     stored = {"strategies": 0, "notifications": 0, "intraday_points": 0}
     now_ist = datetime.now(IST)
     with db.tx() as conn:
@@ -148,6 +154,21 @@ def store_payload(db, customer_id: int, payload: dict) -> dict:
             if not key:
                 continue
             snapshot = _snapshot_for_strategy(strat, account, payload_as_of)
+            # Preserve final session: after close portals roll to next-day
+            # WAITING with null PnL; that must not erase today's final data.
+            _prev = conn.execute("SELECT snapshot_json FROM customer_strategies WHERE customer_id=? AND strategy_key=?", (customer_id, key)).fetchone()
+            if _prev:
+                try: _old = json.loads(_prev[0] or "{}")
+                except Exception: _old = {}
+                _today = now_ist.strftime("%Y-%m-%d")
+                _incoming_future = bool(snapshot.get("session_date") and snapshot["session_date"] > _today)
+                _incoming_blank = snapshot.get("pnl_inr") is None and not snapshot.get("positions") and not snapshot.get("closed_positions")
+                if _old.get("pnl_inr") is not None and (_incoming_future or _incoming_blank):
+                    snapshot = {**_old, "sync_as_of": payload_as_of,
+                                "settings_current": snapshot.get("settings_current") or _old.get("settings_current") or {},
+                                "daily_pnl": snapshot.get("daily_pnl") or _old.get("daily_pnl") or [],
+                                "trades": snapshot.get("trades") or _old.get("trades") or [],
+                                "history": snapshot.get("history") or _old.get("history") or []}
             conn.execute(
                 """INSERT INTO portal_snapshots(customer_id,strategy_key,as_of,payload_json,updated_at)
                    VALUES(?,?,?,?,?)

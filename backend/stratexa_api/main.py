@@ -666,13 +666,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         d["settings"]=_json_or(d.pop("settings_json","{}"),{})
         if snap.get("settings_current"):
             d["settings"]={**snap["settings_current"], **(d["settings"] if d.get("settings_status")=="pending_portal_sync" else {})}
+        # Recover final session if portal rolled to next-day WAITING/null
+        # before preservation existed: last daily PnL on/before today is final.
+        _today=datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d")
+        if (snap.get("session_date") or "")>_today or snap.get("pnl_inr") is None:
+            _daily=[x for x in (snap.get("daily_pnl") or []) if isinstance(x,dict) and x.get("date") and x["date"]<=_today and isinstance(x.get("pnl"),(int,float))]
+            if _daily:
+                _last=max(_daily,key=lambda x:x["date"])
+                snap={**snap,"session_date":_last["date"],"pnl_inr":_last["pnl"],
+                      "today_pnl_inr":_last["pnl"] if _last["date"]==_today else None,
+                      "is_today":_last["date"]==_today,
+                      "status":snap.get("status") if _last["date"]==_today and snap.get("status") not in (None,"WAITING_FOR_ENTRY") else "CLOSED_TODAY" if _last["date"]==_today else "LAST_SESSION",
+                      "today":{**(snap.get("today") or {}),"date":_last["date"],"pnl_inr":_last["pnl"]},
+                      "realised_inr":snap.get("realised_inr") if snap.get("realised_inr") is not None else _last["pnl"]}
+        _sess=snap.get("session_date")
+        _after_close=datetime.now(ZoneInfo("Asia/Kolkata")).hour*60+datetime.now(ZoneInfo("Asia/Kolkata")).minute>15*60+40 or datetime.now(ZoneInfo("Asia/Kolkata")).weekday()>=5
         d["snapshot"]=snap
         d["pnl_inr"]=snap.get("pnl_inr", snap.get("today_pnl_inr"))
-        d["pnl_label"]=snap.get("pnl_label") or ("Last known P&L" if d["pnl_inr"] is not None else "Sync pending")
+        d["pnl_label"]=("Today Final P&L" if _sess==_today and _after_close else "Today P&L" if _sess==_today else f"Last session P&L · {_sess}" if _sess else "Last known P&L") if d["pnl_inr"] is not None else "Sync pending"
+        d["session_label"]=("Today Final" if _sess==_today and _after_close else "Today" if _sess==_today else f"Last session · {_sess}" if _sess else None)
         d["snapshot_at"]=snap.get("as_of")
         d["as_of_ist"]=snap.get("as_of")
         d["session_date"]=snap.get("session_date")
-        d["is_today"]=snap.get("is_today")
+        d["is_today"]=(snap.get("session_date")==_today)
         d["status_label"]=snap.get("status") or d.get("status")
         d["today"]=snap.get("today") or {}
         d["realised_inr"]=snap.get("realised_inr")

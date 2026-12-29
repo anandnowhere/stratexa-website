@@ -193,13 +193,16 @@
     const o = istParts(d), time = `${o.hour}:${o.minute} ${String(o.dayPeriod || "").toUpperCase()} IST`;
     return istDateKey(d) === istDateKey() ? `Today · ${time}` : `${o.day} ${o.month} ${o.year} · ${time}`;
   }
-  function sessionInfo(asOf) {
-    const d = parseTs(asOf);
+  function sessionInfo(asOf, sessionDate, hasStrategies) {
+    if (!hasStrategies) return { head: "No deployed strategies", kpi: "P&L", asOf: "—" };
+    const d = parseTs(sessionDate || asOf);
     if (!d) return { head: "Today / last session", kpi: "P&L · TODAY / LAST SESSION", asOf: "sync pending" };
     const today = istDateKey(d) === istDateKey();
+    const nowIST = new Date(new Date().toLocaleString("en-US", { timeZone: IST_TZ }));
+    const afterClose = nowIST.getDay() === 0 || nowIST.getDay() === 6 || nowIST.getHours() * 60 + nowIST.getMinutes() > 15 * 60 + 40;
     return today
-      ? { head: `Today · ${fmtDateIST(d)}`, kpi: "P&L · TODAY", asOf: fmtIST(d) }
-      : { head: `Last session · ${fmtDateIST(d)}`, kpi: `P&L · LAST SESSION · ${fmtDateIST(d).toUpperCase()}`, asOf: fmtIST(d) };
+      ? { head: `${afterClose ? "Today Final" : "Today"} · ${fmtDateIST(d)}`, kpi: afterClose ? "P&L · TODAY FINAL" : "P&L · TODAY", asOf: fmtIST(asOf || d) }
+      : { head: `Last session · ${fmtDateIST(d)}`, kpi: `P&L · LAST SESSION · ${fmtDateIST(d).toUpperCase()}`, asOf: fmtIST(asOf || d) };
   }
   const sectionLabel = { subscribed: "Subscribed", prebuilt: "Pre-Built", own: "Own Coded" };
   const sectionOrder = ["subscribed", "prebuilt", "own"];
@@ -518,22 +521,22 @@
 
   function renderDashboard() {
     const a = aggNorm(), list = a.list;
-    const sess = sessionInfo(a.as_of);
+    const sess = sessionInfo(a.as_of, a.session_date, list.length > 0);
     if (a.pnl_pct === null && a.pnl !== null && a.capital) a.pnl_pct = 100 * a.pnl / a.capital;
-    const syncTxt = a.sync_status ? String(a.sync_status) : (a.as_of ? "Synced" : "Sync pending");
+    const syncTxt = !list.length ? "Browse Marketplace to deploy" : (a.sync_status ? String(a.sync_status) : (a.as_of ? "Synced" : "Sync pending"));
     const head = TAB_HEADS[currentTab] || TAB_HEADS.deployed;
     $("todayHead").innerHTML = `<div class="web-pagehead"><div><h1>${esc(head[0])}</h1>
       <p>${esc(head[1])}</p></div>
       <div class="web-session"><b>${esc(sess.head)}</b><br>${a.execution_mode ? esc(a.execution_mode) + " · " : ""}as of ${esc(sess.asOf)} · ${esc(syncTxt)}</div></div>`;
     $("kpiRow").innerHTML = `
       <div class="web-kpi accent-capital"><div class="web-kpi-top"><small>Account capital</small>${kpiIcon("capital")}</div><b>${dashOr(a.capital, inr)}</b>
-        <span class="web-kpi-sub">${esc(a.capital_source || "Shared across live strategies")}</span></div>
+        <span class="web-kpi-sub">${esc(list.length ? (a.capital_source || "Shared across live strategies") : "No deployed strategies yet")}</span></div>
       <div class="web-kpi accent-pnl"><div class="web-kpi-top"><small>${esc(sess.kpi)}</small>${kpiIcon("pnl")}</div>
-        <div class="web-kpi-pnl"><b class="${pnlCls(a.pnl)}">${a.pnl === null ? "Sync pending" : signed(a.pnl)}</b>${sparkline(a.spark,"kpi-spark")}</div>
+        <div class="web-kpi-pnl"><b class="${pnlCls(a.pnl)}">${a.pnl === null ? (list.length ? "Sync pending" : "—") : signed(a.pnl)}</b>${sparkline(a.spark,"kpi-spark")}</div>
         <span class="web-kpi-sub"><span class="${pnlCls(a.pnl_pct)}">${pct(a.pnl_pct)}</span> · Live <b class="${pnlCls(a.live_pnl)}">${dashOr(a.live_pnl, signed)}</b> · Paper <b class="${pnlCls(a.paper_pnl)}">${dashOr(a.paper_pnl, signed)}</b></span></div>
       <div class="web-kpi accent-margin"><div class="web-kpi-top"><small>Margin available</small>${kpiIcon("margin")}</div>
         <b>${dashOr(a.margin_avail, inr)}</b>
-        <span class="web-kpi-sub">${a.margin_avail === null ? "Live margin unavailable" : a.peak_margin !== null ? "Peak today " + inr(a.peak_margin) : "Available to deploy"}</span></div>
+        <span class="web-kpi-sub">${!list.length ? "Deploy a strategy to begin" : a.margin_avail === null ? "Live margin unavailable" : a.peak_margin !== null ? "Peak today " + inr(a.peak_margin) : "Available to deploy"}</span></div>
       <div class="web-kpi accent-positions"><div class="web-kpi-top"><small>Positions</small>${kpiIcon("positions")}</div><b>${dashOr(a.open_positions, v => v)} open</b>
         <span class="web-kpi-sub">${dashOr(a.closed_positions, v => v)} closed · position value ${dashOr(a.position_value, inr)}</span></div>`;
     const row = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
