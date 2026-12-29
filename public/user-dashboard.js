@@ -22,6 +22,43 @@
   function alertCount() {
     return strategies().reduce((a, x) => a + (((snapOf(x).alerts) || []).length), 0);
   }
+  const NO_SETTINGS = "No editable settings for this strategy";
+  const NO_PORTAL = "Portal not linked yet";
+  function settingsBtn(x) {
+    return x.settings_enabled
+      ? `<button class="sx-btn" type="button" data-settings="${esc(x.strategy_key)}" title="Strategy settings">Settings</button>`
+      : `<button class="sx-btn is-disabled" type="button" aria-disabled="true" title="${NO_SETTINGS}" data-disabled-reason="${NO_SETTINGS}">Settings</button>`;
+  }
+  function portalBtn(x, label) {
+    label = label || "Portal";
+    return x.portal_url
+      ? `<a class="sx-btn" href="${esc(x.portal_url)}" target="_blank" rel="noopener" title="Open customer portal">${label}</a>`
+      : `<button class="sx-btn is-disabled" type="button" aria-disabled="true" title="${NO_PORTAL}" data-disabled-reason="${NO_PORTAL}">${label}</button>`;
+  }
+  function showDisabledNote(reason) {
+    let note = $("disabledNote");
+    if (!note) {
+      note = document.createElement("div");
+      note.id = "disabledNote"; note.className = "web-disabled-note"; note.setAttribute("role", "status");
+      document.body.appendChild(note);
+    }
+    note.textContent = reason;
+    note.classList.add("show");
+    clearTimeout(showDisabledNote._t);
+    showDisabledNote._t = setTimeout(() => note.classList.remove("show"), 3200);
+  }
+  function updateAlertBadge() {
+    const badge = $("alertBadge"), btn = $("alertsBtn"), count = alertCount();
+    let seen = 0;
+    try { seen = Number(localStorage.getItem("sxAlertsSeen") || 0) || 0; } catch {}
+    const unread = Math.max(0, count - seen);
+    if (badge) { badge.textContent = unread; badge.classList.toggle("hidden", !unread); }
+    if (btn) {
+      const label = unread ? `Alerts, ${unread} unread` : "Alerts, no unread alerts";
+      btn.setAttribute("aria-label", label); btn.title = label;
+    }
+    return unread;
+  }
   function isArchived(x) { return /archiv|closed|inactive|stopped/i.test(x.status || "") || snapOf(x).archived === true; }
   function isShared(x) { const s = snapOf(x); return s.shared === true || /shared/i.test(x.status || ""); }
   function isDeployed(x) { return !isArchived(x); }
@@ -76,8 +113,7 @@
     $("alertsCard").innerHTML = alerts.length
       ? alerts.map(a => `<div class="web-alert"><b>${esc(a.strategy)}</b><span>${esc(a.time || a.timestamp || "")} ${esc(a.message || a.event || "Alert")}</span></div>`).join("")
       : `<p class="empty">No alerts recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>`;
-    const badge = $("alertBadge"), count = alertCount();
-    if (badge) { badge.textContent = count; badge.classList.toggle("hidden", !count); }
+    updateAlertBadge();
     const maxAbs = Math.max(1, ...list.map(x => Math.abs(num(x.pnl_inr) || 0)));
     $("pnlBars").innerHTML = list.length ? list.map(x => {
       const v = num(x.pnl_inr) || 0, w = Math.min(50, 50 * Math.abs(v) / maxAbs);
@@ -107,8 +143,8 @@
       <td class="num">${esc(snap.multiplier || 1)}×</td>
       <td><div class="web-row-actions">
         <button class="sx-btn primary2" type="button" data-detail="${esc(x.strategy_key)}">Manage</button>
-        ${x.settings_enabled ? `<button class="sx-btn" type="button" data-settings="${esc(x.strategy_key)}">Settings</button>` : ""}
-        ${x.portal_url ? `<a class="sx-btn" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Portal</a>` : ""}
+        ${settingsBtn(x)}
+        ${portalBtn(x)}
         <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button>
       </div></td></tr>`;
   }
@@ -301,7 +337,8 @@
           <span>Broker ${esc(x.broker || "Linked in portal")}</span>
           <span class="${pnlCls(x.pnl_inr)}"><b>${x.pnl_inr == null ? "Portal P&amp;L" : signed(x.pnl_inr)}</b></span>
           <span class="web-detail-actions">
-            ${x.portal_url ? `<a class="sx-btn" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Open portal</a>` : ""}
+            ${settingsBtn(x)}
+            ${portalBtn(x, "Open portal")}
             <button class="sx-btn" type="button" data-back>Back to list</button>
             <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button>
           </span>
@@ -309,7 +346,7 @@
         ${d.message ? `<p class="fine">${esc(d.message)}</p>` : ""}
       </div>
       <div class="web-detail-tabs" role="tablist" aria-label="Strategy detail">
-        ${detailTabs(x).map(([k, l]) => `<button type="button" data-detailtab="${k}" class="${detailTab === k ? "active" : ""}">${l}</button>`).join("")}
+        ${detailTabs(x).map(([k, l]) => `<button type="button" data-detailtab="${k}" class="${detailTab === k ? "active" : ""}"${k === "settings" && !x.settings_enabled ? ` title="${NO_SETTINGS}" aria-label="Settings — ${NO_SETTINGS}"` : ""}>${l}</button>`).join("")}
       </div>
       <section class="web-detail-panel" id="detailPanel">${detailPanelHtml()}</section>`;
     box.querySelectorAll("[data-back]").forEach(b => b.onclick = () => showTab("deployed"));
@@ -383,7 +420,7 @@
         ${trades.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:520px"><thead><tr><th>Date</th><th>Result</th><th class="num">P&amp;L</th></tr></thead><tbody>
           ${trades.map(r => `<tr><td>${esc(r.date || r.iso_date || "—")}</td><td>${esc(r.result || "—")}</td><td class="num ${pnlCls(r.pnl_inr ?? r.pnl)}">${inr(r.pnl_inr ?? r.pnl)}</td></tr>`).join("")}</tbody></table></div>`
           : `<p class="empty">Historical results open in your customer portal / unlocked report.</p>`}
-        <div class="sx-actions">${x.portal_url ? `<a class="sx-btn primary2" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Open live portal / reports</a>` : ""}
+        <div class="sx-actions">${portalBtn(x, "Open live portal / reports")}
         <a class="sx-btn" href="/portal.html">Live Marketplace reports</a></div>`;
     }
     if (detailTab === "description") {
@@ -414,7 +451,8 @@
       return `<h3>Settings</h3>${x.settings_enabled
         ? `<p style="color:var(--mut);line-height:1.65">Editable settings are provided for this strategy. Saved values are validated, audited and synced to the bot by Stratexa — no instant live change.</p>
            <div class="sx-actions"><button class="sx-btn primary2" type="button" data-settings="${esc(x.strategy_key)}">Open settings</button></div>`
-        : `<p class="empty">Editable settings are not provided for this strategy. Contact Stratexa support for configuration changes.</p>`}`;
+        : `<p class="empty">${NO_SETTINGS}. Contact Stratexa support for configuration changes.</p>
+           <div class="sx-actions"><button class="sx-btn is-disabled" type="button" aria-disabled="true" title="${NO_SETTINGS}" data-disabled-reason="${NO_SETTINGS}">Open settings</button></div>`}`;
     }
     return "";
   }
@@ -432,7 +470,7 @@
     if (!s.available) {
       return `<h3>Statistics</h3><p class="empty">${esc(s.reason || "Statistics need a recorded daily P&L series synced from your portal, or an unlocked full-history report. No metrics are estimated.")}</p>
         <div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Open Live Marketplace</a>
-        ${x.portal_url ? `<a class="sx-btn" href="${esc(x.portal_url)}" target="_blank" rel="noopener">Open customer portal</a>` : ""}</div>`;
+        ${portalBtn(x, "Open customer portal")}</div>`;
     }
     const m = s.metrics || {}, daily = s.daily || [];
     const kpis = [
@@ -507,6 +545,7 @@
     const panel = $("detailPanel"); if (!panel) return;
     panel.querySelectorAll("[data-symbol]").forEach(b => b.onclick = () => openPositionDrawer(b.dataset.symbol));
     panel.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => showSettings(b.dataset.settings));
+    panel.querySelectorAll("[data-disabled-reason]").forEach(b => b.onclick = () => showDisabledNote(b.dataset.disabledReason));
     panel.querySelectorAll("[data-note-delete]").forEach(b => b.onclick = async () => {
       if (!confirm("Delete this note?")) return;
       try {
@@ -647,6 +686,7 @@
     root.querySelectorAll("[data-detail]").forEach(b => b.onclick = () => showDetail(b.dataset.detail));
     root.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => showSettings(b.dataset.settings));
     root.querySelectorAll("[data-square]").forEach(b => b.onclick = () => squareOff(b.dataset.square, "this strategy"));
+    root.querySelectorAll("[data-disabled-reason]").forEach(b => b.onclick = () => showDisabledNote(b.dataset.disabledReason));
   }
 
   /* ---------- panels, onboarding, tour ---------- */
@@ -757,9 +797,16 @@
     };
     const alertsBtn = $("alertsBtn");
     if (alertsBtn) alertsBtn.onclick = () => {
+      try { localStorage.setItem("sxAlertsSeen", String(alertCount())); } catch {}
+      updateAlertBadge();
       showTab("deployed");
       const card = $("alertsCard");
-      if (card) setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+      if (card) setTimeout(() => {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        const panel = card.closest(".web-panel") || card;
+        panel.classList.add("web-alerts-flash");
+        setTimeout(() => panel.classList.remove("web-alerts-flash"), 1800);
+      }, 60);
     };
     const reminder = $("reminderBanner");
     if (reminder) {

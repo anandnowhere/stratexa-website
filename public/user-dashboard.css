@@ -72,8 +72,13 @@ body.sx-app #dashView{margin:0!important;padding:0!important;border:0!important;
 .web-status::before{content:"";width:8px;height:8px;border-radius:50%;background:#94a3b8}
 .web-status.live::before,.web-status.active::before,.web-status.deployed::before,.web-status.running::before{background:#10b981}
 .web-status.paper::before{background:#f59e0b}
-.web-row-actions{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap;min-width:190px}
-.web-row-actions .sx-btn{padding:7px 10px;border-radius:8px;font-size:.76rem;white-space:nowrap}
+.web-row-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;min-width:216px}
+.web-row-actions .sx-btn{padding:7px 10px;border-radius:8px;font-size:.76rem;white-space:nowrap;text-align:center}
+.sx-btn.is-disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.4)}
+.sx-btn.is-disabled:hover{transform:none}
+.web-disabled-note{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:1200;background:var(--tx);color:var(--bg);font:700 .88rem Outfit,sans-serif;padding:12px 18px;border-radius:11px;box-shadow:0 16px 40px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;max-width:min(92vw,480px);text-align:center}
+.web-disabled-note.show{opacity:1;transform:translate(-50%,0)}
+.web-alerts-flash{outline:2px solid var(--sx-green);outline-offset:3px;transition:outline-color .3s}
 .web-empty{color:var(--mut);padding:20px;border:1px dashed var(--line);border-radius:13px;line-height:1.6}
 .web-summary-rows{display:grid;margin-top:8px}
 .web-summary-rows div{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -214,7 +219,7 @@ html.sx-has-ticker:has(body.sx-app){scroll-padding-top:0!important}
 .web-table{min-width:820px;font-size:.82rem}
 .web-table td{padding:11px 6px}
 .web-strat-name{min-width:132px}
-.web-row-actions{min-width:132px;display:grid;grid-template-columns:1fr 1fr}
+.web-row-actions{min-width:196px;display:grid;grid-template-columns:1fr 1fr}
 .web-row-actions .sx-btn{text-align:center;padding:7px 4px}
 @media(max-width:860px){.web-support{bottom:12px;padding:10px 13px;font-size:.82rem}}
 html.sx-has-ticker body.sx-app{padding-top:0!important}
