@@ -427,7 +427,7 @@
    }
  }
  /* Brokers & platforms (popularity order, approx. NSE active clients) */
- const BROKERS=[['Groww','groww'],['Angel One','angel-one'],['Zerodha','zerodha'],['ICICI Direct','icici-direct'],['Upstox','upstox'],['Kotak Neo','kotak-neo'],['HDFC Sky','hdfc-sky'],['Dhan','dhan'],['SBI Securities','sbi-securities'],['Motilal Oswal','motilal-oswal'],['Sharekhan','sharekhan'],['IIFL Securities','iifl-securities'],['5paisa','5paisa'],['Paytm Money','paytm-money'],['Axis Direct','axis-direct'],['Geojit','geojit'],['Fyers','fyers'],['Alice Blue','alice-blue'],['Shoonya by Finvasia','shoonya'],['SMC','smc'],['Anand Rathi','anand-rathi'],['Choice','choice'],['Zebu','zebu'],['Tradejini','tradejini'],['Firstock','firstock'],['Flattrade','flattrade'],['mStock','mstock'],['Rupeezy','rupeezy'],['Jainam','jainam']];
+ const BROKERS=[['Groww','groww'],['Angel One','angel-one'],['Zerodha','zerodha'],['ICICI Direct','icici-direct'],['Upstox','upstox'],['Kotak Neo','kotak-neo'],['HDFC Sky','hdfc-sky'],['Dhan','dhan'],['SBI Securities','sbi-securities'],['Motilal Oswal','motilal-oswal'],['Sharekhan','sharekhan'],['IIFL Securities','iifl-securities'],['5paisa','5paisa'],['Paytm Money','paytm-money'],['Axis Direct','axis-direct'],['Geojit','geojit'],['Alice Blue','alice-blue'],['Shoonya by Finvasia','shoonya'],['SMC','smc'],['Anand Rathi','anand-rathi'],['Choice','choice'],['Zebu','zebu'],['Tradejini','tradejini'],['Firstock','firstock'],['Flattrade','flattrade'],['mStock','mstock'],['Rupeezy','rupeezy'],['Jainam','jainam']];
  if(location.pathname.endsWith('strategies.html')){
    const main=document.querySelector('main');
    if(main&&!document.getElementById('sxBrokers')){
