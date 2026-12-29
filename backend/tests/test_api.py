@@ -156,7 +156,7 @@ def test_username_customer_isolation_and_squareoff(client):
     assert [x["strategy_key"] for x in d["strategies"]]==["krishna-decay"]
     assert client.post("/customer/square-off",json={"confirm":False}).status_code==400
     r=client.post("/customer/square-off",json={"confirm":True})
-    assert r.status_code==409 and r.json()["portal_urls"]==["https://krishna.stratexa.in"]
+    assert r.status_code==409 and "portal_urls" not in r.json() and "krishna.stratexa.in" not in r.text
     client.post("/auth/logout")
     assert client.post("/auth/login",json={"identifier":"Sandip","password":"temporary-test-password"}).status_code==200
     assert [x["strategy_key"] for x in client.get("/customer/dashboard").json()["strategies"]]==["sandip-1000"]
@@ -238,16 +238,16 @@ def test_deployed_dashboard_sections_settings_isolation(client):
     ok=client.post("/customer/strategies/krishna-decay/settings",
         json={"settings":{"lots":2,"hard_exit_time":"15:15"},"confirm":True})
     assert ok.status_code==200 and ok.json()["status"]=="pending_portal_sync"
-    assert client.get("/customer/strategies/krishna-s2/settings").status_code==403
+    s2s=client.get("/customer/strategies/krishna-s2/settings"); assert s2s.status_code==200 and s2s.json()["editable"] is False
     # Per-strategy square-off is portal-confirmed (portal exit is account-wide), audited, own portal only
     r=client.post("/customer/square-off",json={"strategy_key":"krishna-decay","confirm":True})
-    assert r.status_code==409 and r.json()["portal_urls"]==["https://krishna.stratexa.in"]
+    assert r.status_code==409 and "portal_urls" not in r.json() and "krishna.stratexa.in" not in r.text
     client.post("/auth/logout")
     assert client.post("/auth/login",json={"identifier":"Sandip","password":"temporary-test-password"}).status_code==200
     d=client.get("/customer/dashboard").json()
     assert [x["strategy_key"] for x in d["strategies"]]==["sandip-1000"]
     assert client.get("/customer/strategies/krishna-decay").status_code==404
-    assert client.get("/customer/strategies/sandip-1000/settings").status_code==403
+    sss=client.get("/customer/strategies/sandip-1000/settings"); assert sss.status_code==200 and sss.json()["editable"] is False
 
 def _provision(client, username, strategies):
     r = client.post("/admin/customers", headers={"X-Admin-Key": "test-admin-key"},
@@ -357,7 +357,8 @@ def test_locked_statistics_no_detailed_leak_and_broker_sanitization(client):
     assert dashboard["aggregate"]["archived_count"] == 1
     assert dashboard["aggregate"]["shared_count"] == 1
     assert "Fyers" not in json.dumps(dashboard)
-    assert dashboard["strategies"][0]["broker"] == "Linked broker"
+    assert "broker" not in dashboard["strategies"][0]
+    assert "portal_url" not in dashboard["strategies"][0]
     detail = client.get("/customer/strategies/locked-key").json()
     assert "Fyers" not in json.dumps(detail)
     assert detail["strategy"]["snapshot"]["source_label"] == "Rebuilt from historical market prices"
@@ -377,3 +378,28 @@ def test_locked_statistics_no_detailed_leak_and_broker_sanitization(client):
     assert unlocked["available"] is True and unlocked["locked"] is False
     assert unlocked["source"] == "entitled_report" and unlocked["sessions"] == 1
     assert unlocked["metrics"]["total_pnl"] == 111 and unlocked["grade"] == "—"
+
+def test_profile_email_password_change_sessions_logout_all(client):
+    register(client)
+    r = client.post("/customer/profile/email", json={"email": "new@example.com"})
+    assert r.status_code == 200 and r.json()["profile"]["email"] == "new@example.com"
+    assert r.json()["profile"]["email_is_placeholder"] is False
+    assert client.post("/customer/profile/email", json={"email": "x@customers.stratexa.in"}).status_code == 422
+    # duplicate email rejected
+    register(client, email="b@example.com")
+    assert client.post("/customer/profile/email", json={"email": "new@example.com"}).status_code == 409
+    # password change: wrong current, then correct; other sessions revoked
+    assert client.post("/auth/password/change", json={
+        "current_password": "wrong", "new_password": "new correct horse"}).status_code == 401
+    r = client.post("/auth/password/change", json={
+        "current_password": "correct horse battery", "new_password": "new correct horse"})
+    assert r.status_code == 200, r.text
+    sessions = client.get("/auth/sessions").json()["sessions"]
+    assert len(sessions) == 1 and sessions[0]["current"] is True
+    assert "token_hash" not in str(sessions)
+    assert client.get("/auth/me").status_code == 200  # current session kept
+    assert client.post("/auth/logout-all").status_code == 200
+    assert client.get("/auth/me").status_code == 401
+    # unauthenticated account endpoints
+    assert client.post("/customer/profile/email", json={"email": "z@example.com"}).status_code == 401
+    assert client.get("/auth/sessions").status_code == 401

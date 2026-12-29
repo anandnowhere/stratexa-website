@@ -34,6 +34,11 @@
     logout: () => post("/auth/logout"),
     me: () => api("/auth/me"),
     dashboard: () => api("/customer/dashboard"),
+    profile: () => api("/customer/profile"),
+    notifications: (limit) => api(`/customer/notifications?limit=${limit || 50}`),
+    reports: () => api("/customer/reports"),
+    reportDownloadUrl: (strategyKey, fileId) =>
+      `${apiBase}/customer/reports/download?strategy_key=${encodeURIComponent(strategyKey)}&file_id=${encodeURIComponent(fileId)}`,
     strategyDetail: (key) => api(`/customer/strategies/${encodeURIComponent(key)}`),
     strategySettings: (key) => api(`/customer/strategies/${encodeURIComponent(key)}/settings`),
     updateStrategySettings: (key, settings) => post(`/customer/strategies/${encodeURIComponent(key)}/settings`, { settings, confirm: true }),
@@ -52,6 +57,24 @@
     squareOff: (strategyKey) => post("/customer/square-off", { strategy_key: strategyKey || null, confirm: true }),
     addStrategyNote: (key, title, body) => post(`/customer/strategies/${encodeURIComponent(key)}/notes`, { title: title || "", body: body || "" }),
     deleteStrategyNote: (key, noteId) => api(`/customer/strategies/${encodeURIComponent(key)}/notes/${encodeURIComponent(noteId)}`, { method: "DELETE" }),
+    /* Account endpoints (profile email, password change, sessions). */
+    updateEmail: (email) => post("/customer/profile/email", { email }),
+    changePassword: (currentPassword, newPassword) =>
+      post("/auth/password/change", { current_password: currentPassword, new_password: newPassword }),
+    sessions: () => api("/auth/sessions"),
+    logoutAll: () => post("/auth/logout-all"),
+    downloadAuthenticated: async (url) => {
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      const disp = res.headers.get("Content-Disposition") || "";
+      const m = disp.match(/filename="?([^";]+)"?/);
+      a.href = URL.createObjectURL(blob);
+      a.download = m ? m[1] : "stratexa-report";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    },
     lead: (payload) => post("/leads", payload),
     requestPasswordReset: (email) => post("/auth/password-reset/request", { email }),
     confirmPasswordReset: (token, password) => post("/auth/password-reset/confirm", { token, password }),
