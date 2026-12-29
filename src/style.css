@@ -807,6 +807,8 @@ p {
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  line-height: 1;
   font-family: var(--font-heading);
   font-weight: 700;
   font-size: 1.05rem;
@@ -2507,6 +2509,8 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  line-height: 1;
   font-family: var(--font-heading);
   font-weight: 800;
   font-size: 1rem;
