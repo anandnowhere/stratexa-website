@@ -192,7 +192,7 @@
     const {st,values}=displayValues(), tot=totalMtm(values), has=Object.keys(values).length>0;
     const short=window.innerWidth<640?(st.mode==="live"?"LIVE · TODAY":st.mode==="final"?"CLOSED · TODAY FINAL":"CLOSED · "+fmtDate(st.date).replace(/ \d{4}$/,"").toUpperCase()):st.label+" · MTM";
     cap.innerHTML=`<span class="sx-t-dot" style="background:${st.mode==="live"?"#10b981":"#64748b"}"></span><span>${short}</span>`+(has?`<span class="sx-t-mtm ${tot>=0?"sx-t-up":"sx-t-dn"}">${fmtSigned(tot,"INR")}</span>`:"");
-    window.__sxSession={mode:st.mode,date:st.date,label:st.label,total:has?tot:null,values};
+    window.__sxSession={mode:st.mode,date:st.date,label:st.label,total:has?tot:null,values,traded:displayValues().traded};
     const totEl=document.getElementById("sx-t-tot");
     if(totEl){const d=istNow();totEl.textContent=d.toLocaleTimeString("en-GB",{hour12:false})+" IST";}
   }
@@ -260,7 +260,7 @@
         if (!id) return;
         const real = Number(bot.realized_today != null ? bot.realized_today : 0);
         next[id] = real + Number(bot.unrealized || 0);
-        liveTraded[id]=Math.abs(real)>0||Math.abs(Number(bot.unrealized||0))>0;
+        liveTraded[id]=Math.abs(real)>0||Math.abs(Number(bot.unrealized||0))>0||(Array.isArray(bot.open_legs)&&bot.open_legs.length>0)||(Array.isArray(bot.closed_positions)&&bot.closed_positions.some(p=>String(p.exit_time||p.entry_time||"").slice(0,10)===todayIso));
       });
     }
     liveTotals = next;

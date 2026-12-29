@@ -202,7 +202,7 @@
      const rows=rankedIds.filter(id=>totals[id]!==null&&totals[id]!==undefined).length?rankedIds.filter(id=>totals[id]!==null&&totals[id]!==undefined).slice(0,5).map(id=>featured.find(x=>x.id===id)||{id,code:codeById[id]||id,name:'',has_csv:true}).filter(Boolean):featured;
      panel.innerHTML=`<div class="sx-panel-head"><span class="sx-panel-dot"></span><h3>Strategy marketplace${rankedIds.length?(sess.mode==='live'?' · top today':' · top last session'):''}</h3><span class="sx-mono sx-panel-clock" id="sxPanelClock">${clock()}</span></div>`+
        rows.map(s=>{const has=totals[s.id]!==null&&totals[s.id]!==undefined;const v=has?Number(totals[s.id]):null;
-         return `<a class="sx-market-row" href="/portal.html?strategy=${encodeURIComponent(s.id)}"><span class="sx-row-main"><strong>${s.code}</strong><small>${s.name||''}</small></span><span class="sx-row-mtm ${v===null?'':v>=0?'sx-pos':'sx-neg'}">${v===null?(s.has_csv?(sess.mode==='live'?'Awaiting':'No trade'):'Paper'):fmt(v)}</span></a>`}).join('')+
+         return `<a class="sx-market-row" href="/portal.html?strategy=${encodeURIComponent(s.id)}"><span class="sx-row-main"><strong>${s.code}</strong><small>${s.name||''}</small></span><span class="sx-row-mtm ${v===null?'':v>=0?'sx-pos':'sx-neg'}">${v===null?(s.has_csv?(sess.mode==='live'?'Awaiting':'No trade'):'Paper'):(sess.mode==='live'&&sess.traded&&sess.traded[s.id]===false?'No trade':fmt(v))}</span></a>`}).join('')+
        `<a class="sx-panel-open" href="/portal.html">Open the Live Marketplace <span aria-hidden="true">→</span></a>
         <p class="sx-panel-foot">Gross basis (0 brokerage, 0 slippage, 0 taxes) · past performance ≠ future returns</p>`;
    }
