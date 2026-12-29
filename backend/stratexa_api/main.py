@@ -892,6 +892,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/customer/dashboard")
     def dashboard(request: Request):
         row=current_customer(request); ents=entitlements_for(row["id"]); assigned=assigned_strategies(row["id"])
+        # Real recorded intraday points for dashboard sparklines (downsampled).
+        _spark_by_minute={}
+        for _x in assigned:
+            _series=portal_intraday(row["id"], _x["strategy_key"], _x.get("session_date"))["series"]
+            _step=max(1, len(_series)//40)
+            _pts=_series[::_step]
+            if _series and _pts[-1] is not _series[-1]: _pts.append(_series[-1])
+            _x["intraday_spark"]=[{"time":q["time"],"mtm":q["mtm"]} for q in _pts]
+            for _q in _series:
+                if isinstance(_q.get("mtm"),(int,float)):
+                    _spark_by_minute[_q["minute"]]=_spark_by_minute.get(_q["minute"],0)+_q["mtm"]
+        _agg_spark=[{"minute":m,"time":f"{m//60:02d}:{m%60:02d}","mtm":_r2(v)}
+                    for m,v in sorted(_spark_by_minute.items())]
+        _step=max(1, len(_agg_spark)//40); _agg_spark=_agg_spark[::_step]
         payments=my_payments(request)["payments"]
         account=account_snapshot(row["id"]); sync=sync_state(row["id"])
         notifications=notifications_for(row["id"], limit=20)
@@ -957,7 +971,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "session_date":max([x["session_date"] for x in assigned if x.get("session_date")],default=None),
             "is_today":any(x.get("is_today") for x in assigned) if assigned else None,
             "execution_mode":("Live" if assigned and all(x["mode"]=="LIVE" for x in assigned) else "Paper" if assigned and all(x["mode"]!="LIVE" for x in assigned) else "Live + Paper" if assigned else "—"),
-            "sync":sync,
+            "sync":sync,"intraday_spark":_agg_spark,
             "pnl_note":("Live sync from your strategy server." if sync.get("status")=="ok"
                         else "Showing the last synced snapshot; live sync is reconnecting."),
         }
