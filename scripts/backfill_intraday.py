@@ -40,13 +40,20 @@ MONTHS = {m: i + 1 for i, m in enumerate(
 
 
 def parse_instrument(tsym: str):
-    """BANKNIFTY29DEC26C63200 -> ('BANKNIFTY 63200 CE', '2026-12-29')"""
-    m = re.fullmatch(r"([A-Z]+)(\d{2})([A-Z]{3})(\d{2})([CP])(\d+(?:\.\d+)?)", str(tsym or "").strip())
-    if not m:
-        return None, None
-    und, dd, mon, yy, cp, strike = m.groups()
-    expiry = f"20{yy}-{MONTHS[mon]:02d}-{int(dd):02d}"
-    return f"{und} {strike} {'CE' if cp == 'C' else 'PE'}", expiry
+    """BANKNIFTY29DEC26C63200 -> ('BANKNIFTY 63200 CE', '2026-12-29', None)
+    SENSEX26DEC82400CE (monthly, no day) -> (None, None, 'BSE:SENSEX26DEC82400CE')"""
+    text = str(tsym or "").strip()
+    m = re.fullmatch(r"([A-Z]+)(\d{2})([A-Z]{3})(\d{2})([CP])(\d+(?:\.\d+)?)", text)
+    if m:
+        und, dd, mon, yy, cp, strike = m.groups()
+        expiry = f"20{yy}-{MONTHS[mon]:02d}-{int(dd):02d}"
+        return f"{und} {strike} {'CE' if cp == 'C' else 'PE'}", expiry, None
+    m = re.fullmatch(r"([A-Z]+)(\d{2})([A-Z]{3})(\d+(?:\.\d+)?)(CE|PE)", text)
+    if m:
+        und = m.group(1)
+        ex = "BSE" if und == "SENSEX" else "NSE"
+        return None, None, f"{ex}:{text}"
+    return None, None, None
 
 
 def minute_of(ts: str):
@@ -78,10 +85,19 @@ def build_series(store, sd, date_iso, end_minute):
     for leg in legs:
         if leg["entry_min"] is None or (leg["pnl"] is not None and leg["exit_min"] is None):
             return [], f"missing leg times {leg['tsym']}"
-        instrument, expiry = parse_instrument(leg["tsym"])
-        if not instrument:
+        instrument, expiry, direct = parse_instrument(leg["tsym"])
+        if direct:
+            if direct not in store.cache:
+                try:
+                    store.cache[direct] = store._fetch(direct)
+                except Exception as exc:
+                    print(f"fetch failed {direct}: {exc}", file=sys.stderr)
+                    store.cache[direct] = {}
+            candles = store.cache[direct]
+        elif instrument:
+            _sym, candles = store.get(instrument, expiry)
+        else:
             return [], f"unparseable instrument {leg['tsym']}"
-        _sym, candles = store.get(instrument, expiry)
         day = candles.get(date_iso) or {}
         if not day:
             return [], f"no candles for {leg['tsym']}"
