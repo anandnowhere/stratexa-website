@@ -435,3 +435,27 @@ def test_admin_phone_reject_then_new_code(client):
     assert client.get("/customer/phone/status").json()["phone_verification_status"]=="unverified"
     assert client.post("/admin/phone-verifications/confirm",headers=h,
         json={"customer_email":"reject-flow@example.com","code":start["code"]}).status_code==400
+
+def test_report_files_generated_when_import_missing(settings, tmp_path):
+    """Entitled customer must not get private_data_unavailable when the
+    imported PDF/CSV file is absent but private history exists."""
+    from fastapi.testclient import TestClient
+    import pathlib
+    files = pathlib.Path(settings.report_files_dir)
+    (files / "APEX_Report.pdf").unlink()
+    (files / "APEX_Trades.csv").unlink()
+    with TestClient(main_mod.create_app(settings)) as c:
+        assert c.get("/reports/APEX/files/pdf").status_code == 401
+        register(c)
+        assert c.get("/reports/APEX/files/pdf").status_code == 403
+        h = {"X-Admin-Key": "test-admin-key"}
+        c.post("/admin/entitlements", headers=h,
+               json={"customer_email": "a@example.com", "strategy_id": "strat_2"})
+        full = c.get("/reports/APEX").json()
+        assert full["history"]["has_pdf_file"] and full["history"]["has_csv_file"]
+        pdf = c.get("/reports/APEX/files/pdf")
+        assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+        assert b"APEX" in pdf.content and len(pdf.content) > 500
+        csv_r = c.get("/reports/APEX/files/csv")
+        assert csv_r.status_code == 200 and "2020-01-01" in csv_r.text
+        assert "111" in csv_r.text

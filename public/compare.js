@@ -141,6 +141,7 @@
     return ready.then(function () {
       if (!window.StratexaCustomer) return;
       return window.StratexaCustomer.entitlements().then(function (data) {
+        entitled = {}; riskDetail = {}; /* account switch must not keep prior unlocks */
         var list = data.unlocks || data.entitlements || data.strategies || [];
         list.forEach(function (x) {
           var id = typeof x === "string" ? x : (x.strategy_id || x.id);
@@ -151,7 +152,7 @@
             if (r && r.risk_detail) riskDetail[id] = r.risk_detail;
           }).catch(function () { /* stays locked-looking detail */ });
         }));
-      }).catch(function () { /* signed out: detailed risk stays locked */ });
+      }).catch(function () { entitled = {}; riskDetail = {}; /* signed out: detailed risk stays locked */ });
     });
   }
 
@@ -493,7 +494,10 @@
     }).join("");
     dialog.innerHTML =
       '<div class="sx-cmp-head"><div><h2 id="sxCmpTitle">Compare strategies</h2>' +
-      "<p>Side by side on published, gross-basis numbers. Basic risk is free; detailed risk stays in the ₹99 unlock. " +
+      "<p>Side by side on published, gross-basis numbers. Basic risk is free; " +
+      (list.length && list.every(function (it) { return it.kind === "prebuilt" || !it.s.has_csv || entitled[it.s.id]; })
+        ? "detailed risk is unlocked for your account on the strategies below. "
+        : "detailed risk stays in the ₹99 unlock unless already unlocked for your account. ") +
       "Select up to " + MAX + " strategies.</p></div>" +
       '<div class="sx-cmp-head-actions">' +
       (list.length < MAX
@@ -570,6 +574,12 @@
       .then(function () { if (dialog.open) renderTable(); })
       .catch(function () { syncAll(); });
   }
+  window.addEventListener("sx:entitlements-changed", function () {
+    loadEntitlements().then(function () { if (dialog && dialog.open) renderTable(); });
+  });
+  window.addEventListener("focus", function () {
+    loadEntitlements().then(function () { if (dialog && dialog.open) renderTable(); });
+  });
   window.SXCompare = { toggle: toggle, syncAll: syncAll, openCompare: openCompare,
     selected: function () { return selected.slice(); }, MAX: MAX };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

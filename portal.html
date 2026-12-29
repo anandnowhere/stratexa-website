@@ -638,7 +638,7 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229top1" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229entitled1" />
     <link rel="stylesheet" href="/compare.css?v=20261229mkt1" />
   </head>
 <body>
@@ -1117,7 +1117,10 @@
           renderHero(); renderAnalytics(); if (s) renderHeatmap(s); renderLedger(); renderConfigurator();
         }
         if (state.view === "grid") renderMarketplaceGrid();
-      } catch { /* signed out or backend pending */ }
+        window.dispatchEvent(new CustomEvent("sx:entitlements-changed", { detail: { unlocked: Object.keys(state.unlocked) } }));
+      } catch {
+        window.dispatchEvent(new CustomEvent("sx:entitlements-changed", { detail: { unlocked: [] } }));
+      }
     }
     function isIndia(s) { return s.category !== "crypto"; }
     function fmtMoney(v, cur = "INR", d = 0) { const n = Number(v || 0), a = Math.abs(n); return cur === "USD" ? `${n < 0 ? "−" : ""}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}` : `${n < 0 ? "−" : ""}₹${a.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d })}`; }
@@ -1890,6 +1893,7 @@
         const pdfB = document.getElementById("btnDlPdf"), csvB = document.getElementById("btnDlCsv");
         const waB = document.getElementById("btnUnlockWaDeliver");
         pdfB.style.display = full.has_pdf_file ? "inline-flex" : "none";
+        pdfB.dataset.kind = "pdf"; csvB.dataset.kind = "csv";
         if (full.has_pdf_file) pdfB.href = window.StratexaCustomer.reportFileUrl(s.id, "pdf");
         csvB.style.display = full.has_csv_file ? "inline-flex" : "none";
         if (full.has_csv_file) csvB.href = window.StratexaCustomer.reportFileUrl(s.id, "csv");
@@ -2247,6 +2251,27 @@
 
     document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.close)?.close()));
     document.querySelectorAll("dialog.pmodal").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
+    ["btnDlPdf", "btnDlCsv"].forEach(bid => document.getElementById(bid).addEventListener("click", async e => {
+      e.preventDefault();
+      const btn = e.currentTarget, kind = btn.dataset.kind || (bid === "btnDlPdf" ? "pdf" : "csv");
+      const label = btn.innerHTML; btn.innerHTML = "Preparing…"; btn.style.pointerEvents = "none";
+      try {
+        const res = await fetch(window.StratexaCustomer.reportFileUrl(state.activeId, kind), { credentials: "include", cache: "no-store" });
+        if (!res.ok) {
+          let msg = "This report is not available yet. Please contact hello@stratexa.in and we will send it to you.";
+          try { const j = await res.json(); if (j && j.error) msg = j.error; } catch {}
+          showToast(msg); return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        if (kind === "pdf") window.open(url, "_blank", "noopener");
+        else { const a = document.createElement("a"); a.href = url;
+          a.download = `${(state.byId[state.activeId] || {}).code || "strategy"}_Trades.csv`;
+          document.body.appendChild(a); a.click(); a.remove(); }
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch { showToast("Download failed — please retry, or contact hello@stratexa.in."); }
+      finally { btn.innerHTML = label; btn.style.pointerEvents = ""; }
+    }));
     document.getElementById("btnOpenUnlock").addEventListener("click", startUnlock);
     document.getElementById("btnPayUnlock").addEventListener("click", () => launchPayment("unlock"));
     document.getElementById("btnCopyUnlock").addEventListener("click", () => { navigator.clipboard?.writeText(`${state.byId[state.activeId].code} Archive - Rs 99`).catch(() => {}); showToast("Copied payment note!"); });
@@ -2272,7 +2297,7 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261229ist1"></script>
-    <script defer src="/compare.js?v=20261229mkt1"></script>
+    <script defer src="/space-redesign.js?v=20261229entitled1"></script>
+    <script defer src="/compare.js?v=20261229entitled1"></script>
   </body>
 </html>

@@ -1988,13 +1988,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "error": "Report files have not been imported to the backend yet"}, status_code=503)
         if not strat: err(404, "Strategy not found")
         if not has_entitlement(row["id"], strat["id"]): err(403, "Unlock this strategy history to download its report files")
+        media = "application/pdf" if kind == "pdf" else "text/csv"
         path = reports.report_file(strat["id"], kind)
-        if path is None:
+        if path is not None:
+            audit(row["email"], "report.download", "strategy", strat["id"], kind)
+            return FileResponse(path, filename=path.name, media_type=media)
+        generated = reports.generated_report(strat["id"], kind)
+        if generated is None:
             return JSONResponse({"status": "private_data_unavailable",
-                "error": "Report file has not been imported to the backend yet"}, status_code=503)
-        audit(row["email"], "report.download", "strategy", strat["id"], kind)
-        return FileResponse(path, filename=path.name,
-                            media_type="application/pdf" if kind == "pdf" else "text/csv")
+                "error": "This report is not available yet. Please contact "
+                         "hello@stratexa.in and we will send it to you."},
+                status_code=503)
+        body, filename = generated
+        audit(row["email"], "report.download.generated", "strategy", strat["id"], kind)
+        return Response(content=body, media_type=media, headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'})
 
     @app.post("/leads", status_code=201)
     def create_lead(body: LeadIn):

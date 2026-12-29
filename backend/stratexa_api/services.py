@@ -122,8 +122,11 @@ class ReportStore:
         # Never hand back public download URLs; files are served entitled-only
         # via /reports/{id}/files/{pdf,csv}. Expose availability flags instead.
         data = dict(data)
-        data["has_pdf_file"] = bool(data.pop("pdf_url", None) or data.pop("pdf_file", None))
-        data["has_csv_file"] = bool(data.pop("csv_url", None) or data.pop("csv_file", None))
+        pdf_ref = data.pop("pdf_url", None) or data.pop("pdf_file", None)
+        csv_ref = data.pop("csv_url", None) or data.pop("csv_file", None)
+        gen = bool(data.get("sessions"))
+        data["has_pdf_file"] = bool(gen or (pdf_ref and self.report_file(sid, "pdf")))
+        data["has_csv_file"] = bool(gen or (csv_ref and self.report_file(sid, "csv")))
         return data
     def report_file(self, strategy_id: str, kind: str) -> Path | None:
         """Resolve an entitled report PDF/CSV inside the private files dir.
@@ -142,3 +145,148 @@ class ReportStore:
         if not name: return None
         candidate = self._guard_path(Path(self.s.files_dir) / name)
         return candidate if candidate.is_file() else None
+
+    # -- Generated entitled reports (real private data only) ----------------
+    # If the original imported PDF/CSV file is absent but the private
+    # history record exists, generate the download from that same record
+    # instead of returning private_data_unavailable to an entitled customer.
+    def _history_record(self, strategy_id: str) -> tuple[dict | None, dict | None]:
+        strat = self.strategy(strategy_id)
+        sid = strat.get("id") if strat else strategy_id
+        if not sid or "/" in sid or ".." in sid:
+            return strat, None
+        p = self._guard_path(Path(self.s.history_dir) / f"{sid}.json")
+        if not p.is_file():
+            return strat, None
+        return strat, json.loads(p.read_text())
+
+    def generatable(self, strategy_id: str) -> bool:
+        try:
+            strat, record = self._history_record(strategy_id)
+        except PrivateDataUnavailable:
+            return False
+        return bool(strat and record and (record.get("sessions") or strat.get("monthly_returns")))
+
+    def generated_report(self, strategy_id: str, kind: str) -> tuple[bytes, str] | None:
+        """Return (bytes, filename) generated from private data, or None."""
+        try:
+            strat, record = self._history_record(strategy_id)
+        except PrivateDataUnavailable:
+            return None
+        if not strat or not record:
+            return None
+        sessions = record.get("sessions") or []
+        if not sessions and not strat.get("monthly_returns"):
+            return None
+        code = str(strat.get("code") or strat.get("id") or "strategy")
+        if kind == "csv":
+            return self._report_csv(code, sessions), f"{code}_Trades.csv"
+        if kind == "pdf":
+            return self._report_pdf(strat, sessions), f"{code}_Report.pdf"
+        return None
+
+    @staticmethod
+    def _report_csv(code: str, sessions: list) -> bytes:
+        import csv, io
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["strategy", "date", "instrument", "side", "qty",
+                    "entry_price", "exit_price", "leg_pnl", "exit_reason",
+                    "session_pnl", "capital_required"])
+        for sess in sessions:
+            date = sess.get("iso_date") or sess.get("date") or ""
+            legs = sess.get("positions") or []
+            if legs:
+                for leg in legs:
+                    w.writerow([code, date, leg.get("instrument", ""),
+                                leg.get("order_type", ""), leg.get("qty", ""),
+                                leg.get("entry_price", ""), leg.get("exit_price", ""),
+                                leg.get("pnl", ""), leg.get("exit_reason", ""),
+                                sess.get("pnl", ""), sess.get("capital_required", "")])
+            else:
+                w.writerow([code, date, "", "", "", "", "", "",
+                            sess.get("exit_reason", ""), sess.get("pnl", ""),
+                            sess.get("capital_required", "")])
+        return buf.getvalue().encode("utf-8")
+
+    @staticmethod
+    def _report_pdf(strat: dict, sessions: list) -> bytes:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        code = str(strat.get("code") or strat.get("id") or "Strategy")
+        stats = strat.get("stats") or {}
+        now = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %I:%M %p IST")
+        def money(v):
+            try:
+                n = float(v)
+            except (TypeError, ValueError):
+                return "-"
+            return f"{'-' if n < 0 else ''}Rs {abs(n):,.2f}"
+        lines = [
+            f"STRATEXA.IN - {code} {strat.get('name') or ''}".strip(),
+            f"Entitled full-history report - generated {now}",
+            "Gross basis (0 brokerage / slippage / taxes in records).",
+            "Past performance does not guarantee future returns. Software and",
+            "automation tools only; not investment advice; not SEBI-registered.",
+            "",
+            f"Sessions: {stats.get('sessions', len(sessions))}   "
+            f"Period: {stats.get('date_from', '-')} to {stats.get('date_to', '-')}",
+            f"Gross PnL: {money(stats.get('gross_pnl'))}   "
+            f"ROC: {stats.get('roc_pct', '-')}%   Capital: {strat.get('capital_label') or money(strat.get('capital_inr'))}",
+            f"Max drawdown: {stats.get('max_dd_pct', '-')}% ({money(stats.get('max_dd'))})   "
+            f"Worst day: {money(stats.get('worst_day'))}   Best day: {money(stats.get('best_day'))}",
+            "",
+            "Monthly gross PnL",
+        ]
+        for r in strat.get("monthly_returns") or []:
+            lines.append(f"  {r.get('ym', '')}   {money(r.get('pnl'))}")
+        lines += ["", "Day-wise sessions (date - gross PnL - legs - exit)"]
+        for sess in sessions:
+            lines.append(
+                f"  {sess.get('iso_date') or sess.get('date') or ''}   "
+                f"{money(sess.get('pnl'))}   {sess.get('leg_count', '')} legs   "
+                f"{sess.get('exit_reason') or ''}")
+        # Minimal valid multi-page PDF (Helvetica, uncompressed text).
+        def esc(t):
+            return (str(t).replace("\\", "\\\\").replace("(", "\\(")
+                    .replace(")", "\\)").encode("latin-1", "replace").decode("latin-1"))
+        per_page = 46
+        pages = [lines[i:i + per_page] for i in range(0, len(lines), per_page)] or [[]]
+        objects: list[bytes] = []
+        def add(body: bytes) -> int:
+            objects.append(body)
+            return len(objects)
+        font_id = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        page_ids = []
+        for page in pages:
+            stream = ["BT /F1 11 Tf 48 792 Td 15 TL"]
+            for i, line in enumerate(page):
+                stream.append(f"({esc(line)}) Tj" + (" T*" if i < len(page) - 1 else ""))
+            stream.append("ET")
+            data = "\n".join(stream).encode("latin-1", "replace")
+            content_id = add(b"<< /Length " + str(len(data)).encode() + b" >>\nstream\n" + data + b"\nendstream")
+            page_ids.append((content_id, None))
+        kids = []
+        # Pages object id is after all page objects; reserve by computing.
+        pages_id = len(objects) + len(page_ids) + 1
+        final_page_ids = []
+        for content_id, _ in page_ids:
+            pid = add(f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 595 842] "
+                      f"/Contents {content_id} 0 R /Resources << /Font << /F1 {font_id} 0 R >> >> >>".encode())
+            final_page_ids.append(pid)
+        assert add(("<< /Type /Pages /Kids [" +
+                    " ".join(f"{p} 0 R" for p in final_page_ids) +
+                    f"] /Count {len(final_page_ids)} >>").encode()) == pages_id
+        catalog_id = add(f"<< /Type /Catalog /Pages {pages_id} 0 R >>".encode())
+        out = bytearray(b"%PDF-1.4\n")
+        offsets = []
+        for i, body in enumerate(objects, start=1):
+            offsets.append(len(out))
+            out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+        xref = len(out)
+        out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+        for off in offsets:
+            out += f"{off:010d} 00000 n \n".encode()
+        out += (f"trailer\n<< /Size {len(objects) + 1} /Root {catalog_id} 0 R >>\n"
+                f"startxref\n{xref}\n%%EOF\n").encode()
+        return bytes(out)
