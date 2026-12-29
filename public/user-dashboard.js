@@ -245,6 +245,26 @@
   }
 
   /* ---------- charts (SVG, real data only) ---------- */
+  function monotonePath(pts) {
+    if (pts.length < 2) return "";
+    if (pts.length === 2) return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)} L${pts[1][0].toFixed(1)},${pts[1][1].toFixed(1)}`;
+    const n = pts.length, dx = [], slope = [];
+    for (let i = 0; i < n - 1; i++) { dx[i] = Math.max(1e-6, pts[i + 1][0] - pts[i][0]); slope[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+    const m = [slope[0]];
+    for (let i = 1; i < n - 1; i++) m[i] = slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2;
+    m[n - 1] = slope[n - 2];
+    for (let i = 0; i < n - 1; i++) {
+      if (slope[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+      const a = m[i] / slope[i], b = m[i + 1] / slope[i], s = a * a + b * b;
+      if (s > 9) { const tau = 3 / Math.sqrt(s); m[i] = tau * a * slope[i]; m[i + 1] = tau * b * slope[i]; }
+    }
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const h = dx[i];
+      d += ` C${(pts[i][0] + h / 3).toFixed(1)},${(pts[i][1] + m[i] * h / 3).toFixed(1)} ${(pts[i + 1][0] - h / 3).toFixed(1)},${(pts[i + 1][1] - m[i + 1] * h / 3).toFixed(1)} ${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`;
+    }
+    return d;
+  }
   function lineChart(points, opts) {
     opts = opts || {};
     const pts = (points || []).filter(p => num(p.y) !== null);
@@ -254,7 +274,8 @@
     if (min === max) { min -= 1; max += 1; }
     const X = i => padL + (W - padL - padR) * i / (pts.length - 1);
     const Y = v => padT + (H - padT - padB) * (max - v) / (max - min);
-    const line = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
+    const line = opts.smooth ? monotonePath(pts.map((p, i) => [X(i), Y(p.y)]))
+      : pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
     const area = `${line} L${X(pts.length - 1).toFixed(1)},${Y(0).toFixed(1)} L${X(0).toFixed(1)},${Y(0).toFixed(1)} Z`;
     const color = opts.color || "var(--gr2)";
     const ticks = [min, 0, max].filter((v, i, a) => a.indexOf(v) === i);
@@ -398,10 +419,11 @@
       const sessions = intra.sessions || [];
       if (!series.length && !sessions.length) return `<h3>Intraday P&amp;L</h3><p class="empty">${esc(intra.reason || "No recorded intraday MTM series is synced for this strategy yet. Session P&L opens in your customer portal.")}</p>`;
       let html = `<h3>Intraday P&amp;L</h3><p style="color:var(--mut)">${esc(intra.source_label || "Recorded minute MTM (realised + unrealised)")}</p>`;
-      if (series.length) html += lineChart(series.map(pt => ({ x: pt.time || pt.t || "", y: pt.pnl ?? pt.mtm ?? pt.value })), { label: "Intraday MTM" });
+      if (series.length) html += lineChart(series.map(pt => ({ x: pt.time || pt.t || "", y: pt.pnl ?? pt.mtm ?? pt.value })), { label: "Intraday MTM", smooth: true })
+        + `<p class="fine">Minute MTM · smooth curve through recorded points${intra.date ? ` · ${esc(intra.date)}` : ""}</p>`;
       if (sessions.length) html += sessions.map(s => `<h3>${esc(s.date || s.iso_date || "Session")} · <span class="${pnlCls(s.pnl)}">${signed(s.pnl)}</span></h3>
         <p style="color:var(--mut)">${esc(s.mtm_source || intra.source_label || "Reconstructed from historical market prices · minute MTM (realised + unrealised)")}</p>
-        ${lineChart((s.mtm_series || []).map(pt => ({ x: Array.isArray(pt) ? pt[0] : (pt.time || pt.t || ""), y: Array.isArray(pt) ? pt[1] : (pt.pnl ?? pt.mtm ?? pt.value) })), { label: "Session MTM" })}`).join("");
+        ${lineChart((s.mtm_series || []).map(pt => ({ x: Array.isArray(pt) ? `${String(Math.floor(pt[0] / 60)).padStart(2, "0")}:${String(pt[0] % 60).padStart(2, "0")}` : (pt.time || pt.t || ""), y: Array.isArray(pt) ? pt[1] : (pt.pnl ?? pt.mtm ?? pt.value) })), { label: "Session MTM", smooth: true })}`).join("");
       return html;
     }
     if (detailTab === "notifications") {
