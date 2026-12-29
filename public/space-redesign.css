@@ -872,3 +872,56 @@ select option:disabled{color:#7c8aa0}
  body:has(.sx-sticky-cta) .sticky-cta{display:none!important}
 }
 @media(min-width:769px){.sticky-cta,.sx-sticky-cta{display:none!important}}
+
+/* ===== Full-width balanced heroes (2026-12-29 Ganapathy feedback) =====
+   Hero copy was capped (~55% at desktop) leaving a blank right half.
+   Split heroes: copy left, useful panel right, strips full container width. */
+.sx-hero-split{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);gap:clamp(28px,4vw,64px);align-items:center;width:100%}
+.sx-hero-copy{min-width:0}
+.sx-hero-copy p{max-width:62ch!important}
+.sx-hero-panel{background:var(--sx-surface);border:1px solid var(--sx-border);border-radius:18px;padding:26px 28px;box-shadow:var(--sx-shadow);text-align:left}
+.sx-hero-panel h2,.sx-hero-panel h3{font-size:20px!important;margin:0 0 6px!important}
+.sx-hero-panel .sx-panel-sub{font-size:14px;color:var(--sx-dim);margin:0 0 14px;line-height:1.55}
+.sx-panel-row{display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:13px 0;border-top:1px solid var(--sx-border)}
+.sx-panel-row:first-of-type{border-top:0}
+.sx-panel-row span{color:var(--sx-dim);font-size:14.5px;line-height:1.45}
+.sx-panel-row strong{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--sx-text);white-space:nowrap;text-align:right}
+.sx-panel-row strong small{display:block;font-family:system-ui,sans-serif;font-weight:500;font-size:12px;color:var(--sx-dim);margin-top:2px}
+.sx-step-row{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--sx-border);align-items:start}
+.sx-step-row:first-of-type{border-top:0}
+.sx-step-num{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--sx-soft);color:var(--sx-accent);font:700 14px 'JetBrains Mono',monospace}
+.sx-step-row strong{display:block;font-family:'Outfit',sans-serif;font-size:15.5px;color:var(--sx-text)}
+.sx-step-row span{display:block;font-size:13.5px;color:var(--sx-dim);line-height:1.5;margin-top:2px}
+.sx-hero-panel .sx-panel-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.sx-hero-panel .sx-panel-cta .btn{flex:1 1 160px;justify-content:center;text-align:center}
+/* Strategies pre-built hero: pricing equation spans full width */
+.strategies-hero .pricing-strip{max-width:none!important;width:100%;margin:28px 0 14px!important}
+.strategies-hero .ps-pillar{flex:1 1 0!important;padding:22px 18px}
+.sx-hero-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.sx-hero-foot .sx-foot-note{font-size:13.5px;color:var(--sx-dim)}
+/* Pricing/about/faq/blogs heroes use the same split */
+.pricing-hero .container,.about-hero .container,.faq-hero .container,.blogs-hero .container{width:100%!important;max-width:none!important}
+.pricing-hero p,.about-hero p,.faq-hero p,.blogs-hero p{margin-left:0!important}
+.blogs-hero .category-tabs-container{justify-content:flex-start!important;margin:26px 0 0!important;max-width:none!important}
+.featured-article-card p{max-width:88ch!important}
+/* FAQ: full-width two-column accordion grid, no blank side gutters */
+.faq-container{width:100%!important;max-width:none!important;margin:36px 0 56px!important;padding:0 var(--sx-gutter)!important;box-sizing:border-box!important;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.faq-container .faq-item{margin:0!important;height:100%}
+@media(max-width:1024px){.faq-container{grid-template-columns:minmax(0,1fr)}}
+/* Login perks row spans full width like other card rows */
+.perks{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box!important}
+@media(max-width:1024px){
+ .sx-hero-split{grid-template-columns:minmax(0,1fr);gap:28px}
+ .sx-hero-panel{max-width:none}
+}
+@media(max-width:640px){
+ .sx-hero-panel{padding:20px}
+ .strategies-hero .pricing-strip{flex-direction:column}
+ .strategies-hero .ps-pillar{border-right:0;border-bottom:1px solid var(--border-color)}
+ .strategies-hero .ps-pillar:last-child{border-bottom:0}
+ .sx-panel-row{flex-direction:column;gap:4px}
+ .sx-panel-row strong{text-align:left}
+}
+/* Inline-styled hero sections already contain a guttered .container: no double padding */
+section[style]:has(>.container){padding-left:0!important;padding-right:0!important}
