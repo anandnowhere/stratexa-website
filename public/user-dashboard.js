@@ -812,11 +812,6 @@
     if (squareAll) squareAll.onclick = () => squareOff(null, "ALL deployed strategies");
     const logout = $("logoutBtn");
     if (logout) logout.onclick = async () => { try { await window.StratexaCustomer.logout(); } catch {} location.reload(); };
-    const searchBtn = $("dashSearchBtn");
-    if (searchBtn) searchBtn.onclick = () => {
-      showTab("deployed");
-      setTimeout(() => { const s = $("dashSearch"); if (s) s.focus(); }, 60);
-    };
     const alertsBtn = $("alertsBtn");
     if (alertsBtn) alertsBtn.onclick = () => {
       try { localStorage.setItem("sxAlertsSeen", String(alertCount())); } catch {}
