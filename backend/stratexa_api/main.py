@@ -1,5 +1,5 @@
 from __future__ import annotations
-import hashlib, hmac, json, re, secrets, time
+import hashlib, hmac, json, math, re, secrets, time
 import httpx
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
@@ -27,6 +27,16 @@ class AssignedStrategyIn(BaseModel):
     strategy_key: str = Field(min_length=1, max_length=80); name: str = Field(min_length=1, max_length=160)
     mode: str = Field(default="PAPER", max_length=20); portal_url: str = Field(default="", max_length=300)
     description: str = Field(default="", max_length=500); sort_order: int = 0
+    section: str = Field(default="subscribed", max_length=20)  # subscribed | prebuilt | own
+    broker: str = Field(default="", max_length=80); capital_inr: float | None = None
+    status: str = Field(default="deployed", max_length=40)
+    settings_enabled: bool = False
+    settings_schema: list[dict] = []; settings: dict = {}
+    snapshot: dict = {}  # last-known portal snapshot (pnl/metrics/positions/history), admin/feed supplied
+class SettingsUpdateIn(BaseModel):
+    settings: dict = {}; confirm: bool = False
+class NoteIn(BaseModel):
+    title: str = Field(default="", max_length=160); body: str = Field(default="", max_length=5000)
 class AdminCustomerIn(BaseModel):
     name: str = Field(min_length=1, max_length=120); username: str = Field(min_length=3, max_length=80)
     email: EmailStr | None = None; password: str = Field(min_length=8, max_length=200)
@@ -53,6 +63,444 @@ class AdminPhoneConfirmIn(BaseModel):
     customer_id: int | None = None; customer_email: EmailStr | None = None; code: str = Field(min_length=6, max_length=6)
 class AdminConfirmIn(BaseModel):
     customer_email: EmailStr; strategy_id: str; razorpay_payment_id: str; amount_paise: int = 9900
+
+# --- Customer dashboard payload helpers (sanitization / real-data statistics) ---
+# Stratexa's internal data broker must never be named in customer-facing
+# dashboard/detail labels, source or broker fields, or snapshot strings.
+_INTERNAL_BROKER_RE = re.compile(r"\bFyers\b", re.IGNORECASE)
+def _clean_customer_str(value: str, key: str = "") -> str:
+    if value.strip().lower() == "fyers":
+        return "Linked broker"
+    out = re.sub(r"from\s+Fyers\s+historical\s+prices", "from historical market prices", value, flags=re.I)
+    out = re.sub(r"Fyers\s+historical\s+prices", "historical market prices", out, flags=re.I)
+    out = re.sub(r"Fyers\s+historical", "historical market", out, flags=re.I)
+    if key.lower() in {"broker", "broker_name", "source", "source_label", "label", "data_source"}:
+        return _INTERNAL_BROKER_RE.sub("Linked broker", out)
+    return _INTERNAL_BROKER_RE.sub("linked broker", out)
+def sanitize_customer_value(value, key: str = ""):
+    """Recursively neutralize internal-broker naming and drop Spot In/Out
+    (which would reveal strategy logic) from customer dashboard payloads."""
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            norm = re.sub(r"[^a-z]", "", str(k).lower())
+            if norm in {"spotin", "spotout"}:
+                continue
+            out[_clean_customer_str(str(k))] = sanitize_customer_value(v, str(k))
+        return out
+    if isinstance(value, (list, tuple)):
+        return [sanitize_customer_value(v, key) for v in value]
+    if isinstance(value, str):
+        return _clean_customer_str(value, key)
+    return value
+
+def _num(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if math.isfinite(float(value)) else None
+    if isinstance(value, str):
+        cleaned = value.strip().replace(",", "").replace("₹", "").replace("%", "")
+        try:
+            out = float(cleaned)
+            return out if math.isfinite(out) else None
+        except ValueError:
+            return None
+    return None
+def _r2(value):
+    return round(float(value), 2) if value is not None else None
+def _parse_day(value):
+    if value is None:
+        return None
+    text = str(value).strip()[:10]
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return None
+_DATE_KEYS = ("date", "iso_date", "day", "trade_date", "session_date", "exit_date")
+_PNL_KEYS = ("pnl", "pnl_inr", "net_pnl", "gross_pnl", "day_pnl", "daily_pnl", "amount", "realized_pnl")
+def _daily_from_items(items, sum_duplicates=False):
+    by_date: dict[str, float] = {}
+    if isinstance(items, dict):  # {date: pnl}
+        items = [{"date": k, "pnl": v} for k, v in items.items()]
+    if not isinstance(items, list):
+        return []
+    for item in items:
+        day = pnl = None
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            day, pnl = _parse_day(item[0]), _num(item[1])
+        elif isinstance(item, dict):
+            day = next((_parse_day(item[k]) for k in _DATE_KEYS if _parse_day(item.get(k))), None)
+            pnl = next((_num(item[k]) for k in _PNL_KEYS if _num(item.get(k)) is not None), None)
+        if day is None or pnl is None:
+            continue
+        by_date[day] = by_date.get(day, 0.0) + pnl if sum_duplicates and day in by_date else pnl
+    return [{"date": d, "pnl": _r2(by_date[d])} for d in sorted(by_date)]
+def extract_snapshot_daily(snap: dict):
+    """Real daily series only, in priority order so history+trades for the
+    same sessions are never double-counted. Trades sum within a day;
+    daily/history duplicates de-dupe (last record wins)."""
+    for key, sum_dup in (("daily_pnl", False), ("daily_history", False),
+                         ("history", False), ("trades", True)):
+        daily = _daily_from_items(snap.get(key), sum_duplicates=sum_dup)
+        if daily:
+            return daily, key
+    return [], None
+def extract_report_daily(strat: dict, history):
+    if isinstance(history, dict):
+        for key, sum_dup in (("sessions", False), ("history", False),
+                             ("daily_pnl", False), ("daily", False), ("trades", True)):
+            daily = _daily_from_items(history.get(key), sum_duplicates=sum_dup)
+            if daily:
+                return daily
+    elif isinstance(history, list):
+        daily = _daily_from_items(history)
+        if daily:
+            return daily
+    daily = _daily_from_items(strat.get("recent_sessions"))
+    if daily:
+        return daily
+    curve = []
+    for pt in strat.get("equity_curve") or []:
+        if isinstance(pt, (list, tuple)) and len(pt) >= 2 and _parse_day(pt[0]) and _num(pt[1]) is not None:
+            curve.append((_parse_day(pt[0]), _num(pt[1])))
+        elif isinstance(pt, dict):
+            day = next((_parse_day(pt[k]) for k in _DATE_KEYS if _parse_day(pt.get(k))), None)
+            val = next((_num(pt[k]) for k in ("equity", "cumulative", "value", "pnl") if _num(pt.get(k)) is not None), None)
+            if day and val is not None:
+                curve.append((day, val))
+    curve.sort()
+    out, prev = [], 0.0
+    for day, value in curve:  # equity is cumulative P&L from a zero start
+        out.append({"date": day, "pnl": _r2(value - prev)}); prev = value
+    return out
+
+GRADE_FORMULA = ("Score 0-100 from real daily P&L (needs >=20 sessions): Sharpe 35pts "
+                 "(full at 2.0), profit factor 25pts (0 at 0.8, full at 2.0), win rate 20pts "
+                 "(0 at 35%, full at 65%), max drawdown 20pts (full at 0% of capital, 0 at >=25%; "
+                 "neutral 10pts when capital is unknown). A>=80, B>=65, C>=50, D>=35, else E.")
+_METRIC_KEYS = ("total_pnl", "avg_day", "win_rate_pct", "profit_factor", "sharpe", "sortino",
+                "max_drawdown_inr", "max_drawdown_pct", "best_day", "worst_day", "best_month",
+                "worst_month", "max_consec_wins", "max_consec_losses", "roc_pct")
+def _grade(metrics: dict, sessions: int):
+    if sessions < 20:
+        return "—", None
+    clamp = lambda v: max(0.0, min(1.0, v))
+    sharpe = metrics.get("sharpe"); pf = metrics.get("profit_factor")
+    win = metrics.get("win_rate_pct"); dd_pct = metrics.get("max_drawdown_pct")
+    score = (35 * clamp((sharpe or 0) / 2.0)
+             + 25 * clamp(((pf if pf is not None else 0.8) - 0.8) / 1.2)
+             + 20 * clamp(((win or 0) - 35) / 30)
+             + (20 * clamp(1 - abs(dd_pct) / 25) if dd_pct is not None else 10))
+    score = round(score, 1)
+    grade = "A" if score >= 80 else "B" if score >= 65 else "C" if score >= 50 else "D" if score >= 35 else "E"
+    return grade, score
+def _monthly_rows(daily):
+    by_ym: dict[str, dict] = {}
+    for row in daily:
+        ym = row["date"][:7]
+        m = by_ym.setdefault(ym, {"ym": ym, "pnl": 0.0, "days": 0, "wins": 0})
+        m["pnl"] += row["pnl"]; m["days"] += 1; m["wins"] += 1 if row["pnl"] > 0 else 0
+    return [{**m, "pnl": _r2(m["pnl"])} for _, m in sorted(by_ym.items())]
+def _normalize_monthly(rows):
+    out = []
+    for r in rows or []:
+        if not isinstance(r, dict) or not re.fullmatch(r"\d{4}-\d{2}", str(r.get("ym", ""))):
+            continue
+        pnl = _num(r.get("pnl", r.get("pnl_inr")))
+        if pnl is None:
+            continue
+        days = _num(r.get("days", r.get("sessions"))); wins = _num(r.get("wins", r.get("win_days")))
+        out.append({"ym": r["ym"], "pnl": _r2(pnl),
+                    "days": int(days) if days is not None else None,
+                    "wins": int(wins) if wins is not None else None})
+    return sorted(out, key=lambda m: m["ym"])
+def _sharpe_of(pnls):
+    if len(pnls) < 2:
+        return None
+    mean = sum(pnls) / len(pnls)
+    var = sum((p - mean) ** 2 for p in pnls) / (len(pnls) - 1)
+    return round(mean / math.sqrt(var) * math.sqrt(252), 4) if var > 0 else None
+def build_statistics(daily, *, basis, capital=None, runs=None, monthly_override=None,
+                     stats_override=None, source=None, cost_lab=None, current_ym=None, extra=None):
+    stats_override = stats_override or {}
+    monthly = _monthly_rows(daily) if daily else _normalize_monthly(monthly_override)
+    metrics = {k: None for k in _METRIC_KEYS}
+    daily_out, calendar, distribution, rolling, weekday, risk_flags = [], [], [], [], [], []
+    sessions = len(daily)
+    period = {"from": daily[0]["date"] if daily else (monthly[0]["ym"] if monthly else None),
+              "to": daily[-1]["date"] if daily else (monthly[-1]["ym"] if monthly else None)}
+    if daily:
+        pnls = [r["pnl"] for r in daily]
+        total = sum(pnls); wins = [p for p in pnls if p > 0]; losses = [p for p in pnls if p < 0]
+        cum = peak = 0.0; max_dd = 0.0
+        for row in daily:
+            cum += row["pnl"]; peak = max(peak, cum); dd = cum - peak; max_dd = min(max_dd, dd)
+            daily_out.append({"date": row["date"], "pnl": row["pnl"],
+                              "cumulative": _r2(cum), "drawdown": _r2(dd)})
+        calendar = [{"date": r["date"], "pnl": r["pnl"]} for r in daily]
+        mean = total / sessions
+        downside = math.sqrt(sum(min(0.0, p) ** 2 for p in pnls) / sessions)
+        best = max(daily, key=lambda r: r["pnl"]); worst = min(daily, key=lambda r: r["pnl"])
+        best_m = max(monthly, key=lambda m: m["pnl"]); worst_m = min(monthly, key=lambda m: m["pnl"])
+        consec_w = consec_l = run_w = run_l = 0
+        for p in pnls:
+            run_w, run_l = (run_w + 1, 0) if p > 0 else (0, run_l + 1) if p < 0 else (0, 0)
+            consec_w, consec_l = max(consec_w, run_w), max(consec_l, run_l)
+        dd_pct = -100 * abs(max_dd) / capital if capital else None
+        if dd_pct is None and _num(stats_override.get("max_dd_pct")) is not None:
+            dd_pct = -abs(_num(stats_override["max_dd_pct"]))
+        metrics.update({
+            "total_pnl": _r2(total), "avg_day": _r2(mean),
+            "win_rate_pct": _r2(100 * len(wins) / sessions),
+            "profit_factor": round(sum(wins) / abs(sum(losses)), 4) if losses and sum(losses) else None,
+            "sharpe": _sharpe_of(pnls),
+            "sortino": round(mean / downside * math.sqrt(252), 4) if downside > 0 else None,
+            "max_drawdown_inr": _r2(max_dd), "max_drawdown_pct": _r2(dd_pct),
+            "best_day": {"date": best["date"], "pnl": best["pnl"]},
+            "worst_day": {"date": worst["date"], "pnl": worst["pnl"]},
+            "best_month": {"ym": best_m["ym"], "pnl": best_m["pnl"]},
+            "worst_month": {"ym": worst_m["ym"], "pnl": worst_m["pnl"]},
+            "max_consec_wins": consec_w, "max_consec_losses": consec_l,
+            "roc_pct": _r2(100 * total / capital) if capital else _r2(_num(
+                stats_override.get("roc_pct", stats_override.get("roi_pct"))))})
+        lo, hi = min(pnls), max(pnls)
+        if lo == hi:
+            distribution = [{"bucket": f"{lo:.0f}", "bucket_min": _r2(lo), "bucket_max": _r2(hi), "count": sessions}]
+        else:
+            width = (hi - lo) / 10
+            for i in range(10):
+                b_lo, b_hi = lo + i * width, lo + (i + 1) * width
+                count = sum(1 for p in pnls if b_lo <= p < b_hi or (i == 9 and p == hi))
+                distribution.append({"bucket": f"{b_lo:.0f} to {b_hi:.0f}",
+                                     "bucket_min": _r2(b_lo), "bucket_max": _r2(b_hi), "count": count})
+        for i in range(19, sessions):
+            value = _sharpe_of(pnls[i - 19:i + 1])
+            if value is not None:
+                rolling.append({"date": daily[i]["date"], "value": value})
+        by_day: dict[str, dict] = {}
+        for row in daily:
+            name = datetime.strptime(row["date"], "%Y-%m-%d").strftime("%a")
+            d = by_day.setdefault(name, {"day": name, "pnl": 0.0, "days": 0})
+            d["pnl"] += row["pnl"]; d["days"] += 1
+        weekday = [{**by_day[d], "pnl": _r2(by_day[d]["pnl"]),
+                    "avg": _r2(by_day[d]["pnl"] / by_day[d]["days"])}
+                   for d in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") if d in by_day]
+        if metrics["profit_factor"] is not None and metrics["profit_factor"] < 1:
+            risk_flags.append("Profit factor is below 1 over this period.")
+        if metrics["win_rate_pct"] < 40:
+            risk_flags.append("Win rate is below 40%; returns depend on larger winning days.")
+        if consec_l >= 5:
+            risk_flags.append(f"Longest losing streak is {consec_l} sessions.")
+        if dd_pct is not None and abs(dd_pct) >= 10:
+            risk_flags.append(f"Max drawdown reached {abs(dd_pct):.1f}% of capital.")
+        elif total > 0 and abs(max_dd) > total:
+            risk_flags.append("Max drawdown exceeded total profit over this period.")
+        if wins and abs(worst["pnl"]) > 3 * (sum(wins) / len(wins)):
+            risk_flags.append("Worst day is more than 3x the average winning day.")
+        if total > 0 and best_m["pnl"] > 0.5 * total and len(monthly) > 1:
+            risk_flags.append("More than half of total profit came from a single month.")
+        if sessions >= 20 and metrics["sharpe"] is not None and metrics["sharpe"] < 0.5:
+            risk_flags.append("Annualized Sharpe is below 0.5.")
+    elif monthly:
+        # Entitled report with monthly/stats only: report what exists, invent nothing daily.
+        s = stats_override
+        sessions = int(_num(s.get("sessions")) or sum(m["days"] or 0 for m in monthly))
+        total = _num(s.get("total_pnl", s.get("gross_pnl", s.get("net_pnl"))))
+        if total is None:
+            total = sum(m["pnl"] for m in monthly)
+        best_m = max(monthly, key=lambda m: m["pnl"]); worst_m = min(monthly, key=lambda m: m["pnl"])
+        def _day_obj(v):
+            if isinstance(v, dict):
+                return {"date": _parse_day(v.get("date")), "pnl": _r2(_num(v.get("pnl", v.get("pnl_inr"))))}
+            return {"date": None, "pnl": _r2(_num(v))} if _num(v) is not None else None
+        metrics.update({
+            "total_pnl": _r2(total),
+            "avg_day": _r2(_num(s.get("avg_day", s.get("average_day")))),
+            "win_rate_pct": _r2(_num(s.get("win_rate_pct", s.get("win_rate")))),
+            "profit_factor": _num(s.get("profit_factor")),
+            "sharpe": _num(s.get("sharpe")), "sortino": _num(s.get("sortino")),
+            "max_drawdown_inr": (-abs(_num(s["max_dd"])) if _num(s.get("max_dd")) is not None else None),
+            "max_drawdown_pct": (-abs(_num(s["max_dd_pct"])) if _num(s.get("max_dd_pct")) is not None else None),
+            "best_day": _day_obj(s.get("best_day")), "worst_day": _day_obj(s.get("worst_day")),
+            "best_month": {"ym": best_m["ym"], "pnl": best_m["pnl"]},
+            "worst_month": {"ym": worst_m["ym"], "pnl": worst_m["pnl"]},
+            "max_consec_wins": int(_num(s["max_consec_wins"])) if _num(s.get("max_consec_wins")) is not None else None,
+            "max_consec_losses": int(_num(s["max_consec_losses"])) if _num(s.get("max_consec_losses")) is not None else None,
+            "roc_pct": _r2(_num(s.get("roc_pct", s.get("roi_pct"))))})
+    grade, grade_score = _grade(metrics, sessions)
+    current = next((m for m in monthly if m["ym"] == current_ym), None)
+    out = {"available": bool(daily or monthly), "locked": False, "unlock_price_inr": None,
+           "basis": basis, "source": source, "period": period, "sessions": sessions,
+           "runs": runs if runs is not None else sessions,
+           "grade": grade, "grade_score": grade_score, "grade_formula": GRADE_FORMULA,
+           "grade_status": "graded" if grade_score is not None else "insufficient_sessions",
+           "metrics": metrics, "daily": daily_out, "monthly": monthly,
+           "current_month": current, "calendar": calendar, "distribution": distribution,
+           "rolling_sharpe": rolling, "weekday": weekday, "risk_flags": risk_flags,
+           "cost_lab": cost_lab or {"available": False, "reason": "Fill-level cost data is not available for this strategy yet."}}
+    if extra:
+        out.update(extra)
+    return out
+def locked_statistics(strat, *, current_ym, basis, cost_lab=None):
+    """₹99-locked teaser: sessions/period/current month only. No detailed
+    risk (worst day/month, drawdown, streaks, curves) leaks here."""
+    monthly = _normalize_monthly(strat.get("monthly_returns"))
+    current = next((m for m in monthly if m["ym"] == current_ym), None)
+    stats = strat.get("stats") or {}
+    sessions = int(_num(stats.get("sessions")) or 0) or None
+    period = {"from": monthly[0]["ym"] if monthly else None,
+              "to": monthly[-1]["ym"] if monthly else None}
+    return {"available": False, "locked": True, "unlock_price_inr": 99, "basis": basis,
+            "source": "locked_report", "entitled": False,
+            "report_strategy_id": strat.get("id"), "report_code": strat.get("code"),
+            "period": period, "sessions": sessions, "runs": sessions,
+            "grade": "—", "grade_score": None, "grade_formula": GRADE_FORMULA,
+            "grade_status": "locked",
+            "basic": {"sessions": sessions, "period": period,
+                      "current_month_pnl": current["pnl"] if current else None},
+            "metrics": {k: None for k in _METRIC_KEYS},
+            "daily": [], "monthly": [current] if current else [], "current_month": current,
+            "calendar": [], "distribution": [], "rolling_sharpe": [], "weekday": [],
+            "risk_flags": ["Detailed statistics unlock with the ₹99 history unlock."],
+            "cost_lab": cost_lab or {"available": False, "reason": "Cost detail is part of the locked history."},
+            "reason": "Detailed history and risk statistics are locked. Unlock for ₹99 to view them."}
+def unavailable_statistics(*, basis, reason, cost_lab=None, extra=None):
+    out = {"available": False, "locked": False, "unlock_price_inr": None, "basis": basis,
+           "source": None, "period": {"from": None, "to": None}, "sessions": 0, "runs": 0,
+           "grade": "—", "grade_score": None, "grade_formula": GRADE_FORMULA,
+           "grade_status": "insufficient_sessions",
+           "metrics": {k: None for k in _METRIC_KEYS}, "daily": [], "monthly": [],
+           "current_month": None, "calendar": [], "distribution": [], "rolling_sharpe": [],
+           "weekday": [], "risk_flags": [],
+           "cost_lab": cost_lab or {"available": False, "reason": "Fill-level cost data is not available for this strategy yet."},
+           "reason": reason}
+    if extra:
+        out.update(extra)
+    return out
+
+def build_cost_lab(snap: dict):
+    """Only when snapshot actually carries fills/costs fields; never estimated."""
+    totals: dict[str, float] = {}; evidence = False
+    def add(name, value):
+        nonlocal evidence
+        v = _num(value)
+        if v is not None:
+            totals[name] = totals.get(name, 0.0) + v; evidence = True
+    costs = snap.get("costs") if isinstance(snap.get("costs"), dict) else {}
+    for name in ("charges", "brokerage", "slippage", "taxes", "total_costs", "execution_costs"):
+        add(name, snap.get(name, costs.get(name)))
+    fills = snap.get("fills") if isinstance(snap.get("fills"), list) else []
+    if fills:
+        evidence = True
+    for item in fills + (snap.get("trades") if isinstance(snap.get("trades"), list) else []):
+        if isinstance(item, dict):
+            for name in ("charges", "brokerage", "slippage", "taxes"):
+                if name in item:
+                    add(name, item.get(name))
+    if not evidence:
+        return {"available": False, "reason": "Fill-level cost data is not available for this strategy yet."}
+    total_cost = totals.get("total_costs", totals.get("execution_costs",
+                    sum(totals.get(k, 0.0) for k in ("charges", "brokerage", "slippage", "taxes"))))
+    gross = _num(snap.get("gross_pnl", snap.get("gross_pnl_inr")))
+    return {"available": True, "reason": None, "source": "snapshot",
+            "fills_count": len(fills) if fills else None,
+            **{k: _r2(v) for k, v in totals.items()},
+            "total_costs_inr": _r2(total_cost), "gross_pnl_inr": _r2(gross),
+            "net_pnl_inr": _r2(gross - total_cost) if gross is not None else _r2(_num(snap.get("net_pnl"))),
+            "cost_drag_pct": _r2(100 * total_cost / gross) if gross else None}
+def build_intraday(snap: dict, entitled_strat=None):
+    series = snap.get("mtm_series") or snap.get("intraday_series") or []
+    if not series and isinstance(snap.get("intraday"), dict):
+        series = snap["intraday"].get("series") or snap["intraday"].get("mtm_series") or []
+    sessions = snap.get("recent_sessions") or []
+    if not sessions and entitled_strat:
+        sessions = entitled_strat.get("recent_sessions") or []
+    series = sanitize_customer_value(series) if isinstance(series, list) else []
+    sessions = sanitize_customer_value(sessions) if isinstance(sessions, list) else []
+    label = snap.get("intraday_source_label")
+    if not isinstance(label, str) or not label.strip():
+        label = "Intraday MTM (last known)" if series else "Recent session P&L" if sessions else "Intraday MTM"
+    return {"available": bool(series or sessions), "source_label": _clean_customer_str(label, "source_label"),
+            "series": series, "sessions": sessions,
+            "reason": None if (series or sessions) else "Intraday MTM history is not available for this strategy yet."}
+def build_payoff(snap: dict):
+    """Expiry payoff from open option legs only; unavailable (with reason)
+    unless every open leg has strike, CE/PE, signed qty/side and entry price."""
+    positions = [p for p in (snap.get("positions") or []) if isinstance(p, dict)]
+    open_legs = [p for p in positions
+                 if str(p.get("status", "")).lower() not in {"closed", "exited", "square_off", "squared_off"}]
+    spot = next((_num(snap[k]) for k in ("spot", "underlying_spot", "spot_price", "index_spot")
+                 if _num(snap.get(k)) is not None), None)
+    if spot is None:
+        spot = next((_num(p[k]) for p in open_legs for k in ("underlying_spot", "spot")
+                     if _num(p.get(k)) is not None), None)
+    legs, missing = [], []
+    for i, p in enumerate(open_legs):
+        symbol = str(p.get("instrument") or p.get("symbol") or p.get("tradingsymbol") or p.get("name") or "")
+        raw_type = str(p.get("option_type") or p.get("instrument_type") or p.get("type") or "").upper()
+        option_type = {"CE": "CE", "CALL": "CE", "PE": "PE", "PUT": "PE"}.get(raw_type)
+        if not option_type:
+            m = re.search(r"\b(CE|PE)\b", symbol.upper())
+            option_type = m.group(1) if m else None
+        strike = next((_num(p[k]) for k in ("strike", "strike_price") if _num(p.get(k)) is not None), None)
+        entry = next((_num(p[k]) for k in ("entry_price", "avg_price", "average_price", "entry_premium", "premium")
+                      if _num(p.get(k)) is not None), None)
+        qty = next((_num(p[k]) for k in ("net_qty", "net_quantity", "qty", "quantity")
+                    if _num(p.get(k)) is not None), None)
+        if qty is None and _num(p.get("lots", p.get("lot_count"))) is not None:
+            lot_size = _num(p.get("lot_size", snap.get("lot_size")))
+            qty = _num(p.get("lots", p.get("lot_count"))) * lot_size if lot_size else None
+        side = str(p.get("side") or p.get("transaction_type") or p.get("direction") or "").lower()
+        if qty is not None:
+            if side in {"sell", "short", "s"}:
+                qty = -abs(qty)
+            elif side in {"buy", "long", "b"}:
+                qty = abs(qty)
+        if qty == 0:
+            continue
+        leg_missing = [name for name, v in (("strike", strike), ("option_type CE/PE", option_type),
+                                            ("signed qty/side", qty), ("entry_price", entry)) if v is None]
+        if leg_missing:
+            missing.append(f"leg {i + 1} missing {', '.join(leg_missing)}")
+        legs.append({"instrument": _clean_customer_str(symbol) if symbol else None,
+                     "strike": _r2(strike), "option_type": option_type,
+                     "qty": _r2(qty), "side": ("Short" if qty is not None and qty < 0 else
+                                               "Long" if qty is not None and qty > 0 else None),
+                     "entry_price": _r2(entry),
+                     "expiry": p.get("expiry") or p.get("expiry_date")})
+    if not legs:
+        return {"available": False, "reason": "No open option legs to build an expiry payoff from.",
+                "spot": _r2(spot), "points": [], "legs": []}
+    if missing:
+        return {"available": False,
+                "reason": "Expiry payoff needs complete leg data: " + "; ".join(missing) + ".",
+                "spot": _r2(spot), "points": [], "legs": legs}
+    anchors = [leg["strike"] for leg in legs] + ([spot] if spot else [])
+    lo, hi = min(anchors), max(anchors)
+    pad = max((hi - lo) * 0.25, (spot or hi) * 0.02, 100.0)
+    lo, hi = max(0.0, lo - pad), hi + pad
+    xs = {round(lo + (hi - lo) * i / 40, 2) for i in range(41)}
+    xs.update(round(a, 2) for a in anchors)
+    points = []
+    for x in sorted(xs):
+        pnl = 0.0
+        for leg in legs:
+            intrinsic = max(0.0, x - leg["strike"]) if leg["option_type"] == "CE" else max(0.0, leg["strike"] - x)
+            pnl += leg["qty"] * (intrinsic - leg["entry_price"])
+        points.append({"underlying": _r2(x), "pnl": _r2(pnl)})
+    breakevens = []
+    for a, b in zip(points, points[1:]):
+        if a["pnl"] == 0:
+            breakevens.append(a["underlying"])
+        elif a["pnl"] * b["pnl"] < 0:
+            breakevens.append(_r2(a["underlying"] + (b["underlying"] - a["underlying"])
+                                   * abs(a["pnl"]) / (abs(a["pnl"]) + abs(b["pnl"]))))
+    return {"available": True, "reason": None, "spot": _r2(spot), "points": points,
+            "legs": legs, "breakevens": breakevens,
+            "basis": "Expiry payoff at intrinsic value, before charges; quantities as provided in the snapshot."}
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     s = settings or Settings(); db = Database(s.database_path)
@@ -109,9 +557,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "phone_verification_status": status,
             "phone_verified": status=="verified",
             "phone_verification_required": status in {"unverified","pending"}}
+    def _json_or(raw, fallback):
+        try:
+            v=json.loads(raw or "")
+            return v if isinstance(v,type(fallback)) else fallback
+        except Exception: return fallback
+    def strategy_view(r):
+        d=dict(r); snap=_json_or(d.pop("snapshot_json","{}"),{})
+        d["settings_enabled"]=bool(d.get("settings_enabled"))
+        d["settings_schema"]=_json_or(d.pop("settings_schema_json","[]"),[])
+        d["settings"]=_json_or(d.pop("settings_json","{}"),{})
+        d["snapshot"]=snap
+        d["pnl_inr"]=snap.get("pnl_inr", snap.get("today_pnl_inr"))
+        d["pnl_label"]=snap.get("pnl_label") or ("Last known P&L" if d["pnl_inr"] is not None else "Portal link required")
+        d["snapshot_at"]=snap.get("as_of")
+        return sanitize_customer_value(d)
     def assigned_strategies(customer_id):
-        return [dict(r) for r in db.all("""SELECT strategy_key,name,mode,portal_url,description,sort_order
+        return [strategy_view(r) for r in db.all("""SELECT strategy_key,name,mode,portal_url,description,sort_order,
+            section,broker,capital_inr,status,settings_enabled,settings_schema_json,settings_json,settings_status,snapshot_json
             FROM customer_strategies WHERE customer_id=? ORDER BY sort_order,strategy_key""",(customer_id,))]
+    def assigned_strategy(customer_id, strategy_key):
+        r=db.one("""SELECT strategy_key,name,mode,portal_url,description,sort_order,
+            section,broker,capital_inr,status,settings_enabled,settings_schema_json,settings_json,settings_status,snapshot_json
+            FROM customer_strategies WHERE customer_id=? AND strategy_key=?""",(customer_id,strategy_key))
+        return strategy_view(r) if r else None
     def start_session(response: Response, customer_id: int):
         token = new_token(); exp = now() + timedelta(days=s.session_ttl_days)
         db.execute("INSERT INTO sessions(customer_id,token_hash,expires_at,created_at) VALUES(?,?,?,?)",
@@ -249,7 +718,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def dashboard(request: Request):
         row=current_customer(request); ents=entitlements_for(row["id"]); assigned=assigned_strategies(row["id"])
         payments=my_payments(request)["payments"]
-        return {"customer":public_customer(row),"strategies":assigned,"payments":payments,"unlocks":ents,
+        known=[x["pnl_inr"] for x in assigned if isinstance(x.get("pnl_inr"),(int,float))]
+        snaps=[x.get("snapshot") or {} for x in assigned]
+        capitals=[x["capital_inr"] for x in assigned if isinstance(x.get("capital_inr"),(int,float))]
+        open_counts=[snap.get("open_positions") for snap in snaps if isinstance(snap.get("open_positions"),(int,float))]
+        pos_values=[snap.get("position_value_inr") for snap in snaps if isinstance(snap.get("position_value_inr"),(int,float))]
+        greek_keys=("delta","gamma","theta","vega")
+        greeks={k:sum(float((snap.get("greeks") or {})[k]) for snap in snaps if isinstance((snap.get("greeks") or {}).get(k),(int,float))) for k in greek_keys}
+        has_greeks=any(isinstance((snap.get("greeks") or {}).get(k),(int,float)) for snap in snaps for k in greek_keys)
+        total_capital=sum(capitals) if capitals else None
+        total_pnl=sum(known) if known else None
+        sections={k:[x for x in assigned if x.get("section")==k] for k in ("subscribed","prebuilt","own")}
+        def _is_archived(x):
+            snap=x.get("snapshot") or {}
+            return str(x.get("status","")).lower() in {"archived","inactive","closed","expired"} or bool(snap.get("archived"))
+        def _is_shared(x):
+            snap=x.get("snapshot") or {}
+            return (str(x.get("status","")).lower()=="shared" or bool(snap.get("shared") or snap.get("is_shared"))
+                    or str(snap.get("visibility","")).lower()=="shared"
+                    or (isinstance(snap.get("shared_with_count"),(int,float)) and snap["shared_with_count"]>0))
+        return {"customer":public_customer(row),"strategies":assigned,"sections":sections,
+                "aggregate":{"strategy_count":len(assigned),"live_count":sum(1 for x in assigned if x["mode"]=="LIVE"),
+                "archived_count":sum(1 for x in assigned if _is_archived(x)),
+                "shared_count":sum(1 for x in assigned if _is_shared(x)),
+                "paper_count":sum(1 for x in assigned if x["mode"]!="LIVE"),
+                "known_pnl_inr":total_pnl,"known_pnl_count":len(known),
+                "capital_inr":total_capital,"pnl_pct":(100*total_pnl/total_capital if total_pnl is not None and total_capital else None),
+                "open_positions":sum(open_counts) if open_counts else None,
+                "position_value_inr":sum(pos_values) if pos_values else None,
+                "as_of":max([x["snapshot_at"] for x in assigned if x.get("snapshot_at")],default=None),
+                "execution_mode":("Live" if assigned and all(x["mode"]=="LIVE" for x in assigned) else "Paper" if assigned and all(x["mode"]!="LIVE" for x in assigned) else "Live + Paper" if assigned else "—"),
+                "greeks":greeks if has_greeks else None,
+                "pnl_note":"Aggregate uses last-known portal snapshots; open the strategy portal for streaming MTM until portal tokens are linked." if len(known)<len(assigned) else "Aggregate of last-known strategy P&L snapshots."},
+                "payments":payments,"unlocks":ents,
                 "reports":ents,"live":{"entitled_strategies":[e["strategy_id"] for e in ents],
                 "assigned_strategies":[x["strategy_key"] for x in assigned],"endpoint":"/customer/live"},
                 "profile":{"name":row["name"],"username":row["username"],"email":row["email"],"phone":row["phone"],
@@ -310,6 +811,150 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                          phone_verified_at=?,updated_at=? WHERE id=?""",(v["phone"],iso(now()),iso(now()),row["id"]))
         audit(str(admin["email"]),"admin.phone_verified","customer",row["id"],"whatsapp_manual")
         return {"status":"verified","customer":public_customer(db.one("SELECT * FROM customers WHERE id=?",(row["id"],)))}
+    def persisted_notes(customer_id, strategy_key):
+        rows=db.all("""SELECT id,customer_id,strategy_key,title,body,created_at,updated_at
+                       FROM customer_strategy_notes WHERE customer_id=? AND strategy_key=?
+                       ORDER BY created_at DESC,id DESC""",(customer_id,strategy_key))
+        return [{**dict(r),"source":"user"} for r in rows]
+    def combined_notes(customer_id, x):
+        snap=x.get("snapshot") or {}; out=persisted_notes(customer_id,x["strategy_key"])
+        for n in snap.get("notes") or []:
+            if isinstance(n,dict):
+                out.append({**n,"title":n.get("title",""),"body":n.get("body",n.get("text","")),
+                            "source":n.get("source") or "snapshot"})
+            elif isinstance(n,str):
+                out.append({"title":"","body":n,"source":"snapshot"})
+        return out
+    def resolve_report(customer_id, x):
+        snap=x.get("snapshot") or {}
+        candidates=[x["strategy_key"],snap.get("report_strategy_id"),snap.get("report_id"),
+                    snap.get("code"),snap.get("strategy_code"),snap.get("report_strategy_code")]
+        for cand in candidates:
+            if not cand: continue
+            try: strat=reports.strategy(str(cand))
+            except PrivateDataUnavailable: return None,False
+            if strat: return strat,has_entitlement(customer_id,strat.get("id") or str(cand))
+        return None,False
+    @app.get("/customer/strategies/{strategy_key}")
+    def strategy_detail(strategy_key: str, request: Request):
+        row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
+        if not x: err(404,"Strategy not assigned to this account")
+        snap=x.get("snapshot") or {}
+        current_ym=datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m")
+        basis=snap.get("basis") or snap.get("pnl_basis") or "Gross, before charges"
+        cost_lab=build_cost_lab(snap)
+        strat,entitled=resolve_report(row["id"],x)
+        daily,daily_source=extract_snapshot_daily(snap)
+        runs=len(snap["trades"]) if isinstance(snap.get("trades"),list) and snap["trades"] else None
+        if daily:
+            statistics=build_statistics(daily,basis=basis,capital=x.get("capital_inr") or _num(snap.get("capital_inr")),
+                runs=runs,source=f"snapshot:{daily_source}",cost_lab=cost_lab,current_ym=current_ym,
+                extra={"entitled":entitled,"report_locked":bool(strat and not entitled),
+                       "report_strategy_id":strat.get("id") if strat else None,
+                       "report_code":strat.get("code") if strat else None,
+                       "unlock_price_inr":99 if strat and not entitled else None})
+        elif strat and entitled:
+            try: history=reports.history(strat["id"])
+            except PrivateDataUnavailable: history=None
+            report_daily=extract_report_daily(strat,history)
+            if report_daily or strat.get("monthly_returns"):
+                statistics=build_statistics(report_daily,basis=_clean_customer_str(str(strat.get("basis") or basis)),
+                    capital=x.get("capital_inr") or _num(snap.get("capital_inr")),runs=runs,
+                    monthly_override=strat.get("monthly_returns"),stats_override=strat.get("stats") or {},
+                    source="entitled_report",cost_lab=cost_lab,current_ym=current_ym,
+                    extra={"entitled":True,"report_locked":False,
+                           "report_strategy_id":strat.get("id"),"report_code":strat.get("code")})
+            else:
+                statistics=unavailable_statistics(basis=basis,cost_lab=cost_lab,
+                    reason="Your unlocked report history has not been imported to the backend yet.",
+                    extra={"entitled":True,"report_strategy_id":strat.get("id"),"report_code":strat.get("code")})
+        elif strat:
+            statistics=locked_statistics(strat,current_ym=current_ym,basis=basis,cost_lab=cost_lab)
+        else:
+            statistics=unavailable_statistics(basis=basis,cost_lab=cost_lab,
+                reason="No real daily P&L series is available for this strategy yet.")
+        alerts=snap.get("alerts") or snap.get("notifications") or []
+        reports_list=list(snap.get("reports") or [])
+        if strat:
+            reports_list.append({"strategy_id":strat.get("id"),"code":strat.get("code"),
+                "name":_clean_customer_str(str(strat.get("name") or "")),"entitled":entitled,"locked":not entitled,
+                "unlock_price_inr":None if entitled else 99,"source":"report_store"})
+        candles=snap.get("candles") or []
+        return {"strategy":x,"description":x.get("description") or snap.get("description") or "",
+                "metrics":snap.get("metrics") or {},"positions":snap.get("positions") or [],
+                "closed_positions":snap.get("closed_positions") or [],
+                "orders":snap.get("orders") or [],"alerts":alerts,"notifications":alerts,
+                "notes":combined_notes(row["id"],x),"greeks":snap.get("greeks"),
+                "history":snap.get("history") or [],"trades":snap.get("trades") or [],
+                "reports":reports_list,"backtests":snap.get("backtests") or reports_list,
+                "statistics":statistics,
+                "intraday":build_intraday(snap,strat if entitled else None),
+                "payoff":build_payoff(snap),
+                "candles":candles,
+                "position_drawers":snap.get("position_drawers") or ({"candles":candles} if candles else {}),
+                "data_status":"snapshot" if snap else "portal_link_required",
+                "message":None if snap else "Streaming metrics, positions/LTPs and trade history open in your authenticated customer portal until portal tokens are linked to the central dashboard."}
+    @app.post("/customer/strategies/{strategy_key}/notes",status_code=201)
+    def add_strategy_note(strategy_key: str, body: NoteIn, request: Request):
+        row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
+        if not x: err(404,"Strategy not assigned to this account")
+        title,note_body=body.title.strip(),body.body.strip()
+        if not title and not note_body: err(422,"Note title or body is required")
+        ts=iso(now())
+        cur=db.execute("""INSERT INTO customer_strategy_notes(customer_id,strategy_key,title,body,created_at,updated_at)
+                          VALUES(?,?,?,?,?,?)""",(row["id"],strategy_key,title,note_body,ts,ts))
+        audit(row["username"] or row["email"],"customer.note_add","customer_strategy",strategy_key,str(cur.lastrowid))
+        note={"id":cur.lastrowid,"customer_id":row["id"],"strategy_key":strategy_key,
+              "title":title,"body":note_body,"created_at":ts,"updated_at":ts,"source":"user"}
+        return {"status":"created","note":note,"notes":combined_notes(row["id"],x)}
+    @app.delete("/customer/strategies/{strategy_key}/notes/{note_id}")
+    def delete_strategy_note(strategy_key: str, note_id: int, request: Request):
+        row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
+        if not x: err(404,"Strategy not assigned to this account")
+        cur=db.execute("DELETE FROM customer_strategy_notes WHERE id=? AND customer_id=? AND strategy_key=?",
+                       (note_id,row["id"],strategy_key))
+        if not cur.rowcount: err(404,"Note not found")
+        audit(row["username"] or row["email"],"customer.note_delete","customer_strategy",strategy_key,str(note_id))
+        return {"status":"deleted","id":note_id,"notes":combined_notes(row["id"],x)}
+    @app.get("/customer/strategies/{strategy_key}/settings")
+    def strategy_settings(strategy_key: str, request: Request):
+        row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
+        if not x: err(404,"Strategy not assigned to this account")
+        if not x["settings_enabled"]: err(403,"Editable settings are not provided for this strategy")
+        return {"strategy_key":strategy_key,"schema":x["settings_schema"],"settings":x["settings"],
+                "settings_status":x.get("settings_status"),"write_back":"pending_portal_sync",
+                "message":"Saved settings are validated and audited here, then synced to the bot by Stratexa. They do not change a live bot instantly."}
+    @app.post("/customer/strategies/{strategy_key}/settings")
+    def update_strategy_settings(strategy_key: str, body: SettingsUpdateIn, request: Request):
+        row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
+        if not x: err(404,"Strategy not assigned to this account")
+        if not x["settings_enabled"]: err(403,"Editable settings are not provided for this strategy")
+        if not body.confirm: err(400,"Settings confirmation required")
+        schema={f.get("key"):f for f in x["settings_schema"] if isinstance(f,dict) and f.get("key")}
+        unknown=set(body.settings)-set(schema)
+        if unknown: err(422,f"Unknown settings: {', '.join(sorted(unknown))}")
+        cleaned=dict(x["settings"])
+        for key,val in body.settings.items():
+            f=schema[key]; typ=f.get("type","text")
+            if typ=="number":
+                if isinstance(val,bool) or not isinstance(val,(int,float)): err(422,f"{key} must be a number")
+                if f.get("min") is not None and val<f["min"]: err(422,f"{key} is below the allowed minimum")
+                if f.get("max") is not None and val>f["max"]: err(422,f"{key} is above the allowed maximum")
+            elif typ=="boolean":
+                if not isinstance(val,bool): err(422,f"{key} must be true or false")
+            elif typ=="select":
+                if val not in (f.get("options") or []): err(422,f"{key} is not an allowed option")
+            elif typ=="time":
+                if not isinstance(val,str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d",val): err(422,f"{key} must be HH:MM")
+            else:
+                if not isinstance(val,str) or len(val)>200: err(422,f"{key} must be short text")
+            cleaned[key]=val
+        db.execute("""UPDATE customer_strategies SET settings_json=?,settings_status='pending_portal_sync',updated_at=?
+                      WHERE customer_id=? AND strategy_key=?""",(json.dumps(cleaned),iso(now()),row["id"],strategy_key))
+        audit(row["username"] or row["email"],"customer.settings_update","customer_strategy",strategy_key,
+              ",".join(sorted(body.settings.keys())))
+        return {"status":"pending_portal_sync","strategy_key":strategy_key,"settings":cleaned,
+                "message":"Settings saved, validated and audited. Stratexa will sync them to the bot; no live change has been made yet."}
     @app.post("/customer/square-off")
     async def square_off(body: SquareOffIn, request: Request):
         row=current_customer(request)
@@ -318,14 +963,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if body.strategy_key: assigned=[x for x in assigned if x["strategy_key"]==body.strategy_key]
         if not assigned: err(404,"No assigned strategy found for this account")
         portal_urls=sorted({x["portal_url"] for x in assigned if x["portal_url"]})
+        # Existing Krishna/Sandip portal emergency_exit is account-wide, not per-strategy.
+        per_strategy_only=bool(body.strategy_key)
         tokens={}
         try: tokens=json.loads(s.customer_portal_tokens or "{}")
         except Exception: tokens={}
         token=tokens.get((row["username"] or "").lower()) or tokens.get(str(row["id"]))
         audit(row["username"] or row["email"],"customer.square_off_request","customer",row["id"],body.strategy_key or "all")
-        if not token or not portal_urls:
+        if per_strategy_only or not token or not portal_urls:
             return JSONResponse({"status":"portal_confirmation_required",
-                "message":"Square-off is authenticated in your customer portal. Open your portal and confirm Square Off there; this request has been audited.",
+                "message":("Per-strategy square-off is confirmed in your authenticated customer portal (portal emergency exit is account-wide today). Open your portal and confirm there; this request has been audited." if per_strategy_only else "Square-off is authenticated in your customer portal. Open your portal and confirm Square Off there; this request has been audited."),
                 "portal_urls":portal_urls,"strategies":[x["strategy_key"] for x in assigned]},status_code=409)
         results=[]
         async with httpx.AsyncClient(timeout=15) as client:
@@ -536,8 +1183,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with db.tx() as c:
             c.execute("DELETE FROM customer_strategies WHERE customer_id=?",(cid,))
             for x in body.strategies:
-                c.execute("""INSERT INTO customer_strategies(customer_id,strategy_key,name,mode,portal_url,description,sort_order,created_at,updated_at)
-                    VALUES(?,?,?,?,?,?,?,?,?)""",(cid,x.strategy_key,x.name,x.mode.upper(),x.portal_url,x.description,x.sort_order,iso(now()),iso(now())))
+                section=x.section.lower() if x.section.lower() in {"subscribed","prebuilt","own"} else "subscribed"
+                c.execute("""INSERT INTO customer_strategies(customer_id,strategy_key,name,mode,portal_url,description,sort_order,
+                    section,broker,capital_inr,status,settings_enabled,settings_schema_json,settings_json,snapshot_json,created_at,updated_at)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(cid,x.strategy_key,x.name,x.mode.upper(),x.portal_url,x.description,x.sort_order,
+                    section,x.broker,x.capital_inr,x.status,1 if x.settings_enabled else 0,
+                    json.dumps(x.settings_schema),json.dumps(x.settings),json.dumps(x.snapshot),iso(now()),iso(now())))
         audit(str(admin["email"]),"admin.customer_provision","customer",cid,username)
         return {"status":"provisioned","customer":public_customer(db.one("SELECT * FROM customers WHERE id=?",(cid,))),
                 "strategies":assigned_strategies(cid)}
