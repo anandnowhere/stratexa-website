@@ -112,11 +112,17 @@ def main():
     ap.add_argument("--db", default="/var/lib/stratexa-api/stratexa.db")
     ap.add_argument("--historical-dir", required=True)
     ap.add_argument("--feed-url", default="https://dashboard.stratexa.in/api/status")
+    ap.add_argument("--feed-file", default="")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    with urllib.request.urlopen(args.feed_url, timeout=15) as r:
-        feed = json.load(r)
+    if args.feed_file:
+        feed = json.loads(Path(args.feed_file).read_text())
+    else:
+        req = urllib.request.Request(args.feed_url, headers={
+            "Accept": "application/json", "User-Agent": "StratexaIntradayBackfill/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            feed = json.load(r)
     stamp = str(feed.get("last_update") or "")
     date_iso, end_minute = stamp[:10], minute_of(stamp)
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_iso) or end_minute is None:
