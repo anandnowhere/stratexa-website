@@ -13,6 +13,46 @@
   const plainPct = v => { const n = num(v); return n === null ? "—" : n.toFixed(2) + "%"; };
   const pnlCls = v => { const n = num(v); return n === null ? "" : n >= 0 ? "pos" : "neg"; };
   const snapOf = x => (x && x.snapshot) || {};
+
+  /* --- IST timestamp formatting: never render raw ISO/+05:30 to customers --- */
+  const IST_TZ = "Asia/Kolkata";
+  function parseTs(v) {
+    if (v === null || v === undefined || v === "") return null;
+    if (typeof v === "number") { const d = new Date(v < 1e12 ? v * 1000 : v); return isNaN(d) ? null : d; }
+    let t = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) t += "T12:00:00+05:30";
+    else if (/^\d{4}-\d{2}-\d{2}[ ]\d{2}:\d{2}(:\d{2})?$/.test(t)) t = t.replace(" ", "T") + "+05:30";
+    else if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(t)) return null; // time-only, handled by fmtTimeOnly
+    const d = new Date(t);
+    return isNaN(d) ? null : d;
+  }
+  function istParts(d) {
+    const f = new Intl.DateTimeFormat("en-GB", { timeZone: IST_TZ, weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+    const o = {}; f.formatToParts(d).forEach(x => { o[x.type] = x.value; }); return o;
+  }
+  function istDateKey(d) {
+    const f = new Intl.DateTimeFormat("en-CA", { timeZone: IST_TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+    return f.format(d || new Date());
+  }
+  function fmtDateIST(v) { const d = parseTs(v); if (!d) return v ? String(v) : "—"; const o = istParts(d); return `${o.day} ${o.month} ${o.year}`; }
+  function fmtTimeIST(v) {
+    if (typeof v === "string" && /^\d{1,2}:\d{2}/.test(v.trim())) { const m = v.trim().match(/^(\d{1,2}):(\d{2})/); let h = Number(m[1]); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${m[2]} ${ap} IST`; }
+    const d = parseTs(v); if (!d) return v ? String(v) : "—"; const o = istParts(d);
+    return `${o.hour}:${o.minute} ${String(o.dayPeriod || "").toUpperCase()} IST`;
+  }
+  function fmtIST(v) { // "Today · 11:23 AM IST" or "29 Dec 2026 · 11:23 AM IST"
+    const d = parseTs(v); if (!d) return fmtTimeIST(v);
+    const o = istParts(d), time = `${o.hour}:${o.minute} ${String(o.dayPeriod || "").toUpperCase()} IST`;
+    return istDateKey(d) === istDateKey() ? `Today · ${time}` : `${o.day} ${o.month} ${o.year} · ${time}`;
+  }
+  function sessionInfo(asOf) {
+    const d = parseTs(asOf);
+    if (!d) return { head: "Today / last session", kpi: "P&L · TODAY / LAST SESSION", asOf: "portal sync pending" };
+    const today = istDateKey(d) === istDateKey();
+    return today
+      ? { head: `Today · ${fmtDateIST(d)}`, kpi: "P&L · TODAY", asOf: fmtIST(d) }
+      : { head: `Last session · ${fmtDateIST(d)}`, kpi: `P&L · LAST SESSION · ${fmtDateIST(d).toUpperCase()}`, asOf: fmtIST(d) };
+  }
   const sectionLabel = { subscribed: "Subscribed", prebuilt: "Pre-Built", own: "My Own Strategy" };
 
   let me = null, dashData = null, dashView = "deployed", stateFilter = "all";
@@ -84,19 +124,19 @@
 
   function renderDashboard() {
     const d = dashData || {}, agg = d.aggregate || {}, list = strategies();
-    const sessionLabel = agg.as_of ? "Last session · " + agg.as_of : "Today / last session";
+    const sess = sessionInfo(agg.as_of);
     $("todayHead").innerHTML = `<div class="web-pagehead"><div><h1>Dashboard</h1>
       <p>Your deployed strategies, account summary and reports.</p></div>
-      <div class="web-session"><b>${esc(sessionLabel)}</b><br>${esc(agg.execution_mode || "—")} · as of ${esc(agg.as_of || "portal sync pending")}</div></div>`;
+      <div class="web-session"><b>${esc(sess.head)}</b><br>${esc(agg.execution_mode || "—")} · as of ${esc(sess.asOf)} · snapshot until streaming sync is linked</div></div>`;
     $("kpiRow").innerHTML = `
       <div class="web-kpi"><small>Deployed capital</small><b>${agg.capital_inr ? inr(agg.capital_inr) : "—"}</b>
         <span>${agg.strategy_count ?? list.length} strategies · ${agg.live_count ?? 0} live · ${agg.paper_count ?? 0} paper</span></div>
-      <div class="web-kpi"><small>P&amp;L · ${esc(sessionLabel)}</small>
+      <div class="web-kpi"><small>${esc(sess.kpi)}</small>
         <b class="${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr == null ? "Portal P&amp;L" : signed(agg.known_pnl_inr)}</b>
         <span class="${pnlCls(agg.pnl_pct)}">${pct(agg.pnl_pct)}</span>
         <span> · position value ${agg.position_value_inr == null ? "—" : inr(agg.position_value_inr)} · before charges</span></div>
       <div class="web-kpi"><small>Open positions</small><b>${agg.open_positions ?? "—"}</b>
-        <span>${esc(agg.execution_mode || "—")} execution · as of ${esc(agg.as_of || "portal sync pending")}</span></div>`;
+        <span>${esc(agg.execution_mode || "—")} execution · as of ${esc(sess.asOf)}</span></div>`;
     $("summaryCard").innerHTML = `<div class="web-summary-rows">
       <div><span>Strategies</span><b>${agg.strategy_count ?? list.length}</b></div>
       <div><span>Live / Paper</span><b>${agg.live_count ?? 0} / ${agg.paper_count ?? 0}</b></div>
@@ -104,14 +144,14 @@
       <div><span>Capital deployed</span><b>${agg.capital_inr ? inr(agg.capital_inr) : "—"}</b></div>
       <div><span>Position value</span><b>${agg.position_value_inr == null ? "—" : inr(agg.position_value_inr)}</b></div>
       <div><span>Known P&amp;L coverage</span><b>${agg.known_pnl_count ?? 0} of ${agg.strategy_count ?? list.length}</b></div>
-      <div><span>As of</span><b>${esc(agg.as_of || "Portal sync pending")}</b></div></div>
+      <div><span>As of</span><b>${esc(agg.as_of ? sess.asOf : "Portal sync pending")}</b></div></div>
       <p class="fine">P&amp;L is before charges and uses the last portal snapshot until streaming sync is linked. ${esc(agg.pnl_note || "")}</p>`;
     $("greeksCard").innerHTML = agg.greeks
       ? `<div class="sx-greeks">${["delta", "gamma", "theta", "vega"].map(k => `<div class="sx-greek"><small>${k}</small><b>${Number(agg.greeks[k] || 0).toFixed(2)}</b></div>`).join("")}</div>`
       : `<p class="empty" style="margin:0">${agg.open_positions ? "Greeks unavailable — portal sync does not publish option Greeks yet." : "No open option positions in the last snapshot."}</p>`;
     const alerts = list.flatMap(x => ((snapOf(x).alerts) || []).map(a => ({ ...a, strategy: x.name }))).slice(0, 6);
     $("alertsCard").innerHTML = alerts.length
-      ? alerts.map(a => `<div class="web-alert"><b>${esc(a.strategy)}</b><span>${esc(a.time || a.timestamp || "")} ${esc(a.message || a.event || "Alert")}</span></div>`).join("")
+      ? alerts.map(a => `<div class="web-alert"><b>${esc(a.strategy)}</b><span>${esc(fmtIST(a.time || a.timestamp || ""))} ${esc(a.message || a.event || "Alert")}</span></div>`).join("")
       : `<p class="empty">No alerts recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>`;
     updateAlertBadge();
     const maxAbs = Math.max(1, ...list.map(x => Math.abs(num(x.pnl_inr) || 0)));
@@ -239,32 +279,12 @@
       ${items.length ? `<div class="web-table-wrap" style="margin-top:16px"><table class="web-table" style="min-width:620px">
         <thead><tr><th>Strategy</th><th>Status</th><th>Unlocked</th><th class="num">Action</th></tr></thead>
         <tbody>${items.map(x => `<tr><td><div class="web-strat-name">${esc(x.strategy_id)}</div></td>
-          <td>History unlocked</td><td>${esc(x.created_at || "—")}</td>
+          <td>History unlocked</td><td>${esc(fmtIST(x.created_at))}</td>
           <td><div class="web-row-actions"><a class="sx-btn primary2" href="/portal.html?strategy=${encodeURIComponent(x.strategy_id)}">Open report</a></div></td></tr>`).join("")}</tbody></table></div>`
         : `<div class="web-empty" style="margin-top:16px">No unlocked backtest reports yet. Unlock full history for ₹99 from the Live Marketplace after sign-in and phone verification.</div>`}`;
   }
 
   /* ---------- charts (SVG, real data only) ---------- */
-  function monotonePath(pts) {
-    if (pts.length < 2) return "";
-    if (pts.length === 2) return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)} L${pts[1][0].toFixed(1)},${pts[1][1].toFixed(1)}`;
-    const n = pts.length, dx = [], slope = [];
-    for (let i = 0; i < n - 1; i++) { dx[i] = Math.max(1e-6, pts[i + 1][0] - pts[i][0]); slope[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
-    const m = [slope[0]];
-    for (let i = 1; i < n - 1; i++) m[i] = slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2;
-    m[n - 1] = slope[n - 2];
-    for (let i = 0; i < n - 1; i++) {
-      if (slope[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
-      const a = m[i] / slope[i], b = m[i + 1] / slope[i], s = a * a + b * b;
-      if (s > 9) { const tau = 3 / Math.sqrt(s); m[i] = tau * a * slope[i]; m[i + 1] = tau * b * slope[i]; }
-    }
-    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-    for (let i = 0; i < n - 1; i++) {
-      const h = dx[i];
-      d += ` C${(pts[i][0] + h / 3).toFixed(1)},${(pts[i][1] + m[i] * h / 3).toFixed(1)} ${(pts[i + 1][0] - h / 3).toFixed(1)},${(pts[i + 1][1] - m[i + 1] * h / 3).toFixed(1)} ${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`;
-    }
-    return d;
-  }
   function lineChart(points, opts) {
     opts = opts || {};
     const pts = (points || []).filter(p => num(p.y) !== null);
@@ -274,8 +294,7 @@
     if (min === max) { min -= 1; max += 1; }
     const X = i => padL + (W - padL - padR) * i / (pts.length - 1);
     const Y = v => padT + (H - padT - padB) * (max - v) / (max - min);
-    const line = opts.smooth ? monotonePath(pts.map((p, i) => [X(i), Y(p.y)]))
-      : pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
+    const line = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
     const area = `${line} L${X(pts.length - 1).toFixed(1)},${Y(0).toFixed(1)} L${X(0).toFixed(1)},${Y(0).toFixed(1)} Z`;
     const color = opts.color || "var(--gr2)";
     const ticks = [min, 0, max].filter((v, i, a) => a.indexOf(v) === i);
@@ -314,8 +333,8 @@
     return `<svg class="web-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Price candles with entry and exit markers">
       ${[min + span * .06, (min + max) / 2, max - span * .06].map(v => `<line class="axis" x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke-dasharray="3 4"/><text x="${W - padR + 7}" y="${Y(v) + 4}">${Number(v).toFixed(2)}</text>`).join("")}
       ${body}${markers}
-      <text x="${padL}" y="${H - 10}">${esc(String(rows[0].time || rows[0].timestamp || ""))}</text>
-      <text x="${W - padR}" y="${H - 10}" text-anchor="end">${esc(String(last.time || last.timestamp || ""))} · close ${esc(last.close)}</text></svg>`;
+      <text x="${padL}" y="${H - 10}">${esc(fmtIST(rows[0].time || rows[0].timestamp || ""))}</text>
+      <text x="${W - padR}" y="${H - 10}" text-anchor="end">${esc(fmtIST(last.time || last.timestamp || ""))} · close ${esc(last.close)}</text></svg>`;
   }
 
   /* ---------- strategy detail ---------- */
@@ -353,7 +372,7 @@
           <span>SID ${esc(snap.sid || x.strategy_key)}</span>
           <span>${esc(x.mode === "LIVE" ? "Live" : "Paper")}</span>
           <span>${esc(sectionLabel[x.section] || "Subscribed")}</span>
-          ${snap.deployed_at ? `<span>Deployed ${esc(snap.deployed_at)}</span>` : ""}
+          ${snap.deployed_at ? `<span>Deployed ${esc(fmtDateIST(snap.deployed_at))}</span>` : ""}
           <span>Capital ${x.capital_inr ? inr(x.capital_inr) : "—"}</span>
           <span>Broker ${esc(x.broker || "Linked in portal")}</span>
           <span class="${pnlCls(x.pnl_inr)}"><b>${x.pnl_inr == null ? "Portal P&amp;L" : signed(x.pnl_inr)}</b></span>
@@ -419,17 +438,16 @@
       const sessions = intra.sessions || [];
       if (!series.length && !sessions.length) return `<h3>Intraday P&amp;L</h3><p class="empty">${esc(intra.reason || "No recorded intraday MTM series is synced for this strategy yet. Session P&L opens in your customer portal.")}</p>`;
       let html = `<h3>Intraday P&amp;L</h3><p style="color:var(--mut)">${esc(intra.source_label || "Recorded minute MTM (realised + unrealised)")}</p>`;
-      if (series.length) html += lineChart(series.map(pt => ({ x: pt.time || pt.t || "", y: pt.pnl ?? pt.mtm ?? pt.value })), { label: "Intraday MTM", smooth: true })
-        + `<p class="fine">Minute MTM · smooth curve through recorded points${intra.date ? ` · ${esc(intra.date)}` : ""}</p>`;
-      if (sessions.length) html += sessions.map(s => `<h3>${esc(s.date || s.iso_date || "Session")} · <span class="${pnlCls(s.pnl)}">${signed(s.pnl)}</span></h3>
+      if (series.length) html += lineChart(series.map(pt => ({ x: pt.time || pt.t || "", y: pt.pnl ?? pt.mtm ?? pt.value })), { label: "Intraday MTM" });
+      if (sessions.length) html += sessions.map(s => `<h3>${esc(fmtDateIST(s.date || s.iso_date))} · <span class="${pnlCls(s.pnl)}">${signed(s.pnl)}</span></h3>
         <p style="color:var(--mut)">${esc(s.mtm_source || intra.source_label || "Reconstructed from historical market prices · minute MTM (realised + unrealised)")}</p>
-        ${lineChart((s.mtm_series || []).map(pt => ({ x: Array.isArray(pt) ? `${String(Math.floor(pt[0] / 60)).padStart(2, "0")}:${String(pt[0] % 60).padStart(2, "0")}` : (pt.time || pt.t || ""), y: Array.isArray(pt) ? pt[1] : (pt.pnl ?? pt.mtm ?? pt.value) })), { label: "Session MTM", smooth: true })}`).join("");
+        ${lineChart((s.mtm_series || []).map(pt => ({ x: Array.isArray(pt) ? pt[0] : (pt.time || pt.t || ""), y: Array.isArray(pt) ? pt[1] : (pt.pnl ?? pt.mtm ?? pt.value) })), { label: "Session MTM" })}`).join("");
       return html;
     }
     if (detailTab === "notifications") {
       const rows = d.notifications || d.alerts || [];
       return `<h3>Notification log</h3>${rows.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:620px"><thead><tr><th>Time</th><th>Event</th><th>Message</th></tr></thead><tbody>
-        ${rows.map(a => `<tr><td>${esc(a.time || a.timestamp || "—")}</td><td>${esc(a.event || a.type || "Alert")}</td><td style="white-space:normal">${esc(a.message || "")}</td></tr>`).join("")}</tbody></table></div>`
+        ${rows.map(a => `<tr><td>${esc(fmtIST(a.time || a.timestamp))}</td><td>${esc(a.event || a.type || "Alert")}</td><td style="white-space:normal">${esc(a.message || "")}</td></tr>`).join("")}</tbody></table></div>`
         : `<p class="empty">No notifications recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>`}`;
     }
     if (detailTab === "backtests") {
@@ -440,7 +458,7 @@
           : `<p class="empty">No backtest report is linked to this deployed strategy in the central dashboard yet.</p>`}
         <h3>Historical trade results</h3>
         ${trades.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:520px"><thead><tr><th>Date</th><th>Result</th><th class="num">P&amp;L</th></tr></thead><tbody>
-          ${trades.map(r => `<tr><td>${esc(r.date || r.iso_date || "—")}</td><td>${esc(r.result || "—")}</td><td class="num ${pnlCls(r.pnl_inr ?? r.pnl)}">${inr(r.pnl_inr ?? r.pnl)}</td></tr>`).join("")}</tbody></table></div>`
+          ${trades.map(r => `<tr><td>${esc(fmtDateIST(r.date || r.iso_date))}</td><td>${esc(r.result || "—")}</td><td class="num ${pnlCls(r.pnl_inr ?? r.pnl)}">${inr(r.pnl_inr ?? r.pnl)}</td></tr>`).join("")}</tbody></table></div>`
           : `<p class="empty">Historical results open in your customer portal / unlocked report.</p>`}
         <div class="sx-actions">${portalBtn(x, "Open live portal / reports")}
         <a class="sx-btn" href="/portal.html">Live Marketplace reports</a></div>`;
@@ -449,9 +467,9 @@
       const rows = [["Strategy ID", snap.sid || x.strategy_key], ["Type", sectionLabel[x.section] || "Subscribed"],
         ["Execution", x.mode], ["Status", x.status || "Deployed"], ["Broker", x.broker || "Linked in portal"],
         ["Exchange", snap.exchange || "—"], ["Capital", x.capital_inr ? inr(x.capital_inr) : "—"],
-        ["Deployed", snap.deployed_at || "—"], ["Run counter", snap.run_counter ?? snap.counter ?? snap.cycle ?? "—"],
+        ["Deployed", snap.deployed_at ? fmtDateIST(snap.deployed_at) : "—"], ["Run counter", snap.run_counter ?? snap.counter ?? snap.cycle ?? "—"],
         ["Multiplier", (snap.multiplier || 1) + "×"], ["Open positions", snap.open_positions ?? (d.positions || []).length],
-        ["Snapshot as of", x.snapshot_at || snap.as_of || "Portal sync pending"]];
+        ["Snapshot as of", (x.snapshot_at || snap.as_of) ? fmtIST(x.snapshot_at || snap.as_of) : "Portal sync pending"]];
       return `<h3>Description</h3><p style="color:var(--mut);line-height:1.7">${esc(x.description || d.description || "A Stratexa-managed deployed strategy. Strategy logic stays private; this page shows your positions, P&L, statistics and controls.")}</p>
         <div class="web-table-wrap"><table class="web-table" style="min-width:520px"><tbody>
         ${rows.map(r => `<tr><th style="width:38%">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table></div>`;
@@ -460,7 +478,7 @@
       const notes = d.notes || [];
       return `<h3>User notes</h3>
         ${notes.length ? notes.map(n => `<div class="web-note"><b>${esc(n.title || "Note")}</b>
-          <p>${esc(n.body || n.text || "")}</p><small>${esc(n.created_at || "")}${n.source ? " · " + esc(n.source) : ""}</small>
+          <p>${esc(n.body || n.text || "")}</p><small>${esc(n.created_at ? fmtIST(n.created_at) : "")}${n.source ? " · " + esc(n.source) : ""}</small>
           ${n.id ? `<div class="sx-actions"><button class="sx-btn danger" type="button" data-note-delete="${esc(n.id)}">Delete</button></div>` : ""}</div>`).join("")
           : `<p class="empty">No notes for this strategy yet.</p>`}
         <form class="web-note-form" id="noteForm">
@@ -501,8 +519,8 @@
       ["Sharpe", m.sharpe == null ? "—" : Number(m.sharpe).toFixed(2), ""], ["Sortino", m.sortino == null ? "—" : Number(m.sortino).toFixed(2), ""],
       ["Max drawdown", m.max_drawdown_inr == null ? "—" : "−" + inr(Math.abs(m.max_drawdown_inr)), "neg"],
       ["Max DD %", plainPct(m.max_drawdown_pct), "neg"],
-      ["Best day", m.best_day && typeof m.best_day === "object" ? `${m.best_day.date || ""} · ${signed(m.best_day.pnl)}` : signed(m.best_day), "pos"],
-      ["Worst day", m.worst_day && typeof m.worst_day === "object" ? `${m.worst_day.date || ""} · ${signed(m.worst_day.pnl)}` : signed(m.worst_day), "neg"],
+      ["Best day", m.best_day && typeof m.best_day === "object" ? `${fmtDateIST(m.best_day.date)} · ${signed(m.best_day.pnl)}` : signed(m.best_day), "pos"],
+      ["Worst day", m.worst_day && typeof m.worst_day === "object" ? `${fmtDateIST(m.worst_day.date)} · ${signed(m.worst_day.pnl)}` : signed(m.worst_day), "neg"],
       ["Best month", m.best_month ? `${m.best_month.ym} · ${signed(m.best_month.pnl)}` : "—", "pos"],
       ["Worst month", m.worst_month ? `${m.worst_month.ym} · ${signed(m.worst_month.pnl)}` : "—", "neg"],
       ["Max consec. wins", m.max_consec_wins ?? "—", ""], ["Max consec. losses", m.max_consec_losses ?? "—", ""],
@@ -513,7 +531,7 @@
     const cost = s.cost_lab || {};
     return `
       <div class="web-panel-head"><div><h3 style="margin:0">Statistics</h3>
-        <p class="sub">${esc(s.basis || "Gross, before charges")} · ${esc((s.period || {}).from || "")} to ${esc((s.period || {}).to || "")} · ${esc(s.sessions ?? daily.length)} sessions</p></div>
+        <p class="sub">${esc(s.basis || "Gross, before charges")} · ${esc(fmtDateIST((s.period || {}).from))} to ${esc(fmtDateIST((s.period || {}).to))} · ${esc(s.sessions ?? daily.length)} sessions</p></div>
         <div class="web-mini" style="min-width:150px" title="${esc(s.grade_formula || "")}"><small>Grade ⓘ</small><b>${esc(s.grade || "—")}</b><span>${esc(s.grade_formula || "")}</span></div></div>
       <div class="web-kpi-grid" style="margin-top:16px">
         ${kpis.map(k => `<div class="web-mini"><small>${esc(k[0])}</small><b class="${k[2]}">${esc(k[1])}</b></div>`).join("")}
@@ -532,7 +550,7 @@
       </div>
       <h3>Calendar</h3>
       ${(s.calendar || daily).length ? `<div class="web-calendar">${(s.calendar || daily).slice(-62).map(r =>
-        `<div class="web-cal ${pnlCls(r.pnl)}">${esc(r.date)}<b class="${pnlCls(r.pnl)}">${signed(r.pnl)}</b></div>`).join("")}</div>
+        `<div class="web-cal ${pnlCls(r.pnl)}">${esc(fmtDateIST(r.date))}<b class="${pnlCls(r.pnl)}">${signed(r.pnl)}</b></div>`).join("")}</div>
         <p class="fine">Showing the latest ${Math.min(62, (s.calendar || daily).length)} recorded sessions.</p>` : `<p class="empty">Calendar unavailable.</p>`}
       <div class="web-two">
         <div><h3>Monthly P&amp;L</h3>
@@ -626,11 +644,11 @@
           <div><small>Net position</small><b>${esc(net)}</b><span>${net === 0 ? "flat" : net > 0 ? "long" : "short"}</span></div>
           <div><small>Sold</small><b>${esc(soldQty)}</b><span>${soldQty ? "avg " + (soldAmt / soldQty).toFixed(2) : "—"}</span></div>
           <div><small>Bought</small><b>${esc(boughtQty)}</b><span>${boughtQty ? "avg " + (boughtAmt / boughtQty).toFixed(2) : "—"}</span></div>
-          <div><small>Orders</small><b>${esc(rows.length)}</b><span>${rows.length ? esc(String(rows[0].time || "").slice(0, 16)) + " – " + esc(String(rows[rows.length - 1].time || "").slice(0, 16)) : "none recorded"}</span></div>
+          <div><small>Orders</small><b>${esc(rows.length)}</b><span>${rows.length ? esc(fmtTimeIST(rows[0].time || rows[0].timestamp)) + " – " + esc(fmtTimeIST(rows[rows.length - 1].time || rows[rows.length - 1].timestamp)) : "none recorded"}</span></div>
         </div>
         ${rows.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:640px"><thead><tr>
           <th>Time</th><th>Condition</th><th>Side</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th><th class="num">Net after</th></tr></thead><tbody>
-          ${rows.map(o => `<tr><td>${esc(o.time || o.timestamp || "—")}</td>
+          ${rows.map(o => `<tr><td>${esc(fmtIST(o.time || o.timestamp))}</td>
             <td><span class="web-tag">${esc(o.condition || o.event || "ORDER")}</span></td>
             <td class="${/buy/i.test(o.side || "") ? "pos" : "neg"}"><b>${esc(String(o.side || "—").toUpperCase())}</b></td>
             <td class="num">${esc(o.qty)}</td><td class="num">${esc(o.price)}</td>
@@ -638,7 +656,7 @@
           </tbody></table></div>` : `<p class="empty">No orders for this symbol are recorded in the central snapshot yet.</p>`}
         <h3 style="font-family:Outfit,sans-serif;margin:24px 0 8px">Price chart</h3>
         ${chart || `<p class="empty">Candlestick chart unavailable — recorded market candles for this symbol are not synced to the central dashboard yet. Orders above are shown exactly as recorded; no chart is estimated.</p>`}
-        <p class="fine">Read-only on this deployment · Times in Asia/Kolkata</p>
+        <p class="fine">Read-only on this deployment · All times IST (Asia/Kolkata)</p>
       </aside>`;
     document.body.appendChild(wrap);
     wrap.querySelectorAll("[data-close-drawer]").forEach(el => el.onclick = closeDrawer);
@@ -743,10 +761,10 @@
       ? `<div class="perk"><b>${esc(d.profile.name || "Customer")}</b><span>Username: ${esc(d.profile.username || "—")} · Email: ${esc(d.profile.email || "—")} · Phone: ${esc(d.profile.phone || "—")} (${esc(d.profile.phone_verification_status || "")})</span></div>` : "";
     renderList($("payments"), (d.payments || []).map(x => ({
       title: x.strategy_id || "Payment",
-      detail: `${x.status} · ₹${(x.amount_paise / 100).toLocaleString("en-IN")} · ${x.created_at || ""}`
+      detail: `${x.status} · ₹${(x.amount_paise / 100).toLocaleString("en-IN")} · ${x.created_at ? fmtIST(x.created_at) : ""}`
     })), "No payments tracked yet.");
     renderList($("unlocks"), (d.unlocks || d.reports || []).map(x => ({
-      title: x.strategy_id, detail: "History unlocked · " + (x.created_at || "")
+      title: x.strategy_id, detail: "History unlocked · " + (x.created_at ? fmtIST(x.created_at) : "")
     })), "No unlocked reports yet. Unlock a strategy history for ₹99 from the Live Marketplace.");
   }
   function onboardingKey() { return "sxOnboarded:" + ((me && (me.email || me.username)) || "user"); }
