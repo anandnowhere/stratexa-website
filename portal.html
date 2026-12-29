@@ -1074,6 +1074,8 @@
       ledgerSearch: "",
       liveState: {},
       liveConnected: false,
+      intradaySeries: {},
+      intradayFetchedAt: {},
     };
 
     async function loadEntitlements() {
@@ -1493,6 +1495,47 @@
       renderMtmChart(s, lv);
     }
 
+
+    function istTodayIso() {
+      const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+      const g = k => parts.find(x => x.type === k)?.value || "";
+      return `${g("year")}-${g("month")}-${g("day")}`;
+    }
+    function fetchIntradaySeries(id) {
+      const nowMs = Date.now();
+      if (nowMs - (state.intradayFetchedAt[id] || 0) < 45000) return;
+      state.intradayFetchedAt[id] = nowMs;
+      const apiBase = String((window.STRATEXA_CONFIG || {}).apiBase || "https://api.stratexa.in").replace(/\/$/, "");
+      fetch(`${apiBase}/public/intraday/${encodeURIComponent(id)}`, { cache: "no-store" })
+        .then(r => r.ok ? r.json() : null)
+        .then(j => {
+          if (!j || !Array.isArray(j.points)) return;
+          state.intradaySeries[id] = j;
+          if (state.view === "detail" && state.activeId === id) renderHero();
+        }).catch(() => {});
+    }
+    // Fritsch-Carlson monotone cubic: smooth curve through real points only,
+    // never overshooting neighbouring values (no invented extremes).
+    function monotonePath(pts) {
+      if (pts.length < 2) return "";
+      if (pts.length === 2) return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)} L${pts[1][0].toFixed(1)},${pts[1][1].toFixed(1)}`;
+      const n = pts.length, dx = [], slope = [];
+      for (let i = 0; i < n - 1; i++) { dx[i] = Math.max(1e-6, pts[i + 1][0] - pts[i][0]); slope[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+      const m = [slope[0]];
+      for (let i = 1; i < n - 1; i++) m[i] = slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2;
+      m[n - 1] = slope[n - 2];
+      for (let i = 0; i < n - 1; i++) {
+        if (slope[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+        const a = m[i] / slope[i], b = m[i + 1] / slope[i], s = a * a + b * b;
+        if (s > 9) { const tau = 3 / Math.sqrt(s); m[i] = tau * a * slope[i]; m[i + 1] = tau * b * slope[i]; }
+      }
+      let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+      for (let i = 0; i < n - 1; i++) {
+        const h = dx[i];
+        d += ` C${(pts[i][0] + h / 3).toFixed(1)},${(pts[i][1] + m[i] * h / 3).toFixed(1)} ${(pts[i + 1][0] - h / 3).toFixed(1)},${(pts[i + 1][1] - m[i + 1] * h / 3).toFixed(1)} ${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`;
+      }
+      return d;
+    }
     function smoothPath(pts) {
       if (pts.length < 3) return pts.map((q, i) => `${i === 0 ? "M" : "L"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
       let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
@@ -1506,8 +1549,9 @@
       const wrap = document.getElementById("mtmChartWrap");
       const market = getMarketStatus(), closed = isIndia(s) && !market.isOpen;
       const latest = s.recent_sessions && s.recent_sessions[0];
-      const T0 = 555, T1 = 940; // 09:15–15:40 IST axis (display range only)
-      const ticks = [[555,"09:15"],[630,"10:30"],[705,"11:45"],[780,"13:00"],[855,"14:15"],[930,"15:30"],[940,"15:40"]];
+      const T0 = 555, T1 = 930; // 09:15–15:30 IST session axis
+      const ticks = [[555,"09:15"],[630,"10:30"],[705,"11:45"],[780,"13:00"],[855,"14:15"],[930,"15:30"]];
+      fetchIntradaySeries(s.id);
       const parseMtmSeries = sess => {
         const raw = Array.isArray(sess?.mtm_series) ? sess.mtm_series : [];
         const pts = raw.map(x => Array.isArray(x) ? [Number(x[0]), Number(x[1])] : null)
@@ -1516,16 +1560,44 @@
         return pts;
       };
       let mode = "empty", feed = [], exits = [], legSeq = [], finalV = 0, note = "";
-      if (!closed && lv && lv.inFeed && lv.series && lv.series.length) {
+      // Backend recorded series (full session) merged with live in-memory
+      // points; live value wins for the current minute.
+      const backend = state.intradaySeries[s.id];
+      const backendPts = backend && Array.isArray(backend.points)
+        ? backend.points.map(pt => [Number(pt.minute), Number(pt.mtm), pt.source])
+            .filter(pt => pt[0] >= T0 && pt[0] <= T1 && Number.isFinite(pt[1]))
+        : [];
+      const backendUsable = backendPts.length >= 2 && (!closed || backend.is_today
+        || (latest && backend.date === String(latest.iso_date || latest.date || "").slice(0, 10)));
+      const mergedLive = () => {
+        const byMinute = new Map(backendPts.map(pt => [pt[0], pt]));
+        (lv.series || []).forEach(pt => { if (pt[0] >= T0 && pt[0] <= T1) byMinute.set(pt[0], [pt[0], pt[1], "recorded"]); });
+        return [...byMinute.values()].sort((a, b) => a[0] - b[0]);
+      };
+      const sourceNote = pts => {
+        const srcs = new Set(pts.map(pt => pt[2] || "recorded"));
+        if (srcs.has("reconstructed") && srcs.has("recorded"))
+          return "Minute MTM · smooth curve through recorded points · earlier segment reconstructed from historical market prices";
+        if (srcs.has("reconstructed"))
+          return "Minute MTM · smooth curve through points reconstructed from historical market prices";
+        return "Minute MTM · smooth curve through recorded points";
+      };
+      if (!closed && lv && lv.inFeed && ((lv.series && lv.series.length) || backendUsable)) {
         mode = "live";
-        feed = lv.series.filter(p => p[0] >= T0 && p[0] <= T1);
+        feed = mergedLive();
         exits = (lv.exits || []).filter(p => p[0] >= T0 && p[0] <= T1);
-        finalV = Number(lv.total || (feed.at(-1) || [0,0])[1]);
-        note = `Live feed MTM · ${feed.length} recorded point${feed.length === 1 ? "" : "s"} joined in order (no smoothing)${exits.length ? ` · rings = recorded leg-exit realised P&L` : ""} · IST`;
+        finalV = Number(lv.total ?? (feed.at(-1) || [0,0])[1]);
+        if (feed.length && Math.abs(feed.at(-1)[1] - finalV) > 0.011) feed = [...feed.slice(0, -1), [feed.at(-1)[0], finalV, "recorded"]];
+        note = `${sourceNote(feed)} · ${feed.length} points${exits.length ? " · rings = leg-exit realised P&L" : ""} · IST`;
+      } else if (closed && backendUsable) {
+        mode = "mtm";
+        feed = backendPts;
+        finalV = feed.at(-1)[1];
+        note = `${sourceNote(feed)} · final ${fmtSigned(finalV, s.currency, 2)} · ${backend.date}`;
       } else if (closed && latest && (feed = parseMtmSeries(latest)).length) {
         mode = "mtm";
         finalV = Number(latest.pnl || 0);
-        note = `Reconstructed from historical market prices · minute MTM (realised + unrealised) · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
+        note = `Minute MTM · smooth curve through points reconstructed from historical market prices · final ${fmtSigned(finalV, s.currency, 2)} · ${latest.date}`;
       } else if (closed && latest && (latest.positions || []).length) {
         mode = "legs";
         finalV = Number(latest.pnl || 0);
@@ -1552,25 +1624,27 @@
       let body = "", xLabels = "";
       if (mode === "live") {
         const pts = feed.map(p => [sx(p[0]), sy(p[1])]);
-        const line = pts.map((q, i) => `${i === 0 ? "M" : "L"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
+        const line = monotonePath(pts);
         const area = pts.length > 1 ? `${line} L${pts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${pts[0][0].toFixed(1)},${zy.toFixed(1)} Z` : "";
         body = `${area ? `<path d="${area}" fill="${finalV >= 0 ? uC : dC}" opacity="0.10"/>` : ""}
           ${pts.length > 1 ? `<path d="${line}" fill="none" stroke="${endC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
-          ${feed.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="3" fill="${p[1] >= 0 ? uC : dC}"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
-          ${exits.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="4.5" fill="none" stroke="${mC}" stroke-width="1.8"><title>Leg exit ${fmtT(p[0])} IST · realised ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+          ${feed.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="7" fill="transparent"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+          ${exits.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="4" fill="none" stroke="${mC}" stroke-width="1.4" opacity="0.75"><title>Leg exit ${fmtT(p[0])} IST · realised ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+          ${feed.length ? `<circle cx="${sx(feed.at(-1)[0]).toFixed(1)}" cy="${sy(finalV).toFixed(1)}" r="4.5" fill="${endC}" stroke="var(--d-surface)" stroke-width="1.5"/>` : ""}
           ${feed.length ? `<text x="${sx(feed.at(-1)[0]).toFixed(1)}" y="${(sy(finalV) - 10).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="${feed.at(-1)[0] > 850 ? "end" : "middle"}">${fmtSigned(finalV, s.currency)}</text>` : ""}`;
-        xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
+        xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
       } else if (mode === "mtm") {
         const pts = feed.map(p => [sx(p[0]), sy(p[1])]);
-        const line = pts.map((q, i) => `${i === 0 ? "M" : "L"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(" ");
+        const line = monotonePath(pts);
         const area = `${line} L${pts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${pts[0][0].toFixed(1)},${zy.toFixed(1)} Z`;
         const peak = feed.reduce((a, p) => p[1] > a[1] ? p : a, feed[0]);
         const trough = feed.reduce((a, p) => p[1] < a[1] ? p : a, feed[0]);
         body = `<path d="${area}" fill="${endC}" opacity="0.10"/>
           <path d="${line}" fill="none" stroke="${endC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-          ${feed.filter((p, i) => i % 6 === 0 || p === peak || p === trough || i === feed.length - 1).map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="${p === feed.at(-1) ? 5 : 3}" fill="${p[1] >= 0 ? uC : dC}" stroke="var(--d-surface)" stroke-width="1.5"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+          ${feed.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="7" fill="transparent"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
+          ${[peak, trough, feed.at(-1)].map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="${p === feed.at(-1) ? 5 : 3}" fill="${p[1] >= 0 ? uC : dC}" stroke="var(--d-surface)" stroke-width="1.5"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
           <text x="${sx(feed.at(-1)[0]).toFixed(1)}" y="${(sy(finalV) + (finalV >= 0 ? -12 : 20)).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">FINAL ${fmtT(feed.at(-1)[0])} · ${fmtSigned(finalV, s.currency)}</text>`;
-        xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${t === 930 ? H - 24 : H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
+        xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
       } else if (mode === "legs") {
         let d = `M${PL},${zy.toFixed(1)}`, prevV = 0;
         legSeq.forEach((v, i) => { d += ` L${legX(i).toFixed(1)},${sy(prevV).toFixed(1)} L${legX(i).toFixed(1)},${sy(v).toFixed(1)}`; prevV = v; });

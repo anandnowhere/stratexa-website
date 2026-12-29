@@ -29,6 +29,8 @@ class Settings:
     live_feed_urls: tuple[str, ...] = field(default_factory=lambda: tuple(
         x.strip() for x in os.getenv("LIVE_FEED_URLS", "https://dashboard.stratexa.in/api/status").split(",") if x.strip()))
     live_feed_cache_seconds: int = field(default_factory=lambda: int(os.getenv("LIVE_FEED_CACHE_SECONDS", "5")))
+    intraday_recorder_enabled: bool = field(default_factory=lambda: _bool("INTRADAY_RECORDER_ENABLED", True))
+    intraday_recorder_interval_seconds: int = field(default_factory=lambda: int(os.getenv("INTRADAY_RECORDER_INTERVAL_SECONDS", "30")))
     # Entitlement-gated report data lives only in this OVH-private directory
     # (never in the GitHub Pages public/ tree). Individual paths may override.
     private_data_dir: str = field(default_factory=lambda: os.getenv(
