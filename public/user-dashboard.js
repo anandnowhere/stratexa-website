@@ -207,8 +207,8 @@
   let me = null, dashData = null, dashView = "deployed", currentTab = "deployed";
   const TAB_HEADS = {
     deployed: ["Dashboard", "Your deployed strategies, account summary and reports."],
-    marketplace: ["Dashboard", "Your deployed strategies, account summary and reports."],
-    backtests: ["Dashboard", "Your deployed strategies, account summary and reports."],
+    marketplace: ["Marketplace", "Live subscribed strategies — subscribe, compare and track provisioning."],
+    backtests: ["Backtests", "Backtest reports and unlocked marketplace history for this account."],
     buy: ["Create / Custom", "Automate your own strategy, or start from a proven Stratexa template."],
     reports: ["Reports & Payments", "Payments and unlocked history tied to this account."],
     services: ["Services", "Onboarding, Pro Care and support — one clear price, no surprises."],
@@ -298,9 +298,21 @@
     $("dashUser").textContent = displayName;
     const av = $("dashAvatar");
     if (av) av.textContent = displayName.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "S";
+    if (Array.isArray(dashData.orders)) ordersCache = dashData.orders;
+    if (Array.isArray(dashData.strategy_requests)) requestsCache = dashData.strategy_requests;
     renderDashboard();
     renderReportsProfile();
-    maybeOnboarding();
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get("tab");
+    if (["deployed", "marketplace", "backtests", "buy", "reports", "profile", "services"]
+        .includes(tabParam)) {
+      showTab(tabParam);
+      const prebuiltId = params.get("prebuilt");
+      if (tabParam === "buy" && prebuiltId)
+        loadPrebuilt().then(() => openOrderModal("prebuilt", prebuiltId));
+    } else {
+      maybeOnboarding();
+    }
     startLiveRefresh();
     return me;
   }
@@ -332,6 +344,16 @@
         const keepReports = dashData && dashData.reportEntries;
         dashData = fresh;
         if (keepReports) dashData.reportEntries = keepReports;
+        if (Array.isArray(fresh.orders)) ordersCache = fresh.orders;
+        if (Array.isArray(fresh.strategy_requests)) requestsCache = fresh.strategy_requests;
+        if (["marketplace", "backtests", "buy", "reports", "services", "profile"].includes(currentTab)
+            && $("detailSection").classList.contains("hidden")) {
+          /* Full-width focus tabs: update live strips/orders in place so
+             search, filters, compare selection, form input and scroll survive. */
+          updateMarketLive(); updateOrdersStrips();
+          if (currentTab === "buy") renderCreate();
+          return;
+        }
         renderDashboard();
         if (detailKey && !$("detailSection").classList.contains("hidden")) {
           detailData = await window.StratexaCustomer.strategyDetail(detailKey);
@@ -490,7 +512,7 @@
 
   function renderSections() {
     const box = $("sections"); if (!box) return;
-    if (dashView === "marketplace") { box.innerHTML = marketplaceHtml(); bindButtons(box); return; }
+    if (dashView === "marketplace") { box.innerHTML = marketplaceHtml(); bindButtons(box); bindMarketplace(box); return; }
     if (dashView === "backtests") { box.innerHTML = backtestsHtml(); bindButtons(box); return; }
     const a = aggNorm(), list = a.list;
     const groups = sectionOrder.filter(k => sectionOn[k] && list.some(x => x.section === k)).map(k => {
@@ -515,21 +537,708 @@
     bindButtons(box);
   }
 
-  function marketplaceHtml() {
-    return `<div class="web-panel-head"><div><h2>Marketplace</h2>
-      <p class="sub">Subscribe to a proven strategy, deploy a pre-built template, or automate your own rules.</p></div></div>
-      <div class="web-cards" style="margin-top:16px">
-        <div class="web-card"><span class="web-tag subscribed">Subscribed</span><h3>Live Marketplace</h3>
-          <p>Monthly-license strategies with live P&amp;L, current-month results free and full history unlock for ₹99.</p>
-          <div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Browse marketplace</a></div></div>
-        <div class="web-card"><span class="web-tag prebuilt">Pre-Built</span><h3>Pre-built templates</h3>
-          <p>One-time setup templates, deployed on your broker with Pro Care VPS, static IP and maintenance included.</p>
-          <div class="sx-actions"><a class="sx-btn primary2" href="/strategies.html">View pre-built</a></div></div>
-        <div class="web-card"><span class="web-tag own">Own Coded</span><h3>Automate my strategy</h3>
-          <p>Bring your own rules. Book a consultation, get a fixed quote, paper-test, then deploy with full code ownership.</p>
-          <div class="sx-actions"><a class="sx-btn primary2" href="/index.html#consultation">Book consultation</a></div></div>
+  /* ---------- Marketplace (live subscribed strategies) + Create/Custom ----------
+     Marketplace data: public /portal_summary.json (19 strategies, basic risk,
+     current month only) + sx:live-data feed from live-ticker.js + recorded
+     intraday sparklines for the visible top cards. Detailed risk stays in
+     the ₹99 unlock; subscription/setup pricing is computed by the backend. */
+  const market = { loaded: false, loading: false, strategies: [], lastSession: null,
+    live: {}, liveSeen: false, liveDate: null, error: null, intraday: {},
+    filters: { q: "", underlying: "all", style: "all", risk: "all", mode: "all",
+               sort: "today", view: "grid" } };
+  const createState = { loaded: false, loading: false, prebuilt: [], pricing: null, error: null };
+  let ordersCache = null, requestsCache = null, createRendered = false;
+  const ordersList = () => ordersCache || asArr(dashData && dashData.orders);
+  const requestsList = () => requestsCache || asArr(dashData && dashData.strategy_requests);
+  async function refreshOrders() {
+    const C = window.StratexaCustomer;
+    if (!C || !C.orders) return;
+    try {
+      const [o, r] = await Promise.all([C.orders(), C.strategyRequests().catch(() => null)]);
+      if (o && Array.isArray(o.orders)) ordersCache = o.orders;
+      if (r && Array.isArray(r.requests)) requestsCache = r.requests;
+      if (dashData) { dashData.orders = ordersCache; dashData.strategy_requests = requestsCache; }
+    } catch { /* keep last known orders */ }
+  }
+  const ORDER_STATUS = { created: "Awaiting payment", awaiting_payment: "Awaiting payment",
+    paid: "Paid", provisioning: "Provisioning — desk-assisted", deployed: "Deployed",
+    cancelled: "Cancelled", failed: "Failed" };
+  const REQUEST_STATUS = { new: "Received", consultation: "Consultation", quoted: "Quoted",
+    paper_testing: "Paper testing", in_development: "In development", deployed: "Deployed",
+    closed: "Closed", rejected: "Closed" };
+  const paiseInr = v => { const n = num(v); return n === null ? "—" : inr(n / 100); };
+  function ordersStripHtml() {
+    const active = ordersList().filter(o => ["created", "awaiting_payment", "paid",
+      "provisioning", "deployed"].includes(o.status));
+    if (!active.length) return "";
+    return `<div class="sx-order-strip" id="ordersStrip"><b>Your orders</b>
+      ${active.slice(0, 4).map(o => `<span class="sx-order-chip">#${esc(o.id)} ${esc(o.strategy_code || o.strategy_name)}
+        · ${esc(ORDER_STATUS[o.status] || o.status)} · ${paiseInr(o.total_paise)}</span>`).join("")}
+      <button type="button" class="sx-btn" data-goto-reports>Track in Reports</button></div>`;
+  }
+  function updateOrdersStrips() {
+    document.querySelectorAll("#ordersStrip").forEach(el => {
+      const tmp = document.createElement("div"); tmp.innerHTML = ordersStripHtml();
+      if (tmp.firstElementChild) { el.replaceWith(tmp.firstElementChild); bindButtons(document); }
+      else el.remove();
+    });
+  }
+  function istNowParts() {
+    const d = new Date(new Date().toLocaleString("en-US", { timeZone: IST_TZ }));
+    return { day: d.getDay(), mins: d.getHours() * 60 + d.getMinutes(),
+             date: d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" +
+                   String(d.getDate()).padStart(2, "0") };
+  }
+  const marketOpenIST = () => { const p = istNowParts();
+    return p.day >= 1 && p.day <= 5 && p.mins >= 555 && p.mins < 930; };
+  function ingestLiveFeed(d) {
+    if (!d) return;
+    const firstLive = !market.liveSeen;
+    market.liveSeen = true;
+    market.liveDate = /^\d{4}-\d{2}-\d{2}$/.test(String(d.last_update || "").slice(0, 10))
+      ? String(d.last_update).slice(0, 10) : istNowParts().date;
+    const map = { strat_1: "strategy_1", strat_2: "strategy_2", strat_3: "strategy_3",
+      strat_4a: "strategy_4a", strat_4b: "strategy_4b", strat_5: "strategy_5",
+      strat_6: "strategy_6", strat_7: "strategy_7", strat_7b: "strategy_8",
+      strat_8: "strategy_9", strat_9: "strategy_10", strat_10: "strategy_11",
+      strat_11: "strategy_12", strat_btc: "strategy_btc" };
+    Object.entries(map).forEach(([id, key]) => {
+      const sd = d[key]; if (!sd) return;
+      const closed = asArr(sd.closed_positions)
+        .filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === market.liveDate);
+      const real = closed.reduce((a, p) => a + Number(p.pnl || 0), 0);
+      const total = real + Number(sd.pnl || 0);
+      market.live[id] = { total, status: String(sd.status || ""),
+        traded: closed.length > 0 || asArr(sd.positions).length > 0 ||
+                Math.abs(total) > 0 || sd.trade_taken === true };
+    });
+    const smap = { big_candle_itm1_h400: "strat_bc", opt_orb30_step2010: "strat_orb",
+      short_4lot_r2_notp: "strat_4l", hw_buy_ce: "strat_hw", decay_momentum: "strat_dm" };
+    asArr(d.standalone_bots).forEach(bot => {
+      const id = smap[bot.id]; if (!id) return;
+      const closed = asArr(bot.closed_positions)
+        .filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === market.liveDate);
+      const real = Number(bot.realized_today != null ? bot.realized_today
+        : closed.reduce((a, p) => a + Number(p.pnl || 0), 0));
+      const total = real + Number(bot.unrealized || 0);
+      market.live[id] = { total, status: String(bot.status || ""),
+        traded: closed.length > 0 || asArr(bot.open_legs).length > 0 ||
+                Math.abs(total) > 0 || bot.trade_taken === true };
+    });
+    /* First live payload: re-sort the grid once (toolbar/filters/compare
+       and scroll are preserved); later ticks update PnL strips in place. */
+    if (firstLive && market.loaded && currentTab === "marketplace" && $("marketGridWrap"))
+      renderMarketGrid();
+    else updateMarketLive();
+  }
+  const isPaperMkt = s => s.category === "paper" || !s.has_csv;
+  const modeLabelMkt = s => s.category === "crypto" ? "LIVE · 24×7"
+    : isPaperMkt(s) ? "PAPER" : "LIVE";
+  function pnlFor(s) {
+    const lv = market.live[s.id], today = istNowParts().date;
+    if (market.liveSeen && lv && (marketOpenIST() || s.category === "crypto" ||
+        (market.liveDate === today && lv.traded))) {
+      const label = marketOpenIST() || s.category === "crypto" ? "Today" : "Today final";
+      return { value: lv.traded ? lv.total : 0, label,
+               note: lv.traded ? (isPaperMkt(s) ? "paper MTM" : "live MTM")
+                               : humanStatus(lv.status) || "No trade yet",
+               status: lv.status };
+    }
+    const ls = market.lastSession;
+    if (ls && ls.values && ls.values[s.id] != null)
+      return { value: Number(ls.values[s.id]), label: "Last session",
+               note: fmtDateIST(ls.date), status: "" };
+    const recent = asArr(s.recent_sessions)[0];
+    if (recent && num(recent.pnl) !== null)
+      return { value: Number(recent.pnl), label: "Last session",
+               note: recent.date || fmtDateIST(recent.iso_date), status: "" };
+    return { value: null, label: isPaperMkt(s) ? "Paper" : "Last session",
+             note: isPaperMkt(s) ? "paper tracking" : "no recorded trade", status: "" };
+  }
+  const moneyCur = (v, cur) => { const n = num(v); if (n === null) return "—";
+    if (cur === "USD") return (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US",
+      { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return signed(n); };
+  function riskOf(s) {
+    if (isPaperMkt(s) || num((s.stats || {}).max_dd_pct) === null)
+      return { label: "Paper incubation", level: 0, dd: null };
+    const dd = Number(s.stats.max_dd_pct);
+    return { dd, level: dd <= 5 ? 1 : dd <= 10 ? 2 : dd <= 20 ? 3 : 4,
+             label: dd <= 5 ? "Low" : dd <= 10 ? "Moderate" : dd <= 20 ? "Elevated" : "High" };
+  }
+  function deployedBadge(s) {
+    const norm = v => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const mine = strategies().find(x => norm(x.strategy_key) === norm(s.id) ||
+      norm(x.strategy_key) === norm(s.code) || norm(x.name) === norm(s.name) ||
+      norm(x.name) === norm(s.code));
+    if (mine) return { label: "Deployed on your account", cls: "deployed" };
+    const order = ordersList().find(o => o.kind === "marketplace" &&
+      (o.strategy_id === s.id || o.strategy_code === s.code) &&
+      ["paid", "provisioning", "deployed"].includes(o.status));
+    if (order) return { label: ORDER_STATUS[order.status] || order.status, cls: "provisioning" };
+    return null;
+  }
+  function unlockedFor(s) {
+    return asArr((dashData || {}).unlocks).some(u =>
+      (u.strategy_id === s.id || u.strategy_id === s.code) &&
+      (!u.kind || u.kind === "history_unlock"));
+  }
+  function sparkFor(s) {
+    const intra = market.intraday[s.id];
+    if (intra && intra.points && intra.points.length > 1)
+      return { values: intra.points.map(p => p.mtm),
+               label: `${intra.is_today ? "Today" : "Last session · " + fmtDateIST(intra.date)} · recorded minute MTM` };
+    const recent = asArr(s.recent_sessions)[0];
+    if (recent && Array.isArray(recent.mtm_series) && recent.mtm_series.length > 1)
+      return { values: recent.mtm_series.map(p => Array.isArray(p) ? p[1] : p),
+               label: `Last session · ${recent.date || ""} · ` +
+                 (/reconstruct/i.test(recent.mtm_source || "") ? "reconstructed minute MTM"
+                                                               : "recorded minute MTM") };
+    return { values: [], label: isPaperMkt(s) ? "Paper tracking — intraday curve pending"
+                                               : "Intraday curve pending" };
+  }
+  async function fetchIntradayTop(list) {
+    const base = (window.StratexaCustomer && window.StratexaCustomer.apiBase) ||
+      "https://api.stratexa.in";
+    const todo = list.slice(0, 6).filter(s => !(s.id in market.intraday));
+    if (!todo.length) return;
+    await Promise.all(todo.map(async s => {
+      try {
+        const r = await fetch(`${base}/public/intraday/${encodeURIComponent(s.id)}`,
+                              { cache: "no-store" });
+        const d = r.ok ? await r.json() : null;
+        market.intraday[s.id] = d && Array.isArray(d.points) && d.points.length > 1
+          ? { points: d.points, date: d.date, is_today: d.is_today } : { points: [] };
+      } catch { market.intraday[s.id] = { points: [] }; }
+      const box = document.querySelector(`[data-mkt-spark="${s.id}"]`);
+      if (box) { const sp = sparkFor(s);
+        box.innerHTML = `${sparkline(sp.values, "mkt-spark")}<small>${esc(sp.label)}</small>`; }
+    }));
+  }
+  async function loadMarketplace() {
+    if (market.loaded || market.loading) return;
+    market.loading = true;
+    try {
+      const r = await fetch("/portal_summary.json", { cache: "no-store" });
+      if (!r.ok) throw new Error("summary " + r.status);
+      const d = await r.json();
+      market.strategies = asArr(d.strategies);
+      market.lastSession = d.last_session || null;
+      market.loaded = true; market.error = null;
+      if (window.__sxLivePayload) ingestLiveFeed(window.__sxLivePayload);
+    } catch { market.error = "Marketplace data could not be loaded. Check your connection and retry."; }
+    market.loading = false;
+    if (dashView === "marketplace" && currentTab === "marketplace") renderSections();
+  }
+  function filteredMarket() {
+    const f = market.filters;
+    let list = market.strategies.filter(s => {
+      if (f.q && !`${s.code} ${s.name} ${s.underlying} ${s.type}`.toLowerCase()
+          .includes(f.q.toLowerCase())) return false;
+      if (f.underlying !== "all" && s.underlying !== f.underlying) return false;
+      if (f.style !== "all" && s.style !== f.style) return false;
+      if (f.mode !== "all" && modeLabelMkt(s).split(" ")[0] !== f.mode) return false;
+      if (f.risk !== "all" && riskOf(s).label !== f.risk) return false;
+      return true;
+    });
+    const cur = s => { const m = asArr(s.monthly_returns)[0]; return m ? num(m.pnl) : null; };
+    const key = { today: s => pnlFor(s).value, month: cur,
+      gross: s => num((s.stats || {}).gross_pnl),
+      price: s => num(s.monthly_license), capital: s => num(s.capital_inr) }[f.sort];
+    const asc = f.sort === "price" || f.sort === "capital";
+    list = list.slice().sort((a, b) => {
+      const va = key(a), vb = key(b);
+      if (va === null && vb === null) return 0;
+      if (va === null) return 1; if (vb === null) return -1;
+      return asc ? va - vb : vb - va;
+    });
+    return list;
+  }
+  function compareToggleHtml(id, label) {
+    return `<label class="sx-cmp-toggle"><input type="checkbox" data-cmp-toggle="${esc(id)}"
+      aria-label="Compare ${esc(label)} (select up to 4)"> Compare
+      <span class="sx-cmp-toggle-note">Up to 4</span></label>`;
+  }
+  function marketCard(s) {
+    const pnl = pnlFor(s), risk = riskOf(s), badge = deployedBadge(s);
+    const st = s.stats || {}, cur = asArr(s.monthly_returns)[0];
+    const spark = sparkFor(s), unlocked = unlockedFor(s);
+    const period = st.date_from ? `${fmtDateIST(st.date_from)} – ${fmtDateIST(st.date_to)}` : "Forward paper testing";
+    return `<article class="mkt-card" data-cmp-card data-mkt-card="${esc(s.id)}">
+      <div class="mkt-card-top"><span class="mkt-code">${esc(s.code)}</span>
+        <span class="web-mode ${modeLabelMkt(s).startsWith("LIVE") ? "live" : "paper"}">${esc(modeLabelMkt(s))}</span>
+        ${badge ? `<span class="mkt-badge ${badge.cls}">${esc(badge.label)}</span>` : ""}</div>
+      <h3>${esc(s.name)}</h3>
+      <p class="mkt-sub">${esc(s.underlying)} · ${esc(s.type)} · ${s.style === "buy" ? "Buying" : "Shorting"}</p>
+      <div class="mkt-pnl"><small data-mkt-pnl-label="${esc(s.id)}">${esc(pnl.label)} P&amp;L</small>
+        <b class="${pnlCls(pnl.value)}" data-mkt-pnl="${esc(s.id)}">${pnl.value === null ? "—" : moneyCur(pnl.value, s.currency)}</b>
+        <span data-mkt-pnl-note="${esc(s.id)}">${esc(pnl.note)}${pnl.status ? " · " + esc(humanStatus(pnl.status)) : ""}</span></div>
+      <div class="mkt-sparkbox" data-mkt-spark="${esc(s.id)}">${sparkline(spark.values, "mkt-spark")}<small>${esc(spark.label)}</small></div>
+      <dl class="mkt-stats">
+        <div><dt>Current month</dt><dd class="${cur ? pnlCls(cur.pnl) : ""}">${cur ? moneyCur(cur.pnl, s.currency) : "—"}</dd></div>
+        <div><dt>Gross / ROC</dt><dd>${st.gross_pnl != null && !isPaperMkt(s) ? moneyCur(st.gross_pnl, s.currency) + " · " + pct(st.roc_pct) : "Paper incubation"}</dd></div>
+        <div><dt>Sessions</dt><dd>${st.sessions ? Number(st.sessions).toLocaleString("en-IN") : "—"}<small>${esc(period)}</small></dd></div>
+        <div><dt>Capital</dt><dd>${esc(s.capital_label || inr(s.capital_inr))}<small>${esc(s.base_lots)} base lot${s.base_lots > 1 ? "s" : ""}</small></dd></div>
+      </dl>
+      <div class="mkt-risk"><span>Basic risk · ${esc(risk.label)}${risk.dd !== null ? " · max DD −" + Number(risk.dd).toFixed(1) + "%" : ""}</span>
+        <span class="mkt-risk-meter" aria-hidden="true">${[1, 2, 3, 4].map(i =>
+          `<i class="${risk.level >= i ? "on lvl" + risk.level : ""}"></i>`).join("")}</span>
+        ${isPaperMkt(s) ? "" : unlocked
+          ? `<span class="mkt-unlocked">Detailed risk unlocked</span>`
+          : `<a class="mkt-lock" href="/portal.html?strategy=${encodeURIComponent(s.id)}&intent=unlock#history">🔒 Detailed risk · ₹99 unlock</a>`}
       </div>
-      <p class="fine">First month = subscription/setup + ₹999 one-time onboarding + ₹1,499 Pro Care (VPS, static IP &amp; maintenance included). Recurring = subscription + ₹1,499 Pro Care. Provisioning is desk-assisted today; your deployed strategy appears here once linked.</p>`;
+      <div class="mkt-card-foot"><div class="mkt-price"><b>${inr(s.monthly_license)}</b><span>/month license</span></div>
+        ${compareToggleHtml(s.id, s.code)}</div>
+      <div class="sx-actions mkt-actions">
+        <a class="sx-btn" href="/portal.html?strategy=${encodeURIComponent(s.id)}">View metrics</a>
+        <button class="sx-btn primary2" type="button" data-subscribe="${esc(s.id)}"
+          ${badge && badge.cls === "deployed" ? "disabled" : ""}>${badge ? "Subscribe more" : "Subscribe"}</button>
+      </div></article>`;
+  }
+  function marketTable(list) {
+    return `<div class="web-table-wrap"><table class="web-table mkt-table">
+      <thead><tr><th>Strategy</th><th>Mode</th><th class="num">Today / last P&amp;L</th>
+      <th class="num">Current month</th><th class="num">Gross · ROC</th><th class="num">Capital</th>
+      <th>Basic risk</th><th class="num">Price/mo</th><th>Compare</th><th class="num">Actions</th></tr></thead>
+      <tbody>${list.map(s => { const pnl = pnlFor(s), risk = riskOf(s), st = s.stats || {};
+        const cur = asArr(s.monthly_returns)[0], badge = deployedBadge(s);
+        return `<tr data-cmp-card><td><div class="web-strat-name">${esc(s.code)} — ${esc(s.name)}
+          <small>${esc(s.underlying)} · ${esc(s.type)}${badge ? " · " + esc(badge.label) : ""}</small></div></td>
+          <td><span class="web-mode ${modeLabelMkt(s).startsWith("LIVE") ? "live" : "paper"}">${esc(modeLabelMkt(s))}</span></td>
+          <td class="num"><b class="${pnlCls(pnl.value)}" data-mkt-pnl="${esc(s.id)}">${pnl.value === null ? "—" : moneyCur(pnl.value, s.currency)}</b>
+            <small data-mkt-pnl-note="${esc(s.id)}">${esc(pnl.label)} · ${esc(pnl.note)}</small></td>
+          <td class="num ${cur ? pnlCls(cur.pnl) : ""}">${cur ? moneyCur(cur.pnl, s.currency) : "—"}</td>
+          <td class="num">${st.gross_pnl != null && !isPaperMkt(s) ? moneyCur(st.gross_pnl, s.currency) + " · " + pct(st.roc_pct) : "Paper"}</td>
+          <td class="num">${esc(s.capital_label || inr(s.capital_inr))}</td>
+          <td>${esc(risk.label)}${risk.dd !== null ? " · −" + Number(risk.dd).toFixed(1) + "%" : ""}</td>
+          <td class="num">${inr(s.monthly_license)}</td>
+          <td>${compareToggleHtml(s.id, s.code)}</td>
+          <td><div class="web-row-actions"><a class="sx-btn" href="/portal.html?strategy=${encodeURIComponent(s.id)}">Metrics</a>
+            <button class="sx-btn primary2" type="button" data-subscribe="${esc(s.id)}">Subscribe</button></div></td></tr>`;
+      }).join("")}</tbody></table></div>`;
+  }
+  function marketGridHtml() {
+    const list = filteredMarket();
+    if (!list.length) return `<div class="web-empty">No strategies match these filters.
+      <button type="button" class="sx-btn" id="mktReset">Reset filters</button></div>`;
+    return market.filters.view === "table" ? marketTable(list)
+      : `<div class="mkt-grid">${list.map(marketCard).join("")}</div>`;
+  }
+  function renderMarketGrid() {
+    const wrap = $("marketGridWrap"); if (!wrap) return;
+    wrap.innerHTML = marketGridHtml();
+    bindButtons(wrap);
+    const reset = $("mktReset");
+    if (reset) reset.onclick = () => { Object.assign(market.filters,
+      { q: "", underlying: "all", style: "all", risk: "all", mode: "all" }); renderSections(); };
+    if (window.SXCompare) window.SXCompare.syncAll();
+    const count = $("mktCount");
+    if (count) count.textContent = `${filteredMarket().length} of ${market.strategies.length} strategies`;
+    fetchIntradayTop(filteredMarket());
+  }
+  function marketplaceHtml() {
+    if (market.error) return `<div class="web-empty">${esc(market.error)}
+      <button type="button" class="sx-btn primary2" id="mktRetry">Retry</button></div>`;
+    if (!market.loaded) return `<p class="empty">Loading live marketplace strategies…</p>`;
+    const f = market.filters;
+    const underlyings = [...new Set(market.strategies.map(s => s.underlying))].sort();
+    const sel = (id, label, val, opts) => `<label class="mkt-filter"><span>${label}</span>
+      <select id="${id}">${opts.map(([v, l]) =>
+        `<option value="${esc(v)}" ${String(val) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+    return `<div class="mkt-head"><p class="sub">All ${market.strategies.length} subscribed marketplace strategies with
+        live / last-session P&amp;L. Current month is free; detailed risk and full history stay in the ₹99 unlock.
+        Looking for a template or your own rules?
+        <button type="button" class="mkt-crosslink" data-goto-create>Create / Custom →</button></p>
+      <span class="mkt-asof" id="mktAsof">${marketOpenIST()
+        ? (market.liveSeen ? "Live feed · today MTM" : "Market open · awaiting live feed")
+        : "Outside market hours · last session shown"}</span></div>
+      ${ordersStripHtml()}
+      <div class="mkt-toolbar" role="search">
+        <label class="mkt-filter mkt-search"><span>Search</span>
+          <input id="mktQ" type="search" placeholder="Code, name, underlying…" value="${esc(f.q)}"></label>
+        ${sel("mktUnderlying", "Underlying", f.underlying,
+              [["all", "All underlyings"], ...underlyings.map(u => [u, u])])}
+        ${sel("mktStyle", "Style", f.style,
+              [["all", "Buy + Short"], ["buy", "Buying"], ["short", "Shorting"]])}
+        ${sel("mktRisk", "Basic risk", f.risk,
+              [["all", "All risk levels"], ["Low", "Low"], ["Moderate", "Moderate"],
+               ["Elevated", "Elevated"], ["High", "High"], ["Paper incubation", "Paper"]])}
+        ${sel("mktMode", "Live / Paper", f.mode,
+              [["all", "Live + Paper"], ["LIVE", "Live"], ["PAPER", "Paper"]])}
+        ${sel("mktSort", "Sort by", f.sort,
+              [["today", "Today / last P&L"], ["month", "Current month"],
+               ["gross", "Gross P&L"], ["price", "Price (low first)"],
+               ["capital", "Capital (low first)"]])}
+        <div class="mkt-viewtoggle" role="group" aria-label="View">
+          <button type="button" data-mkt-view="grid" class="${f.view === "grid" ? "active" : ""}">Grid</button>
+          <button type="button" data-mkt-view="table" class="${f.view === "table" ? "active" : ""}">Table</button>
+        </div>
+        <span class="mkt-count" id="mktCount"></span>
+      </div>
+      <div id="marketGridWrap"></div>
+      <p class="fine">First month = monthly license + ₹999 one-time onboarding (once per customer) +
+        ₹1,499 Pro Care (VPS, static IP &amp; maintenance included). Recurring = license + ₹1,499 Pro Care.
+        P&amp;L is gross, before charges, unless labelled otherwise. Provisioning after payment is
+        desk-assisted and tracked in Reports. Past performance does not guarantee future returns.</p>`;
+  }
+  function bindMarketplace(box) {
+    const retry = $("mktRetry");
+    if (retry) retry.onclick = () => { market.error = null; loadMarketplace(); renderSections(); };
+    if (!market.loaded) { loadMarketplace(); return; }
+    const on = (id, key) => { const el = $(id); if (!el) return;
+      el.oninput = el.onchange = () => { market.filters[key] = el.value; renderMarketGrid(); }; };
+    on("mktQ", "q"); on("mktUnderlying", "underlying"); on("mktStyle", "style");
+    on("mktRisk", "risk"); on("mktMode", "mode"); on("mktSort", "sort");
+    box.querySelectorAll("[data-mkt-view]").forEach(b => b.onclick = () => {
+      market.filters.view = b.dataset.mktView;
+      box.querySelectorAll("[data-mkt-view]").forEach(x =>
+        x.classList.toggle("active", x === b));
+      renderMarketGrid();
+    });
+    renderMarketGrid();
+  }
+  function updateMarketLive() {
+    if (!market.loaded) return;
+    document.querySelectorAll("[data-mkt-pnl]").forEach(el => {
+      const s = market.strategies.find(x => x.id === el.dataset.mktPnl);
+      if (!s) return;
+      const pnl = pnlFor(s);
+      el.textContent = pnl.value === null ? "—" : moneyCur(pnl.value, s.currency);
+      el.className = pnlCls(pnl.value);
+      const note = document.querySelector(`[data-mkt-pnl-note="${s.id}"]`);
+      if (note) note.textContent = `${pnl.note}${pnl.status ? " · " + humanStatus(pnl.status) : ""}`;
+      const lab = document.querySelector(`[data-mkt-pnl-label="${s.id}"]`);
+      if (lab) lab.textContent = `${pnl.label} P&L`;
+    });
+    const asof = $("mktAsof");
+    if (asof) asof.textContent = marketOpenIST() ? "Live feed · today MTM, updating"
+      : "Outside market hours · last session shown";
+  }
+
+  /* ---------- Create / Custom ---------- */
+  async function loadPrebuilt() {
+    if (createState.loaded || createState.loading) return;
+    createState.loading = true;
+    try {
+      const d = await window.StratexaCustomer.prebuiltCatalog();
+      createState.prebuilt = asArr(d.prebuilt); createState.pricing = d.pricing;
+      createState.loaded = true; createState.error = null;
+    } catch { createState.error = "Pre-built catalogue could not be loaded from the backend."; }
+    createState.loading = false;
+    if (currentTab === "buy") renderCreate(true);
+  }
+  function prebuiltCard(item) {
+    const order = ordersList().find(o => o.kind === "prebuilt" && o.strategy_id === item.id &&
+      ["paid", "provisioning", "deployed"].includes(o.status));
+    return `<article class="mkt-card prebuilt-card" data-cmp-card>
+      <div class="mkt-card-top"><span class="web-tag prebuilt">${esc(item.badge)}</span>
+        ${order ? `<span class="mkt-badge provisioning">${esc(ORDER_STATUS[order.status])}</span>` : ""}</div>
+      <h3>${esc(item.name)}</h3><p class="mkt-sub">${esc(item.description)}</p>
+      <dl class="mkt-stats">
+        <div><dt>Markets</dt><dd>${esc(item.markets)}</dd></div>
+        <div><dt>Horizon</dt><dd>${esc(item.horizon)}</dd></div>
+        <div><dt>Parameters</dt><dd>${esc(item.params)}</dd></div>
+        <div><dt>Capital</dt><dd>${esc(item.capital)}<small>set by lots &amp; broker margin</small></dd></div>
+      </dl>
+      <div class="mkt-card-foot"><div class="mkt-price"><b>₹5,000</b><span>one-time setup</span>
+        <small>First month ₹7,498 · then ₹1,499/mo Pro Care</small></div>
+        ${compareToggleHtml(item.id, item.name)}</div>
+      <div class="sx-actions mkt-actions">
+        <a class="sx-btn" href="/strategies.html">Details</a>
+        <button class="sx-btn primary2" type="button" data-deploy-prebuilt="${esc(item.id)}">Deploy</button>
+      </div></article>`;
+  }
+  function myRequestsHtml() {
+    const reqs = requestsList();
+    if (!reqs.length) return `<p class="empty">No custom strategy requests yet. Submit your rules
+      above and track consultation, quote and paper-testing status here.</p>`;
+    return `<div class="web-table-wrap"><table class="web-table" style="min-width:640px">
+      <thead><tr><th>Request</th><th>Underlying</th><th>Status</th><th>Submitted</th><th>Desk note</th></tr></thead>
+      <tbody>${reqs.map(r => `<tr><td><div class="web-strat-name">#${esc(r.id)} ${esc(r.strategy_name)}</div></td>
+        <td>${esc(r.underlying || "—")}</td>
+        <td><span class="web-status-pill">${esc(REQUEST_STATUS[r.status] || r.status)}</span></td>
+        <td>${esc(fmtIST(r.created_at))}</td><td>${esc(r.admin_note || "—")}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+  function ordersTableHtml() {
+    const list = ordersList();
+    if (!list.length) return `<p class="empty">No subscription or setup orders yet. Orders you place
+      from Marketplace or Create / Custom appear here with payment and provisioning status.</p>`;
+    return `<div class="web-table-wrap"><table class="web-table" style="min-width:760px">
+      <thead><tr><th>Order</th><th>Status</th><th class="num">First month</th>
+      <th class="num">Recurring</th><th>Date</th><th>Note</th></tr></thead><tbody>
+      ${list.map(o => `<tr><td><div class="web-strat-name">#${esc(o.id)} ${esc(o.strategy_code ? o.strategy_code + " — " : "")}${esc(o.strategy_name)}</div>
+        <small>${o.kind === "prebuilt" ? "Pre-built setup" : "Marketplace subscription"} · ${esc(o.lots)} lot${o.lots > 1 ? "s" : ""}${o.broker ? " · " + esc(o.broker) : ""}</small></td>
+        <td><span class="web-status-pill">${esc(ORDER_STATUS[o.status] || o.status)}</span></td>
+        <td class="num">${paiseInr(o.total_paise)}<small>item ${paiseInr(o.item_paise)} + onboarding ${paiseInr(o.onboarding_paise)} + Pro Care ${paiseInr(o.pro_care_paise)}</small></td>
+        <td class="num">${paiseInr(o.recurring_paise)}/mo</td>
+        <td>${esc(fmtIST(o.paid_at || o.created_at))}</td>
+        <td>${esc(o.status_note || "—")}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+  function renderCreate(force) {
+    const box = $("createFull"); if (!box) return;
+    if (createRendered && !force) {
+      const rq = $("myRequestsBox"); if (rq) rq.innerHTML = myRequestsHtml();
+      const ob = $("createOrdersBox"); if (ob) ob.innerHTML = ordersTableHtml();
+      const strip = $("createOrdersStrip"); if (strip) strip.innerHTML = ordersStripHtml();
+      bindButtons(box); return;
+    }
+    createRendered = true;
+    const prof = { ...(me || {}), ...((dashData && dashData.profile) || {}) };
+    const field = (id, label, attrs, ph) => `<label class="sx-form-field"><span>${label}</span>
+      <input id="${id}" ${attrs || ""} placeholder="${esc(ph || "")}"></label>`;
+    const area = (id, label, ph, rows) => `<label class="sx-form-field sx-form-wide"><span>${label}</span>
+      <textarea id="${id}" rows="${rows || 3}" placeholder="${esc(ph || "")}"></textarea></label>`;
+    box.innerHTML = `
+      <div id="createOrdersStrip">${ordersStripHtml()}</div>
+      <div class="web-panel"><h2>Automate your own strategy</h2>
+        <p class="sub">Share your rules for a free consultation and fixed quote. Paper-test first,
+          then deploy with full code ownership. Never enter broker passwords, API keys or PINs here —
+          the desk will guide secure broker linking after you approve the quote.</p>
+        <form id="customForm" class="sx-form-grid">
+          ${field("cfName", "Strategy name *", "required maxlength=\"160\"", "e.g. My NIFTY ORB")}
+          ${field("cfUnderlying", "Underlying", "maxlength=\"120\"", "NIFTY / BANKNIFTY / SENSEX / stock / crypto")}
+          ${field("cfTimeframe", "Timeframe", "maxlength=\"80\"", "1m / 5m / 15m / daily")}
+          ${field("cfCapital", "Capital (₹)", "type=\"number\" min=\"0\" step=\"any\"", "200000")}
+          ${area("cfRules", "Strategy rules *", "Indicators, conditions and logic in plain words", 4)}
+          ${area("cfEntry", "Entry rules", "When exactly should it enter?", 2)}
+          ${area("cfExit", "Exit rules", "Target, trailing, square-off time…", 2)}
+          ${field("cfSL", "Stop loss", "maxlength=\"500\"", "e.g. 25% per leg / 0.5% of spot")}
+          ${field("cfTarget", "Target", "maxlength=\"500\"", "e.g. ₹3,000 MTM")}
+          ${field("cfMaxLoss", "Max loss", "maxlength=\"500\"", "e.g. ₹2,000 per day")}
+          ${field("cfBroker", "Broker (name only)", "maxlength=\"80\"", "Your broker name — no credentials")}
+          ${field("cfContactName", "Contact name", `maxlength="120" value="${esc(prof.name || "")}"`)}
+          ${field("cfContactEmail", "Contact email", `type="email" maxlength="160" value="${esc(prof.email && !String(prof.email).endsWith("@customers.stratexa.in") ? prof.email : "")}"`)}
+          ${field("cfContactPhone", "Contact phone (WhatsApp)", `type="tel" maxlength="40" value="${esc(prof.phone || "")}"`)}
+          <label class="sx-form-check sx-form-wide"><input type="checkbox" id="cfConsent" required>
+            <span>I consent to Stratexa reviewing these rules under NDA for a consultation and quote. *</span></label>
+          <div class="sx-actions sx-form-wide">
+            <button class="sx-btn primary2" type="submit" id="cfSubmit">Submit strategy request</button>
+            <a class="sx-btn" href="https://wa.me/919150087233" target="_blank" rel="noopener">WhatsApp instead</a>
+          </div>
+          <div class="msg sx-form-wide" id="cfMsg" role="status"></div>
+          <div class="sx-form-wide" id="cfDone"></div>
+        </form>
+        <h3 style="margin-top:26px">My strategy requests</h3>
+        <div id="myRequestsBox">${myRequestsHtml()}</div>
+      </div>
+      <div class="web-panel"><h2>Pre-built strategy library</h2>
+        <p class="sub">Production-ready templates with 100% code ownership. ₹5,000 one-time setup +
+          ₹999 onboarding (once per customer) + ₹1,499/month Pro Care = ₹7,498 first month,
+          then ₹1,499/month. Tick Compare on up to 4 templates or marketplace strategies.</p>
+        ${createState.error ? `<div class="web-empty">${esc(createState.error)}
+            <button type="button" class="sx-btn primary2" id="prebuiltRetry">Retry</button></div>`
+          : createState.loaded
+            ? `<div class="mkt-grid">${createState.prebuilt.map(prebuiltCard).join("")}</div>`
+            : `<p class="empty">Loading pre-built catalogue…</p>`}
+        <h3 style="margin-top:26px">My orders &amp; provisioning</h3>
+        <div id="createOrdersBox">${ordersTableHtml()}</div>
+        <p class="fine">Provisioning is desk-assisted today: after payment the desk sets up VPS/static IP,
+          guides broker linking and activates the strategy in your Deployed tab. Status updates here and in Reports.</p>
+      </div>`;
+    bindButtons(box);
+    if (window.SXCompare) window.SXCompare.syncAll();
+    const retry = $("prebuiltRetry");
+    if (retry) retry.onclick = () => { createState.error = null; createRendered = false;
+      loadPrebuilt(); renderCreate(true); };
+    if (!createState.loaded && !createState.error) loadPrebuilt();
+    const form = $("customForm");
+    if (form) form.onsubmit = async e => {
+      e.preventDefault();
+      const val = id => ($(id) ? $(id).value.trim() : "");
+      const msg = $("cfMsg"), btn = $("cfSubmit");
+      btn.disabled = true; btn.textContent = "Submitting…";
+      try {
+        const r = await window.StratexaCustomer.createStrategyRequest({
+          strategy_name: val("cfName"), rules: val("cfRules"), underlying: val("cfUnderlying"),
+          timeframe: val("cfTimeframe"), entry_rules: val("cfEntry"), exit_rules: val("cfExit"),
+          stop_loss: val("cfSL"), target: val("cfTarget"), max_loss: val("cfMaxLoss"),
+          capital_inr: val("cfCapital") ? Number(val("cfCapital")) : null,
+          broker: val("cfBroker"), contact_name: val("cfContactName"),
+          contact_email: val("cfContactEmail"), contact_phone: val("cfContactPhone"),
+          consent_nda: $("cfConsent").checked });
+        msg.textContent = r.message || "Request received."; msg.className = "msg show ok";
+        const wa = "https://wa.me/919150087233?text=" + encodeURIComponent(
+          `Hi Stratexa, I submitted custom strategy request #${r.request_id}. Please continue my consultation.`);
+        $("cfDone").innerHTML = `<div class="sx-order-done"><b>Request #${esc(r.request_id)} received.</b>
+          <span>Status: Received — track it below and in Reports.</span>
+          <a class="sx-btn primary2" href="${wa}" target="_blank" rel="noopener">Continue on WhatsApp</a></div>`;
+        form.reset();
+        await refreshOrders();
+        const rq = $("myRequestsBox"); if (rq) rq.innerHTML = myRequestsHtml();
+      } catch (err) {
+        msg.textContent = err.message || "Could not submit your request. Try WhatsApp instead.";
+        msg.className = "msg show err";
+      } finally { btn.disabled = false; btn.textContent = "Submit strategy request"; }
+    };
+  }
+
+  /* ---------- Subscribe / Deploy order modal (Razorpay) ---------- */
+  function loadRazorpaySdk() {
+    if (window.Razorpay) return Promise.resolve(true);
+    return new Promise(res => {
+      const s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+      s.onload = () => res(true); s.onerror = () => res(false);
+      document.head.appendChild(s);
+    });
+  }
+  async function openOrderModal(kind, strategyId) {
+    const modal = $("orderModal"); if (!modal) return;
+    const local = kind === "marketplace"
+      ? market.strategies.find(s => s.id === strategyId)
+      : createState.prebuilt.find(x => x.id === strategyId);
+    const title = local ? (local.code ? `${local.code} — ${local.name}` : local.name) : strategyId;
+    modal.innerHTML = `<h2>${kind === "prebuilt" ? "Deploy" : "Subscribe"} · ${esc(title)}</h2>
+      <p class="empty">Getting your server-side quote…</p>`;
+    if (!modal.open) modal.showModal();
+    let quote;
+    try {
+      quote = await window.StratexaCustomer.quoteOrder(kind, strategyId,
+        kind === "marketplace" && local ? (local.base_lots || 1) : 1);
+    } catch (err) {
+      modal.innerHTML = `<h2>${esc(title)}</h2><p class="web-warn">${esc(err.message ||
+        "Quote unavailable right now.")}</p>
+        <div class="sx-actions"><a class="sx-btn primary2" target="_blank" rel="noopener"
+          href="https://wa.me/919150087233?text=${encodeURIComponent("Hi Stratexa, I want to " +
+            (kind === "prebuilt" ? "deploy " : "subscribe to ") + title + ". Please guide me.")}">
+          Continue on WhatsApp</a>
+        <button class="sx-btn" type="button" onclick="document.getElementById('orderModal').close()">Close</button></div>`;
+      return;
+    }
+    const b = quote.breakdown, item = quote.item || {};
+    const phoneBlocked = !!quote.phone_verification_required;
+    const existing = quote.existing_order;
+    const row = (k, v, cls) => `<div class="sx-quote-row ${cls || ""}"><span>${k}</span><b>${v}</b></div>`;
+    modal.innerHTML = `<h2>${kind === "prebuilt" ? "Deploy" : "Subscribe"} · ${esc(title)}</h2>
+      <p class="sub">${kind === "prebuilt"
+        ? "One-time setup with 100% code ownership, deployed on your broker."
+        : `Monthly license for ${esc(item.base_lots || 1)} base lot${(item.base_lots || 1) > 1 ? "s" : ""}` +
+          `${item.capital_inr ? " · suggested capital " + inr(item.capital_inr) + " (keep MTM/peak-margin buffer)" : ""}.`}</p>
+      <div class="sx-quote">
+        ${row(kind === "prebuilt" ? "One-time setup" : "Monthly license (first month)", paiseInr(b.item_paise))}
+        ${row("Onboarding (one-time" + (b.onboarding_due ? "" : " — already paid / existing customer") + ")",
+              b.onboarding_due ? paiseInr(b.onboarding_paise) : "₹0")}
+        ${row("Pro Care — VPS, static IP & maintenance (first month)", paiseInr(b.pro_care_paise))}
+        ${row("Pay today — first month total", paiseInr(b.total_paise), "total")}
+        ${row("Then recurring", paiseInr(b.recurring_paise) + " / month")}
+      </div>
+      ${existing ? `<p class="web-warn">This strategy is already ${esc(ORDER_STATUS[existing.status] || existing.status)}
+        on your account (order #${esc(existing.id)}). Track it in Reports.</p>` : ""}
+      ${phoneBlocked ? `<p class="web-warn">Verify your WhatsApp phone number before purchase.
+        <button type="button" class="sx-btn" id="omPhoneGo">Verify phone</button></p>` : ""}
+      <form id="orderForm" class="sx-form-grid">
+        ${kind === "prebuilt" ? `<label class="sx-form-field"><span>Lots / quantity</span>
+          <input id="omLots" type="number" min="1" max="100" value="1"></label>` : ""}
+        <label class="sx-form-field"><span>Broker (name only — no credentials)</span>
+          <input id="omBroker" maxlength="80" placeholder="Your broker name"></label>
+        <label class="sx-form-field"><span>Capital you plan to deploy (₹)</span>
+          <input id="omCapital" type="number" min="0" step="any"
+            value="${item.capital_inr ? esc(item.capital_inr) : ""}" placeholder="Flexible"></label>
+        <label class="sx-form-field sx-form-wide"><span>${kind === "prebuilt"
+          ? "Parameter preferences (underlying, timeframe, SL/target…)" : "Notes for the desk (optional)"}</span>
+          <textarea id="omParams" rows="2" maxlength="1000"
+            placeholder="Never enter broker passwords, API keys or PINs"></textarea></label>
+        <div class="sx-actions sx-form-wide">
+          <button class="sx-btn primary2" type="submit" id="omPay"
+            ${phoneBlocked || existing ? "disabled" : ""}>Pay ${paiseInr(b.total_paise)} with Razorpay</button>
+          <a class="sx-btn" target="_blank" rel="noopener" id="omWa"
+            href="https://wa.me/919150087233?text=${encodeURIComponent("Hi Stratexa, I need help with my " +
+              (kind === "prebuilt" ? "pre-built deployment" : "subscription") + " for " + title + ".")}">WhatsApp help</a>
+          <button class="sx-btn" type="button" id="omClose">Close</button>
+        </div>
+        <div class="msg sx-form-wide" id="omMsg" role="status"></div>
+      </form>
+      <p class="fine">${esc(quote.provisioning_note || "")} If online checkout is unavailable,
+        your order request is still saved and the desk confirms payment steps on WhatsApp.</p>`;
+    $("omClose").onclick = () => modal.close();
+    const phoneGo = $("omPhoneGo");
+    if (phoneGo) phoneGo.onclick = () => { modal.close(); showTab("profile"); };
+    $("orderForm").onsubmit = async e => {
+      e.preventDefault();
+      const msg = $("omMsg"), payBtn = $("omPay");
+      payBtn.disabled = true; payBtn.textContent = "Creating secure order…";
+      const lots = kind === "prebuilt" ? Math.max(1, Number($("omLots").value || 1))
+                                       : (item.base_lots || 1);
+      let created;
+      try {
+        created = await window.StratexaCustomer.createOrder({
+          kind, strategy_id: strategyId, lots,
+          broker: $("omBroker").value.trim(),
+          capital_inr: $("omCapital").value ? Number($("omCapital").value) : null,
+          params: $("omParams").value.trim() ? { note: $("omParams").value.trim() } : {},
+          confirm: true });
+      } catch (err) {
+        const data = err.data || {};
+        await refreshOrders(); updateOrdersStrips();
+        if (data.deployment_order_id) {
+          msg.innerHTML = `${esc(err.message)} Order #${esc(data.deployment_order_id)} is saved —
+            <a target="_blank" rel="noopener" href="https://wa.me/919150087233?text=${
+              encodeURIComponent("Hi Stratexa, my order #" + data.deployment_order_id +
+                " for " + title + " is awaiting payment steps. Please guide me.")}">
+              continue on WhatsApp</a>. Track status in Reports.`;
+          msg.className = "msg show err";
+        } else {
+          msg.textContent = err.message || "Could not create your order. Try WhatsApp help.";
+          msg.className = "msg show err";
+          payBtn.disabled = false; payBtn.textContent = `Pay ${paiseInr(b.total_paise)} with Razorpay`;
+        }
+        return;
+      }
+      const orderId = created.deployment_order_id;
+      const sdkOk = await loadRazorpaySdk();
+      if (!sdkOk || !window.Razorpay) {
+        msg.innerHTML = `Checkout could not load. Order #${esc(orderId)} is saved as awaiting payment —
+          retry, or <a target="_blank" rel="noopener" href="https://wa.me/919150087233?text=${
+            encodeURIComponent("Hi Stratexa, my order #" + orderId + " for " + title +
+              " needs payment help.")}">continue on WhatsApp</a>.`;
+        msg.className = "msg show err";
+        await refreshOrders(); updateOrdersStrips();
+        return;
+      }
+      const rz = new window.Razorpay({
+        key: created.key_id, amount: created.amount_paise, currency: "INR",
+        name: "Stratexa", description: `${title} — first month`,
+        order_id: created.razorpay_order_id,
+        prefill: { name: (me && me.name) || "", email: (me && me.email) || "",
+                   contact: (me && me.phone) || "" },
+        handler: async resp => {
+          msg.textContent = "Payment received — verifying with the Stratexa backend…";
+          msg.className = "msg show ok";
+          try {
+            const v = await window.StratexaCustomer.verifyOrder(orderId,
+              resp.razorpay_payment_id, resp.razorpay_order_id, resp.razorpay_signature);
+            msg.innerHTML = `<b>Payment verified.</b> Order #${esc(orderId)} is now
+              ${esc(ORDER_STATUS[v.status] || v.status)}. ${esc(v.message || "")}
+              <a target="_blank" rel="noopener" href="https://wa.me/919150087233?text=${
+                encodeURIComponent("Hi Stratexa, I paid for order #" + orderId + " (" + title +
+                  "). Please start provisioning.")}">Message the desk on WhatsApp</a>`;
+            await refreshOrders(); updateOrdersStrips();
+            if (currentTab === "reports") renderReportsProfile();
+            if (currentTab === "buy") renderCreate();
+            if (dashView === "marketplace") renderMarketGrid();
+          } catch (err) {
+            msg.innerHTML = `Payment was taken but verification needs desk confirmation:
+              ${esc(err.message || "")} Order #${esc(orderId)} —
+              <a target="_blank" rel="noopener" href="https://wa.me/919150087233?text=${
+                encodeURIComponent("Hi Stratexa, I paid for order #" + orderId + " (" + title +
+                  ") but verification is pending. Please confirm.")}">contact the desk</a>.`;
+            msg.className = "msg show err";
+            await refreshOrders(); updateOrdersStrips();
+          }
+        },
+        modal: { ondismiss: async () => {
+          msg.innerHTML = `Checkout closed. Order #${esc(orderId)} is saved as awaiting payment —
+            reopen Subscribe/Deploy to retry, or track it in Reports.`;
+          msg.className = "msg show err";
+          payBtn.disabled = false;
+          payBtn.textContent = `Pay ${paiseInr(b.total_paise)} with Razorpay`;
+          await refreshOrders(); updateOrdersStrips();
+        } },
+      });
+      rz.open();
+    };
   }
 
   function backtestItems() {
@@ -556,13 +1265,13 @@
   function backtestsHtml() {
     const items = backtestItems();
     const unlocks = asArr((dashData || {}).unlocks);
-    return `<div class="web-panel-head"><div><h2>Backtests &amp; reports</h2>
-      <p class="sub">Backtest reports for your deployed strategies, plus any full-history unlocks on this account. Downloads use your signed-in session.</p></div></div>
+    return `<p class="sub">Backtest reports for your deployed strategies, plus any full-history unlocks on this account. Downloads use your signed-in session.</p>
+      ${ordersStripHtml()}
       ${items.length ? `<div class="web-table-wrap" style="margin-top:16px"><table class="web-table" style="min-width:720px">
         <thead><tr><th>Report</th><th>Generated</th><th class="num">Files</th></tr></thead>
         <tbody>${items.map(x => backtestRow(x, true)).join("")}</tbody></table></div>`
         : `<div class="web-empty" style="margin-top:16px">No backtest reports are linked to your deployed strategies yet. Unlock full marketplace history for ₹99 from the Live Marketplace after sign-in and phone verification.</div>
-           <div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Browse Live Marketplace</a></div>`}
+           <div class="sx-actions"><button type="button" class="sx-btn primary2" data-goto-marketplace>Browse Marketplace</button></div>`}
       ${unlocks.length ? `<h3 style="margin-top:26px">Unlocked marketplace history</h3>
         <div class="web-table-wrap"><table class="web-table" style="min-width:560px"><thead><tr><th>Strategy</th><th>Unlocked</th></tr></thead>
         <tbody>${unlocks.map(x => `<tr><td>${esc(pick(x, ["strategy_id", "title", "name"]) || "Report")}</td>
@@ -1083,6 +1792,12 @@
     root.querySelectorAll("[data-disabled-reason]").forEach(b => b.onclick = () => showDisabledNote(b.dataset.disabledReason));
     root.querySelectorAll("[data-download]").forEach(b => b.onclick = () => doDownload(b.dataset.download, b));
     root.querySelectorAll("[data-goto-reports]").forEach(b => b.onclick = () => showTab("reports"));
+    root.querySelectorAll("[data-goto-create]").forEach(b => b.onclick = () => showTab("buy"));
+    root.querySelectorAll("[data-goto-marketplace]").forEach(b => b.onclick = () => showTab("marketplace"));
+    root.querySelectorAll("[data-subscribe]").forEach(b => b.onclick = () =>
+      openOrderModal("marketplace", b.dataset.subscribe));
+    root.querySelectorAll("[data-deploy-prebuilt]").forEach(b => b.onclick = () =>
+      openOrderModal("prebuilt", b.dataset.deployPrebuilt));
   }
 
   /* ---------- panels, onboarding, tour ---------- */
@@ -1100,12 +1815,18 @@
     });
     document.querySelectorAll("[data-dtab]").forEach(x => x.classList.toggle("active", x.dataset.dtab === tab));
     const viewTabs = ["deployed", "marketplace", "backtests"];
+    /* Marketplace/Backtests are full-width focus views: no KPI row, no
+       Summary rail. Create/Reports panels are already full width. */
+    $("dashGrid").classList.toggle("sx-focus", tab === "marketplace" || tab === "backtests");
     if (viewTabs.includes(tab)) {
       dashView = tab;
       document.querySelectorAll("[data-dpanel]").forEach(p => p.classList.toggle("hidden", p.dataset.dpanel !== "deployed"));
       renderSections();
+      if (tab === "marketplace") { loadMarketplace(); refreshOrders().then(updateOrdersStrips); }
     } else {
       document.querySelectorAll("[data-dpanel]").forEach(p => p.classList.toggle("hidden", p.dataset.dpanel !== tab));
+      if (tab === "buy") { renderCreate(); loadPrebuilt(); refreshOrders().then(() => renderCreate()); }
+      if (tab === "reports") refreshOrders().then(() => renderReportsProfile());
     }
     applyHead();
     window.scrollTo({ top: 0 });
@@ -1146,10 +1867,18 @@
           <div class="web-table-wrap"><table class="web-table" style="min-width:560px"><thead><tr><th>Strategy</th><th>Unlocked</th></tr></thead>
           <tbody>${unlocks.map(x => `<tr><td>${esc(pick(x, ["strategy_id", "title", "name"]) || "Report")}</td>
             <td>${esc(fmtIST(pick(x, ["created_at", "unlocked_at"])))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+        <h3 style="margin-top:26px">Orders &amp; provisioning</h3>
+        ${ordersTableHtml()}
+        <h3 style="margin-top:26px">Custom strategy requests</h3>
+        ${myRequestsHtml()}
         <h3 style="margin-top:26px">Payments</h3>
         ${payments.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:720px">
           <thead><tr><th>Item</th><th>Status</th><th class="num">Amount</th><th>Date</th><th class="num">Receipt</th></tr></thead><tbody>
-          ${payments.map(x => `<tr><td><div class="web-strat-name">${esc(pick(x, ["title", "description", "strategy_id", "purpose"]) || "Payment")}</div></td>
+          ${payments.map(x => `<tr><td><div class="web-strat-name">${esc({ unlock: "History unlock · ₹99",
+            marketplace_subscription: "Marketplace subscription — first month",
+            prebuilt_setup: "Pre-built setup — first month" }[x.purpose] ||
+            pick(x, ["title", "description", "strategy_id", "purpose"]) || "Payment")}</div>
+            ${x.strategy_id ? `<small>${esc(x.strategy_id)}</small>` : ""}</td>
             <td>${esc(x.status || "Recorded")}</td>
             <td class="num">${paymentAmount(x) === null ? "—" : inr(paymentAmount(x))}</td>
             <td>${esc(fmtIST(pick(x, ["created_at", "paid_at", "date"])))}</td>
@@ -1366,6 +2095,8 @@
   }
 
   function init() {
+    window.addEventListener("sx:live-data", e => ingestLiveFeed(e.detail));
+    if (window.__sxLivePayload) ingestLiveFeed(window.__sxLivePayload);
     document.querySelectorAll("[data-dtab]").forEach(b => b.onclick = () => showTab(b.dataset.dtab));
     document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => showTab(b.dataset.view));
     document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => showTab(b.dataset.goto));

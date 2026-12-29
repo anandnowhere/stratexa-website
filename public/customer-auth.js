@@ -76,6 +76,20 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     },
     lead: (payload) => post("/leads", payload),
+    /* Marketplace subscriptions, pre-built setup orders, custom requests.
+       Amounts are always computed server-side; the browser only sends the
+       catalog id + lots/broker/capital/params. */
+    prebuiltCatalog: () => api("/public/prebuilt-catalog"),
+    orders: () => api("/customer/orders"),
+    quoteOrder: (kind, strategyId, lots) =>
+      post("/customer/orders/quote", { kind, strategy_id: strategyId, lots: lots || 1 }),
+    createOrder: (payload) => post("/customer/orders", payload),
+    verifyOrder: (deploymentOrderId, paymentId, orderId, signature) =>
+      post("/customer/orders/verify", {
+        deployment_order_id: deploymentOrderId, razorpay_payment_id: paymentId,
+        razorpay_order_id: orderId || null, razorpay_signature: signature || null }),
+    strategyRequests: () => api("/customer/strategy-requests"),
+    createStrategyRequest: (payload) => post("/customer/strategy-requests", payload),
     requestPasswordReset: (email) => post("/auth/password-reset/request", { email }),
     confirmPasswordReset: (token, password) => post("/auth/password-reset/confirm", { token, password }),
   };
