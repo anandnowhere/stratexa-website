@@ -129,7 +129,7 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
                     valid = False
                 if valid:
                     sess["mtm_series"] = cleaned
-                    sess["mtm_source"] = "Reconstructed from Fyers historical prices"
+                    sess["mtm_source"] = "Reconstructed from historical market prices"
                 else:
                     sess.pop("mtm_series", None)
                     sess.pop("mtm_source", None)

@@ -35,7 +35,7 @@ class RedactTest(unittest.TestCase):
         self.assertEqual(strat["stats"]["gross_pnl"], 1237669.5)
         sess = strat["recent_sessions"][0]
         self.assertEqual(sess["mtm_series"][-1], [910, 2055.0])
-        self.assertEqual(sess["mtm_source"], "Reconstructed from Fyers historical prices")
+        self.assertEqual(sess["mtm_source"], "Reconstructed from historical market prices")
         self.assertNotIn("spot_at_entry", sess["positions"][0])
         self.assertNotIn("spot_at_exit", sess["positions"][0])
 
