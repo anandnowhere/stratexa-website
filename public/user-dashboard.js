@@ -204,7 +204,22 @@
   const sectionLabel = { subscribed: "Subscribed", prebuilt: "Pre-Built", own: "Own Coded" };
   const sectionOrder = ["subscribed", "prebuilt", "own"];
 
-  let me = null, dashData = null, dashView = "deployed";
+  let me = null, dashData = null, dashView = "deployed", currentTab = "deployed";
+  const TAB_HEADS = {
+    deployed: ["Dashboard", "Your deployed strategies, account summary and reports."],
+    marketplace: ["Dashboard", "Your deployed strategies, account summary and reports."],
+    backtests: ["Dashboard", "Your deployed strategies, account summary and reports."],
+    buy: ["Create / Custom", "Automate your own strategy, or start from a proven Stratexa template."],
+    reports: ["Reports & Payments", "Payments and unlocked history tied to this account."],
+    services: ["Services", "Onboarding, Pro Care and support — one clear price, no surprises."],
+    profile: ["Profile & Security", "Your account, phone verification and dashboard tour."]
+  };
+  function applyHead() {
+    const head = TAB_HEADS[currentTab] || TAB_HEADS.deployed;
+    const h1 = document.querySelector("#todayHead h1"), sub = document.querySelector("#todayHead .web-pagehead p");
+    if (h1) h1.textContent = head[0];
+    if (sub) sub.textContent = head[1];
+  }
   const sectionOn = { subscribed: true, prebuilt: true, own: true };
   let detailData = null, detailKey = null, detailTab = "positions";
 
@@ -404,8 +419,9 @@
     const sess = sessionInfo(a.as_of);
     if (a.pnl_pct === null && a.pnl !== null && a.capital) a.pnl_pct = 100 * a.pnl / a.capital;
     const syncTxt = a.sync_status ? String(a.sync_status) : (a.as_of ? "Synced" : "Sync pending");
-    $("todayHead").innerHTML = `<div class="web-pagehead"><div><h1>Dashboard</h1>
-      <p>Your deployed strategies, account summary and reports.</p></div>
+    const head = TAB_HEADS[currentTab] || TAB_HEADS.deployed;
+    $("todayHead").innerHTML = `<div class="web-pagehead"><div><h1>${esc(head[0])}</h1>
+      <p>${esc(head[1])}</p></div>
       <div class="web-session"><b>${esc(sess.head)}</b><br>${a.execution_mode ? esc(a.execution_mode) + " · " : ""}as of ${esc(sess.asOf)} · ${esc(syncTxt)}</div></div>`;
     $("kpiRow").innerHTML = `
       <div class="web-kpi accent-capital"><div class="web-kpi-top"><small>Account capital</small>${kpiIcon("capital")}</div><b>${dashOr(a.capital, inr)}</b>
@@ -622,7 +638,7 @@
   async function showDetail(key, tab) {
     detailKey = key; detailTab = tab || "positions";
     const box = $("detailSection");
-    box.classList.remove("hidden"); $("dashGrid").classList.add("hidden"); $("todayHead").classList.add("hidden");
+    box.classList.remove("hidden"); $("dashGrid").classList.add("hidden"); $("todayHead").classList.add("hidden"); const dt = $("dashTabs"); if (dt) dt.classList.add("hidden");
     window.scrollTo({ top: 0 });
     box.innerHTML = `<p class="empty">Loading strategy…</p>`;
     try {
@@ -1072,20 +1088,26 @@
   /* ---------- panels, onboarding, tour ---------- */
   function showTab(tab) {
     closeDrawer();
+    currentTab = tab;
     $("detailSection").classList.add("hidden");
     $("dashGrid").classList.remove("hidden");
     $("todayHead").classList.remove("hidden");
+    const tabs = $("dashTabs"); if (tabs) tabs.classList.remove("hidden");
+    document.querySelectorAll("[data-view]").forEach(x => {
+      const on = x.dataset.view === tab;
+      x.classList.toggle("active", on);
+      x.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    document.querySelectorAll("[data-dtab]").forEach(x => x.classList.toggle("active", x.dataset.dtab === tab));
     const viewTabs = ["deployed", "marketplace", "backtests"];
     if (viewTabs.includes(tab)) {
       dashView = tab;
       document.querySelectorAll("[data-dpanel]").forEach(p => p.classList.toggle("hidden", p.dataset.dpanel !== "deployed"));
-      document.querySelectorAll("[data-view]").forEach(x => x.classList.toggle("active", x.dataset.view === tab));
-      document.querySelectorAll("[data-dtab]").forEach(x => x.classList.toggle("active", x.dataset.dtab === "deployed"));
       renderSections();
     } else {
-      document.querySelectorAll("[data-dtab]").forEach(x => x.classList.toggle("active", x.dataset.dtab === tab));
       document.querySelectorAll("[data-dpanel]").forEach(p => p.classList.toggle("hidden", p.dataset.dpanel !== tab));
     }
+    applyHead();
     window.scrollTo({ top: 0 });
   }
   function renderList(el, items, empty) {
@@ -1319,7 +1341,7 @@
     ["Strategy detail", "Click Manage on any strategy for Positions, Statistics, Payoff, Intraday P&L, Notification Log, Backtests, Description, User Notes and Settings where provided."],
     ["Positions & charts", "Inside Positions, click a symbol to see its orders, net position and price chart where recorded market data is available."],
     ["Live P&L ticker", "The scrolling strip on top shows Stratexa strategy P&L — live during market hours, last session after close — on public pages and inside your dashboard."],
-    ["Support", "Use Services for pricing and onboarding, or the support button any time. Square Off always asks for double confirmation."]
+    ["Support", "Use Services in your account menu for pricing and onboarding, or the support button any time. Square Off always asks for double confirmation."]
   ];
   function openTour() {
     tourStep = 0; renderTour();
