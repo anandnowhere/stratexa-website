@@ -201,6 +201,7 @@
      if(!name)return und; if(!und)return name;
      const key=und.replace(/[^a-z]/gi,'').toLowerCase();
      return name.replace(/[^a-z]/gi,'').toLowerCase().includes(key)?name:und+' · '+name;};
+   const fmtD=iso=>iso?new Date(String(iso).slice(0,10)+'T12:00:00+05:30').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}):'';
    function renderPanel(){
      if(!panel||!featured.length)return;
      const sess=window.__sxSession||{};const totals=sess.values||window.__sxLiveTotals||{};
@@ -219,7 +220,6 @@
      const open=sess.mode==='live';
      const standby=document.getElementById('sxStandby');if(standby)standby.textContent=open?'LIVE':'CLOSED';
      const note=document.getElementById('sxSessionNote');
-     const fmtD=iso=>iso?new Date(iso+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
      if(note)note.textContent=open?'Market open · closes 3:30 PM IST'
        :sess.mode==='final'?`Today final · ${fmtD(sess.date)} · next session 9:15 AM IST`
        :sess.date?`Last session · ${fmtD(sess.date)} · next session 9:15 AM IST`:'Market closed';
@@ -272,7 +272,7 @@
            <div><span>Max DD</span><strong class="sx-neg">${dd}%</strong></div>
            <div><span>License</span><strong>${lic}</strong><small>per month</small></div>
          </div>
-         <div class="sx-method">Risk level ${Number(stats.max_dd_pct||0)<=5?'Low':Number(stats.max_dd_pct||0)<=10?'Moderate':Number(stats.max_dd_pct||0)<=20?'Elevated':'High'} · Current month ${esc(((st.monthly_returns||[])[0]||{}).ym||'')} ₹${Number(((st.monthly_returns||[])[0]||{}).pnl||0).toLocaleString('en-IN')} gross · ${esc(stats.date_from||'')} – ${esc(stats.date_to||'')} · ${esc(stats.sessions||'')} sessions · Capital required ${esc(st.capital_label||'')} · ${esc(st.base_lots||1)} base lot(s) · Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin · ${gross}Backtest-verified + live feed · Gross basis (0 brokerage/slippage/taxes) · Past performance ≠ future returns</div>
+         <div class="sx-method">Risk level ${Number(stats.max_dd_pct||0)<=5?'Low':Number(stats.max_dd_pct||0)<=10?'Moderate':Number(stats.max_dd_pct||0)<=20?'Elevated':'High'} · Current month ${esc(((st.monthly_returns||[])[0]||{}).ym||'')} ₹${Number(((st.monthly_returns||[])[0]||{}).pnl||0).toLocaleString('en-IN')} gross · ${esc(fmtD(stats.date_from))} – ${esc(fmtD(stats.date_to))} · ${esc(stats.sessions||'')} sessions · Capital required ${esc(st.capital_label||'')} · ${esc(st.base_lots||1)} base lot(s) · Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin · ${gross}Backtest-verified + live feed · Gross basis (0 brokerage/slippage/taxes) · Past performance ≠ future returns</div>
          <div class="sx-card-ctas"><a class="sx-cta-primary" href="/portal.html?strategy=${encodeURIComponent(st.id)}#deploy">Subscribe</a><a href="/portal.html?strategy=${encodeURIComponent(st.id)}">Watch live</a><a href="https://wa.me/919150087233" target="_blank" rel="noopener noreferrer">Talk to us</a></div>
          </article>`;
      }).join('');
@@ -288,7 +288,7 @@
      if(sel){sel.innerHTML=list.map(x=>`<option value="${x.monthly_license}">${x.code} — ${money(x.monthly_license)}/month</option>`).join('');if(window.__sxCalcUpd)window.__sxCalcUpd();}
      const rv=document.getElementById('sxRiskVals');
      if(rv){const code=(document.getElementById('heroCode')||{}).textContent;const st=list.find(x=>x.code===code)||list[0];
-       if(st)rv.textContent=`${st.code}: max drawdown ${Number(st.stats.max_dd_pct||0).toFixed(1)}%, capital required ${st.capital_label} · ${st.base_lots} base lot(s); exchange margin as applicable in your broker account, keep buffer for MTM/peak margin, ${st.stats.date_from} – ${st.stats.date_to} (${st.stats.sessions} sessions).`; }
+       if(st)rv.textContent=`${st.code}: max drawdown ${Number(st.stats.max_dd_pct||0).toFixed(1)}%, capital required ${st.capital_label} · ${st.base_lots} base lot(s); exchange margin as applicable in your broker account, keep buffer for MTM/peak margin, ${fmtD(st.stats.date_from)} – ${fmtD(st.stats.date_to)} (${st.stats.sessions} sessions).`; }
    }).catch(()=>{});
    window.addEventListener('sx:live-data',renderLiveBar);
    setTimeout(()=>{const f=document.getElementById('sxFeedNote');
