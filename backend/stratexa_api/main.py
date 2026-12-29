@@ -12,6 +12,7 @@ from .config import Settings
 from .db import Database
 from .security import hash_password, verify_password, new_token, token_hash, hmac_sha256_hex
 from .services import EmailService, LiveFeed, PrivateDataUnavailable, RazorpayClient, ReportStore, filter_live_for_strategies, verify_google_id_token
+from . import catalog as catalog_mod
 from . import intraday as intraday_mod
 from . import portal_sync as portal_sync_mod
 
@@ -69,6 +70,34 @@ class AdminPhoneConfirmIn(BaseModel):
     customer_id: int | None = None; customer_email: EmailStr | None = None; code: str = Field(min_length=6, max_length=6)
 class AdminConfirmIn(BaseModel):
     customer_email: EmailStr; strategy_id: str; razorpay_payment_id: str; amount_paise: int = 9900
+class OrderQuoteIn(BaseModel):
+    kind: str = Field(max_length=20); strategy_id: str = Field(min_length=1, max_length=120)
+    lots: int = Field(default=1, ge=1, le=100)
+class OrderCreateIn(BaseModel):
+    kind: str = Field(max_length=20); strategy_id: str = Field(min_length=1, max_length=120)
+    lots: int = Field(default=1, ge=1, le=100); broker: str = Field(default="", max_length=80)
+    capital_inr: float | None = Field(default=None, ge=0, le=100_000_000)
+    params: dict = {}; confirm: bool = False
+class OrderVerifyIn(BaseModel):
+    deployment_order_id: int; razorpay_payment_id: str = Field(min_length=4, max_length=100)
+    razorpay_order_id: str | None = None; razorpay_signature: str | None = None
+class StrategyRequestIn(BaseModel):
+    strategy_name: str = Field(min_length=1, max_length=160)
+    rules: str = Field(min_length=1, max_length=8000)
+    underlying: str = Field(default="", max_length=120); timeframe: str = Field(default="", max_length=80)
+    entry_rules: str = Field(default="", max_length=4000); exit_rules: str = Field(default="", max_length=4000)
+    stop_loss: str = Field(default="", max_length=500); target: str = Field(default="", max_length=500)
+    max_loss: str = Field(default="", max_length=500)
+    capital_inr: float | None = Field(default=None, ge=0, le=100_000_000)
+    broker: str = Field(default="", max_length=80)
+    contact_name: str = Field(default="", max_length=120)
+    contact_email: str = Field(default="", max_length=160)
+    contact_phone: str = Field(default="", max_length=40)
+    consent_nda: bool = False
+class AdminOrderPatchIn(BaseModel):
+    status: str = Field(max_length=40); note: str = Field(default="", max_length=1000)
+class AdminRequestPatchIn(BaseModel):
+    status: str = Field(max_length=40); note: str = Field(default="", max_length=1000)
 
 # --- Customer dashboard payload helpers (sanitization / real-data statistics) ---
 # Stratexa's internal data broker must never be named in customer-facing
@@ -533,7 +562,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         recorder.start()
         app.state.intraday_recorder = recorder
     app.add_middleware(CORSMiddleware, allow_origins=list(s.cors_origins), allow_credentials=True,
-                       allow_methods=["GET", "POST", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Admin-Key"])
+                       allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Admin-Key"])
     buckets: dict[str, deque] = defaultdict(deque)
 
     @app.exception_handler(HTTPException)
@@ -669,8 +698,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "member_since": min(deploy_dates) if deploy_dates else (row["created_at"] or "")[:10],
             "account_created_at": row["created_at"],
             "plan": None,
-            "plan_note": "Plan and billing details are confirmed by the Stratexa desk; "
-                         "no subscription record is stored in this dashboard yet.",
+            "plan_note": "Subscription/setup orders and provisioning status are in Reports; "
+                         "deployment is desk-assisted after payment.",
             "services": [{"strategy_key": x["strategy_key"], "name": x["name"],
                           "mode": x["mode"], "section": x["section"],
                           "status": x.get("status_label") or x.get("status"),
@@ -736,15 +765,105 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             strat = reports.strategy(strategy_id)
             if strat: ids.update({strat.get("id"), strat.get("code")})
         except Exception: pass
-        return any(db.one("""SELECT id FROM entitlements WHERE customer_id=? AND strategy_id=? AND revoked_at IS NULL""",
+        return any(db.one("""SELECT id FROM entitlements WHERE customer_id=? AND strategy_id=?
+                             AND kind='history_unlock' AND revoked_at IS NULL""",
                           (customer_id, x)) for x in ids if x)
-    def grant_entitlement(customer_id, strategy_id, payment_id, granted_by):
+    def grant_entitlement(customer_id, strategy_id, payment_id, granted_by, kind="history_unlock"):
         with db.tx() as c:
             c.execute("""INSERT INTO entitlements(customer_id,strategy_id,kind,payment_id,granted_by,created_at)
-                         VALUES(?,?,'history_unlock',?,?,?)
+                         VALUES(?,?,?,?,?,?)
                          ON CONFLICT(customer_id,strategy_id,kind) DO UPDATE SET revoked_at=NULL,
                            payment_id=COALESCE(excluded.payment_id,entitlements.payment_id),granted_by=excluded.granted_by""",
-                      (customer_id, strategy_id, payment_id, granted_by, iso(now())))
+                      (customer_id, strategy_id, kind, payment_id, granted_by, iso(now())))
+
+    # --- Marketplace / pre-built orders + custom strategy requests ---
+    ORDER_PURPOSES = {"marketplace": "marketplace_subscription", "prebuilt": "prebuilt_setup"}
+    ORDER_ENTITLEMENT_KINDS = {"marketplace": "subscription", "prebuilt": "prebuilt_setup"}
+    ORDER_STATUSES = {"created", "awaiting_payment", "paid", "provisioning",
+                      "deployed", "cancelled", "failed"}
+    REQUEST_STATUSES = {"new", "consultation", "quoted", "paper_testing",
+                        "in_development", "deployed", "closed", "rejected"}
+    def notify_desk(subject, body):
+        if not (s.email_configured and s.leads_email):
+            return "stored"
+        try:
+            return email_svc.send(s.leads_email, subject, body)
+        except Exception:
+            return "notification_failed"
+    def onboarding_due(customer_id):
+        """₹999 onboarding is charged once per customer: not again after a
+        paid subscription/setup order, and not to existing deployed
+        customers who were already onboarded by the desk."""
+        if db.one("""SELECT id FROM deployment_orders WHERE customer_id=?
+                     AND status IN ('paid','provisioning','deployed') AND onboarding_paise>0""",
+                  (customer_id,)):
+            return False
+        if db.one("""SELECT id FROM payments WHERE customer_id=? AND status='captured'
+                     AND purpose IN ('marketplace_subscription','prebuilt_setup')""",
+                  (customer_id,)):
+            return False
+        if db.one("SELECT id FROM customer_strategies WHERE customer_id=?", (customer_id,)):
+            return False
+        return True
+    def catalog_item(kind, strategy_id, lots):
+        """Server-side catalog lookup + price. Marketplace prices come from
+        the private summary; pre-built setup from catalog.py. The browser
+        amount is never trusted."""
+        if kind == "prebuilt":
+            item = catalog_mod.PREBUILT_BY_ID.get(strategy_id)
+            if not item: err(404, "Unknown pre-built template")
+            return {"strategy_id": item["id"], "code": "", "name": item["name"],
+                    "item_paise": int(item["setup_paise"]), "lots": lots,
+                    "base_lots": 1, "capital_inr": None, "category": "prebuilt"}
+        if kind != "marketplace":
+            err(422, "kind must be marketplace or prebuilt")
+        try:
+            strat = reports.strategy(strategy_id)
+        except PrivateDataUnavailable:
+            err(503, "Marketplace catalog is not available on the backend yet")
+        if not strat: err(404, "Unknown marketplace strategy")
+        license_inr = strat.get("monthly_license")
+        if not isinstance(license_inr, (int, float)) or license_inr <= 0:
+            err(503, "This strategy has no server-side subscription price yet")
+        base_lots = int(strat.get("base_lots") or 1)
+        max_lots = int(strat.get("max_lots") or base_lots)
+        if lots < 1 or lots > max_lots:
+            err(422, f"Lots for {strat.get('code') or strategy_id} must be between 1 and {max_lots} (base {base_lots})")
+        # License is quoted for the base lot size; scale pro-rata if a
+        # strategy ever allows more lots than its base.
+        item_paise = int(round(license_inr * 100 * lots / base_lots))
+        capital = strat.get("capital_inr")
+        capital = round(capital * lots / base_lots, 2) if isinstance(capital, (int, float)) else None
+        return {"strategy_id": strat.get("id") or strategy_id, "code": strat.get("code") or "",
+                "name": strat.get("name") or "", "item_paise": item_paise,
+                "lots": lots, "base_lots": base_lots, "capital_inr": capital,
+                "category": strat.get("category") or ""}
+    def quote_for(customer_id, kind, strategy_id, lots):
+        item = catalog_item(kind, strategy_id, lots)
+        due = onboarding_due(customer_id)
+        breakdown = catalog_mod.quote_breakdown(kind=kind, item_paise=item["item_paise"],
+                                                onboarding_due=due)
+        return item, breakdown
+    def order_view(r):
+        d = dict(r); d["params"] = _json_or(d.pop("params_json", "{}"), {})
+        d["amount_paise"] = d["total_paise"]
+        return sanitize_customer_value(d)
+    def orders_for(customer_id):
+        return [order_view(r) for r in db.all(
+            "SELECT * FROM deployment_orders WHERE customer_id=? ORDER BY created_at DESC,id DESC",
+            (customer_id,))]
+    def request_view(r):
+        return sanitize_customer_value(dict(r))
+    def requests_for(customer_id):
+        return [request_view(r) for r in db.all(
+            "SELECT * FROM strategy_requests WHERE customer_id=? ORDER BY created_at DESC,id DESC",
+            (customer_id,))]
+    def phone_gate(row):
+        if phone_state(row) in {"unverified", "pending"}:
+            return JSONResponse({"error": "Verify your WhatsApp phone number before purchase",
+                "phone_verification_required": True,
+                "phone_verification_status": phone_state(row)}, status_code=403)
+        return None
 
     @app.get("/health")
     def health(): return {"status": "ok", "service": "stratexa-api", "time": iso(now())}
@@ -979,6 +1098,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "summary":summary,"aggregate":summary,"account":account,"sync":sync,
                 "notifications":notifications,"alerts":notifications,
                 "payments":payments,"unlocks":ents,
+                "orders":orders_for(row["id"]),"strategy_requests":requests_for(row["id"]),
+                "onboarding_due":onboarding_due(row["id"]),
                 "reports":ents,"live":{"entitled_strategies":[e["strategy_id"] for e in ents],
                 "assigned_strategies":[x["strategy_key"] for x in assigned],"endpoint":"/customer/live"},
                 "profile":profile_for(row, assigned)}
@@ -1010,6 +1131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return sanitize_customer_value({
             "backtests":backtests,"reports":reports_list or backtests,
             "unlocks":entitlements_for(row["id"]),"payments":my_payments(request)["payments"],
+            "orders":orders_for(row["id"]),"strategy_requests":requests_for(row["id"]),
             "sync":sync_state(row["id"])})
 
     @app.get("/customer/reports/download")
@@ -1418,9 +1540,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/payments/unlock-order")
     async def unlock_order(body: UnlockOrderIn, request: Request):
         row = current_customer(request)
-        if phone_state(row) in {"unverified","pending"}:
-            return JSONResponse({"error":"Verify your WhatsApp phone number before purchase",
-                "phone_verification_required":True,"phone_verification_status":phone_state(row)},status_code=403)
+        gate = phone_gate(row)
+        if gate: return gate
         if body.amount_paise != s.unlock_amount_paise: err(400, "Unlock amount must be ₹99")
         if has_entitlement(row["id"], body.strategy_id): return {"status": "already_unlocked", "strategy_id": body.strategy_id}
         if not s.razorpay_configured: err(503, "Razorpay checkout is not configured yet")
@@ -1437,26 +1558,77 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         db.execute("UPDATE payments SET razorpay_order_id=?,updated_at=? WHERE id=?", (order["id"], iso(now()), cur.lastrowid))
         return {"order_id": order["id"], "razorpay_order_id": order["id"], "key_id": s.razorpay_key_id,
                 "amount_paise": s.unlock_amount_paise, "currency": "INR", "strategy_id": body.strategy_id}
-    def record_captured_payment(customer_id, strategy_id, payment_id, order_id, amount, actor):
+    def mark_order_paid(order_id, payment_id, actor):
+        """paid -> provisioning (desk-assisted deployment). Idempotent."""
+        order = db.one("SELECT * FROM deployment_orders WHERE id=?", (order_id,))
+        if not order: return None
+        if order["status"] in {"paid", "provisioning", "deployed"}:
+            return order
+        with db.tx() as c:
+            c.execute("""UPDATE deployment_orders SET status='provisioning',payment_id=?,
+                         paid_at=?,updated_at=? WHERE id=?""",
+                      (payment_id, iso(now()), iso(now()), order_id))
+        cust = db.one("SELECT name,email,username,phone FROM customers WHERE id=?",
+                      (order["customer_id"],))
+        status = notify_desk(
+            f"Stratexa paid order #{order_id}: {order['strategy_name']} — provisioning",
+            f"Order #{order_id} ({order['kind']}) paid and awaiting desk provisioning.\n"
+            f"Strategy: {order['strategy_name']} ({order['strategy_id']}) lots={order['lots']}\n"
+            f"Amount: ₹{order['total_paise']/100:,.2f} (item ₹{order['item_paise']/100:,.2f} + "
+            f"onboarding ₹{order['onboarding_paise']/100:,.2f} + Pro Care ₹{order['pro_care_paise']/100:,.2f}); "
+            f"recurring ₹{order['recurring_paise']/100:,.2f}/month\n"
+            f"Broker: {order['broker'] or '-'} · Capital: {order['capital_inr'] or '-'} · "
+            f"Params: {order['params_json']}\n"
+            f"Customer: {(cust['name'] if cust else '')} {(cust['email'] if cust else '')} "
+            f"{(cust['phone'] if cust else '')}\n"
+            "Next: provision VPS/static IP, link strategy to dashboard, then mark deployed.")
+        db.execute("UPDATE deployment_orders SET notification_status=? WHERE id=?",
+                   (status, order_id))
+        audit(actor, "order.paid_provisioning", "deployment_order", order_id, order["strategy_id"])
+        return db.one("SELECT * FROM deployment_orders WHERE id=?", (order_id,))
+    def record_captured_payment(customer_id, strategy_id, payment_id, order_id, amount, actor,
+                                purpose="unlock", deployment_order_id=None):
         existing = db.one("SELECT * FROM payments WHERE razorpay_payment_id=?", (payment_id,))
         if existing:
-            if existing["customer_id"] != customer_id or existing["strategy_id"] != strategy_id:
-                err(409, "This payment has already been used for another account or strategy")
+            if (existing["customer_id"] != customer_id or existing["strategy_id"] != strategy_id
+                    or existing["purpose"] != purpose):
+                err(409, "This payment has already been used for another account, strategy or purpose")
             pid = existing["id"]
             if existing["status"] != "captured":
-                db.execute("UPDATE payments SET status='captured',captured_at=?,updated_at=? WHERE id=?", (iso(now()), iso(now()), pid))
+                db.execute("UPDATE payments SET status='captured',captured_at=?,updated_at=? WHERE id=?",
+                           (iso(now()), iso(now()), pid))
+            deployment_order_id = deployment_order_id or existing["deployment_order_id"]
         else:
             local = db.one("SELECT * FROM payments WHERE razorpay_order_id=?", (order_id,)) if order_id else None
             if local:
-                if local["customer_id"] != customer_id or local["strategy_id"] != strategy_id: err(409, "Order does not belong to this account or strategy")
+                if (local["customer_id"] != customer_id or local["strategy_id"] != strategy_id
+                        or local["purpose"] != purpose):
+                    err(409, "Order does not belong to this account, strategy or purpose")
+                if int(local["amount_paise"]) != int(amount):
+                    err(409, "Paid amount does not match the server-side order amount")
                 pid = local["id"]
-                db.execute("""UPDATE payments SET razorpay_payment_id=?,status='captured',amount_paise=?,captured_at=?,updated_at=? WHERE id=?""",
-                           (payment_id, amount, iso(now()), iso(now()), pid))
+                db.execute("""UPDATE payments SET razorpay_payment_id=?,status='captured',
+                              captured_at=?,updated_at=? WHERE id=?""",
+                           (payment_id, iso(now()), iso(now()), pid))
+                deployment_order_id = deployment_order_id or local["deployment_order_id"]
             else:
+                if purpose != "unlock":
+                    # Subscription/setup payments must match a server-created
+                    # order row so amount + breakdown are server-priced.
+                    err(409, "No server-side order matches this payment")
                 pid = db.execute("""INSERT INTO payments(customer_id,strategy_id,purpose,amount_paise,status,razorpay_order_id,razorpay_payment_id,created_at,updated_at,captured_at)
                                     VALUES(?,?,'unlock',?,'captured',?,?,?,?,?)""",
-                                 (customer_id, strategy_id, amount, order_id, payment_id, iso(now()), iso(now()), iso(now()))).lastrowid
-        grant_entitlement(customer_id, strategy_id, pid, actor); audit(actor, "payment.captured", "payment", pid, strategy_id)
+                                 (customer_id, strategy_id, amount, order_id, payment_id,
+                                  iso(now()), iso(now()), iso(now()))).lastrowid
+        kind = {"unlock": "history_unlock"}.get(purpose)
+        if kind is None and deployment_order_id:
+            order = db.one("SELECT kind FROM deployment_orders WHERE id=?", (deployment_order_id,))
+            kind = ORDER_ENTITLEMENT_KINDS.get(order["kind"]) if order else None
+        if kind:
+            grant_entitlement(customer_id, strategy_id, pid, actor, kind=kind)
+        if deployment_order_id:
+            mark_order_paid(deployment_order_id, pid, actor)
+        audit(actor, "payment.captured", "payment", pid, f"{purpose}:{strategy_id}")
         return pid
     @app.post("/payments/unlock-verify")
     async def unlock_verify(body: UnlockVerifyIn, request: Request):
@@ -1474,6 +1646,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             err(402, "Payment is not a captured ₹99 unlock payment")
         if notes.get("customer_id") and str(notes["customer_id"]) != str(row["id"]): err(409, "Payment belongs to another account")
         if notes.get("strategy_id") and notes["strategy_id"] != body.strategy_id: err(409, "Payment belongs to another strategy")
+        if notes.get("purpose") and notes["purpose"] != "unlock": err(409, "Payment is not a history-unlock payment")
         order_id = body.razorpay_order_id or payment.get("order_id")
         pid = record_captured_payment(row["id"], body.strategy_id, body.razorpay_payment_id, order_id, s.unlock_amount_paise, row["email"])
         return {"status": "unlocked", "strategy_id": body.strategy_id, "payment_id": pid}
@@ -1494,11 +1667,237 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             entity = (((payload.get("payload") or {}).get("payment") or {}).get("entity") or {})
             notes = entity.get("notes") or {}; order_id = entity.get("order_id")
             local = db.one("SELECT * FROM payments WHERE razorpay_order_id=?", (order_id,)) if order_id else None
-            customer_id = int(notes["customer_id"]) if str(notes.get("customer_id", "")).isdigit() else (local["customer_id"] if local else None)
-            strategy_id = notes.get("strategy_id") or (local["strategy_id"] if local else None)
-            if customer_id and strategy_id and int(entity.get("amount", 0)) == s.unlock_amount_paise:
-                record_captured_payment(customer_id, strategy_id, entity["id"], order_id, s.unlock_amount_paise, "razorpay-webhook")
+            amount = int(entity.get("amount", 0))
+            if local:
+                # Server-created order row is authoritative for purpose,
+                # customer, strategy and amount (unlock, subscription, setup).
+                if amount == int(local["amount_paise"]) and entity.get("currency", "INR") == "INR":
+                    record_captured_payment(local["customer_id"], local["strategy_id"], entity["id"],
+                                            order_id, amount, "razorpay-webhook",
+                                            purpose=local["purpose"],
+                                            deployment_order_id=local["deployment_order_id"])
+            else:
+                # Legacy unlock payments created before local order rows.
+                customer_id = int(notes["customer_id"]) if str(notes.get("customer_id", "")).isdigit() else None
+                strategy_id = notes.get("strategy_id")
+                if (customer_id and strategy_id and amount == s.unlock_amount_paise
+                        and notes.get("purpose", "unlock") == "unlock"):
+                    record_captured_payment(customer_id, strategy_id, entity["id"], order_id,
+                                            amount, "razorpay-webhook")
         return {"status": "ok"}
+
+    @app.get("/public/prebuilt-catalog")
+    def prebuilt_catalog():
+        return {"prebuilt": catalog_mod.PREBUILT_CATALOG,
+                "pricing": {"setup_paise": catalog_mod.PREBUILT_SETUP_PAISE,
+                            "onboarding_paise": catalog_mod.ONBOARDING_PAISE,
+                            "pro_care_paise": catalog_mod.PRO_CARE_PAISE,
+                            "first_month_paise": (catalog_mod.PREBUILT_SETUP_PAISE
+                                                  + catalog_mod.ONBOARDING_PAISE
+                                                  + catalog_mod.PRO_CARE_PAISE),
+                            "recurring_paise": catalog_mod.PRO_CARE_PAISE,
+                            "currency": "INR"},
+                "note": "One-time setup + ₹999 onboarding (once per customer) + "
+                        "₹1,499/month Pro Care (VPS, static IP & maintenance). "
+                        "Provisioning is desk-assisted after payment."}
+
+    @app.get("/customer/orders")
+    def my_orders(request: Request):
+        row = current_customer(request)
+        return {"orders": orders_for(row["id"]),
+                "onboarding_due": onboarding_due(row["id"]),
+                "phone_verification_status": phone_state(row),
+                "phone_verification_required": phone_state(row) in {"unverified", "pending"}}
+    @app.post("/customer/orders/quote")
+    def order_quote(body: OrderQuoteIn, request: Request):
+        row = current_customer(request)
+        item, breakdown = quote_for(row["id"], body.kind, body.strategy_id, body.lots)
+        existing = db.one("""SELECT id,status FROM deployment_orders WHERE customer_id=?
+                             AND kind=? AND strategy_id=?
+                             AND status IN ('paid','provisioning','deployed')
+                             ORDER BY id DESC LIMIT 1""",
+                          (row["id"], body.kind, item["strategy_id"]))
+        return {"item": item, "breakdown": breakdown,
+                "phone_verification_status": phone_state(row),
+                "phone_verification_required": phone_state(row) in {"unverified", "pending"},
+                "existing_order": dict(existing) if existing else None,
+                "provisioning_note": "After payment, provisioning is desk-assisted: "
+                                     "VPS/static IP setup, broker linking and dashboard "
+                                     "activation. Status is tracked here and in Reports."}
+    @app.post("/customer/orders", status_code=201)
+    async def create_order(body: OrderCreateIn, request: Request):
+        row = current_customer(request)
+        gate = phone_gate(row)
+        if gate: return gate
+        if not body.confirm: err(400, "Order confirmation required")
+        # Never accept broker credentials through order params.
+        params = {k: v for k, v in (body.params or {}).items()
+                  if not re.search(r"password|secret|token|api[_-]?key|credential|pin", str(k), re.I)}
+        item, breakdown = quote_for(row["id"], body.kind, body.strategy_id, body.lots)
+        existing = db.one("""SELECT id,status FROM deployment_orders WHERE customer_id=?
+                             AND kind=? AND strategy_id=?
+                             AND status IN ('paid','provisioning','deployed')
+                             ORDER BY id DESC LIMIT 1""",
+                          (row["id"], body.kind, item["strategy_id"]))
+        if existing:
+            return JSONResponse({"error": "This strategy is already subscribed / being provisioned "
+                                          "for your account",
+                                 "existing_order": dict(existing)}, status_code=409)
+        capital = body.capital_inr if body.capital_inr is not None else item["capital_inr"]
+        with db.tx() as c:
+            c.execute("""UPDATE deployment_orders SET status='cancelled',updated_at=?
+                         WHERE customer_id=? AND kind=? AND strategy_id=?
+                         AND status IN ('created','awaiting_payment')""",
+                      (iso(now()), row["id"], body.kind, item["strategy_id"]))
+            cur = c.execute("""INSERT INTO deployment_orders(customer_id,kind,strategy_id,
+                strategy_code,strategy_name,lots,capital_inr,broker,params_json,item_paise,
+                onboarding_paise,pro_care_paise,total_paise,recurring_paise,status,
+                created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,'created',?,?)""",
+                (row["id"], body.kind, item["strategy_id"], item["code"], item["name"],
+                 item["lots"], capital, body.broker.strip()[:80], json.dumps(params)[:2000],
+                 breakdown["item_paise"], breakdown["onboarding_paise"],
+                 breakdown["pro_care_paise"], breakdown["total_paise"],
+                 breakdown["recurring_paise"], iso(now()), iso(now())))
+            order_row_id = cur.lastrowid
+        audit(row["username"] or row["email"], "order.created", "deployment_order",
+              order_row_id, f"{body.kind}:{item['strategy_id']}")
+        if not s.razorpay_configured:
+            db.execute("""UPDATE deployment_orders SET status='awaiting_payment',
+                          status_note='Online checkout is not configured yet; the Stratexa desk will confirm payment steps on WhatsApp.',updated_at=?
+                          WHERE id=?""", (iso(now()), order_row_id))
+            status = notify_desk(
+                f"Stratexa order #{order_row_id} awaiting payment setup: {item['name']}",
+                f"Customer {row['name']} {row['email']} {row['phone'] or ''} created order "
+                f"#{order_row_id} ({body.kind}, {item['name']}, ₹{breakdown['total_paise']/100:,.2f}) "
+                "but Razorpay checkout is not configured on the backend.")
+            db.execute("UPDATE deployment_orders SET notification_status=? WHERE id=?",
+                       (status, order_row_id))
+            return JSONResponse({"error": "Online checkout is not configured yet. Your order "
+                                          "request is saved — the Stratexa desk will confirm "
+                                          "payment steps on WhatsApp.",
+                                 "deployment_order_id": order_row_id,
+                                 "order": order_view(db.one(
+                                     "SELECT * FROM deployment_orders WHERE id=?", (order_row_id,))),
+                                 "breakdown": breakdown}, status_code=503)
+        receipt = f"order_{order_row_id}_{secrets.token_hex(6)}"
+        purpose = ORDER_PURPOSES[body.kind]
+        pay = db.execute("""INSERT INTO payments(customer_id,strategy_id,purpose,amount_paise,
+                            status,receipt,deployment_order_id,breakdown_json,created_at,updated_at)
+                            VALUES(?,?,?,?, 'created',?,?,?,?,?)""",
+                         (row["id"], item["strategy_id"], purpose, breakdown["total_paise"],
+                          receipt, order_row_id, json.dumps(breakdown), iso(now()), iso(now())))
+        try:
+            rz_order = await RazorpayClient(s).create_order(
+                breakdown["total_paise"], receipt,
+                {"customer_id": str(row["id"]), "strategy_id": item["strategy_id"],
+                 "purpose": purpose, "deployment_order_id": str(order_row_id)})
+        except Exception:
+            db.execute("UPDATE payments SET status='order_failed',updated_at=? WHERE id=?",
+                       (iso(now()), pay.lastrowid))
+            db.execute("""UPDATE deployment_orders SET status='awaiting_payment',
+                          status_note='Checkout could not be started; retry or contact the desk.',
+                          updated_at=? WHERE id=?""", (iso(now()), order_row_id))
+            err(502, "Could not create Razorpay order. Your order request is saved; "
+                     "retry checkout or contact Stratexa on WhatsApp.")
+        with db.tx() as c:
+            c.execute("UPDATE payments SET razorpay_order_id=?,updated_at=? WHERE id=?",
+                      (rz_order["id"], iso(now()), pay.lastrowid))
+            c.execute("UPDATE deployment_orders SET razorpay_order_id=?,payment_id=?,updated_at=? WHERE id=?",
+                      (rz_order["id"], pay.lastrowid, iso(now()), order_row_id))
+        return {"deployment_order_id": order_row_id, "order_id": rz_order["id"],
+                "razorpay_order_id": rz_order["id"], "key_id": s.razorpay_key_id,
+                "amount_paise": breakdown["total_paise"], "currency": "INR",
+                "breakdown": breakdown, "item": item,
+                "order": order_view(db.one("SELECT * FROM deployment_orders WHERE id=?",
+                                           (order_row_id,)))}
+    @app.post("/customer/orders/verify")
+    async def verify_order(body: OrderVerifyIn, request: Request):
+        row = current_customer(request)
+        order = db.one("SELECT * FROM deployment_orders WHERE id=? AND customer_id=?",
+                       (body.deployment_order_id, row["id"]))
+        if not order: err(404, "Order not found for this account")
+        if order["status"] in {"paid", "provisioning", "deployed"}:
+            return {"status": order["status"], "order": order_view(order),
+                    "already_paid": True}
+        if not s.razorpay_configured:
+            err(503, "Payment verification is not configured yet; provisioning remains "
+                     "pending desk confirmation")
+        if body.razorpay_order_id and body.razorpay_signature:
+            expected = hmac_sha256_hex(s.razorpay_key_secret,
+                                       f"{body.razorpay_order_id}|{body.razorpay_payment_id}".encode())
+            if not hmac.compare_digest(expected, body.razorpay_signature):
+                err(400, "Razorpay checkout signature is invalid")
+        try:
+            payment = await RazorpayClient(s).fetch_payment(body.razorpay_payment_id)
+        except Exception:
+            err(502, "Could not verify payment with Razorpay")
+        notes = payment.get("notes") or {}
+        purpose = ORDER_PURPOSES[order["kind"]]
+        if (payment.get("status") != "captured"
+                or int(payment.get("amount", 0)) != int(order["total_paise"])
+                or payment.get("currency") != "INR"):
+            err(402, "Payment is not a captured payment for this order amount")
+        if notes.get("customer_id") and str(notes["customer_id"]) != str(row["id"]):
+            err(409, "Payment belongs to another account")
+        if notes.get("purpose") and notes["purpose"] != purpose:
+            err(409, "Payment belongs to another purpose")
+        if (notes.get("deployment_order_id")
+                and str(notes["deployment_order_id"]) != str(order["id"])):
+            err(409, "Payment belongs to another order")
+        rz_order_id = body.razorpay_order_id or payment.get("order_id") or order["razorpay_order_id"]
+        pid = record_captured_payment(row["id"], order["strategy_id"], body.razorpay_payment_id,
+                                      rz_order_id, int(order["total_paise"]), row["email"],
+                                      purpose=purpose, deployment_order_id=order["id"])
+        fresh = db.one("SELECT * FROM deployment_orders WHERE id=?", (order["id"],))
+        return {"status": fresh["status"], "payment_id": pid, "order": order_view(fresh),
+                "message": "Payment verified. Provisioning is desk-assisted — VPS/static IP, "
+                           "broker linking and dashboard activation. Track status in Reports."}
+
+    @app.post("/customer/strategy-requests", status_code=201)
+    def create_strategy_request(body: StrategyRequestIn, request: Request):
+        row = current_customer(request)
+        if not body.consent_nda:
+            err(422, "Please confirm consent / NDA so Stratexa can review your rules")
+        email = (body.contact_email or row["email"] or "").strip().lower()
+        if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            err(422, "Enter a valid contact email")
+        phone = normalize_phone(body.contact_phone) if body.contact_phone else (row["phone"] or "")
+        if body.contact_phone and not phone:
+            err(422, "Enter a valid WhatsApp phone number")
+        cur = db.execute("""INSERT INTO strategy_requests(customer_id,kind,strategy_name,rules,
+            underlying,timeframe,entry_rules,exit_rules,stop_loss,target,max_loss,capital_inr,
+            broker,contact_name,contact_email,contact_phone,consent_nda,status,created_at,updated_at)
+            VALUES(?,'custom',?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'new',?,?)""",
+            (row["id"], body.strategy_name.strip(), body.rules.strip(), body.underlying.strip(),
+             body.timeframe.strip(), body.entry_rules.strip(), body.exit_rules.strip(),
+             body.stop_loss.strip(), body.target.strip(), body.max_loss.strip(),
+             body.capital_inr, body.broker.strip(),
+             (body.contact_name or row["name"] or "").strip(), email, phone or "",
+             iso(now()), iso(now())))
+        req_id = cur.lastrowid
+        status = notify_desk(
+            f"Stratexa custom strategy request #{req_id}: {body.strategy_name.strip()}",
+            f"Request #{req_id} from {row['name']} {row['email']} {phone or ''}\n"
+            f"Underlying: {body.underlying} · Timeframe: {body.timeframe} · "
+            f"Capital: {body.capital_inr or '-'} · Broker: {body.broker or '-'}\n"
+            f"Rules: {body.rules.strip()[:2000]}\nEntry: {body.entry_rules.strip()[:1000]}\n"
+            f"Exit: {body.exit_rules.strip()[:1000]}\nSL: {body.stop_loss} · "
+            f"Target: {body.target} · Max loss: {body.max_loss}\n"
+            "Consent/NDA confirmed by customer. Reply with consultation + fixed quote.")
+        db.execute("UPDATE strategy_requests SET notification_status=? WHERE id=?",
+                   (status, req_id))
+        audit(row["username"] or row["email"], "strategy_request.created",
+              "strategy_request", req_id, body.strategy_name.strip()[:120])
+        return {"status": "new", "request_id": req_id,
+                "request": request_view(db.one("SELECT * FROM strategy_requests WHERE id=?",
+                                               (req_id,))),
+                "message": "Request received. The Stratexa desk will review your rules and "
+                           "reply with a consultation time and fixed quote. Track status "
+                           "under Create / Custom and Reports."}
+    @app.get("/customer/strategy-requests")
+    def my_strategy_requests(request: Request):
+        row = current_customer(request)
+        return {"requests": requests_for(row["id"])}
 
     @app.get("/reports/{strategy_id}/monthly")
     def monthly_report(strategy_id: str, request: Request):
@@ -1661,6 +2060,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/admin/leads")
     def admin_leads(request: Request, admin=Depends(require_admin)):
         return {"leads": [dict(r) for r in db.all("SELECT * FROM leads ORDER BY created_at DESC LIMIT 200")]}
+    @app.get("/admin/orders")
+    def admin_orders(request: Request, admin=Depends(require_admin)):
+        rows = db.all("""SELECT o.*,c.email customer_email,c.username customer_username,
+                         c.name customer_name,c.phone customer_phone
+                         FROM deployment_orders o JOIN customers c ON c.id=o.customer_id
+                         ORDER BY o.created_at DESC,o.id DESC LIMIT 200""")
+        return {"orders": [order_view(r) for r in rows]}
+    @app.patch("/admin/orders/{order_id}")
+    def admin_patch_order(order_id: int, body: AdminOrderPatchIn, request: Request,
+                          admin=Depends(require_admin)):
+        if body.status not in ORDER_STATUSES: err(422, "Unknown order status")
+        order = db.one("SELECT * FROM deployment_orders WHERE id=?", (order_id,))
+        if not order: err(404, "Order not found")
+        db.execute("""UPDATE deployment_orders SET status=?,status_note=?,updated_at=?
+                      WHERE id=?""", (body.status, body.note.strip(), iso(now()), order_id))
+        audit(str(admin["email"]), "admin.order_status", "deployment_order", order_id,
+              body.status)
+        return {"order": order_view(db.one("SELECT * FROM deployment_orders WHERE id=?",
+                                           (order_id,)))}
+    @app.get("/admin/strategy-requests")
+    def admin_strategy_requests(request: Request, admin=Depends(require_admin)):
+        rows = db.all("""SELECT r.*,c.email customer_email,c.username customer_username
+                         FROM strategy_requests r JOIN customers c ON c.id=r.customer_id
+                         ORDER BY r.created_at DESC,r.id DESC LIMIT 200""")
+        return {"requests": [request_view(r) for r in rows]}
+    @app.patch("/admin/strategy-requests/{request_id}")
+    def admin_patch_strategy_request(request_id: int, body: AdminRequestPatchIn,
+                                     request: Request, admin=Depends(require_admin)):
+        if body.status not in REQUEST_STATUSES: err(422, "Unknown request status")
+        if not db.one("SELECT id FROM strategy_requests WHERE id=?", (request_id,)):
+            err(404, "Strategy request not found")
+        db.execute("""UPDATE strategy_requests SET status=?,admin_note=?,updated_at=?
+                      WHERE id=?""", (body.status, body.note.strip(), iso(now()), request_id))
+        audit(str(admin["email"]), "admin.strategy_request_status", "strategy_request",
+              request_id, body.status)
+        return {"request": request_view(db.one(
+            "SELECT * FROM strategy_requests WHERE id=?", (request_id,)))}
     @app.post("/admin/password-reset-code")
     def admin_reset_code(body: ResetRequestIn, request: Request, admin=Depends(require_admin)):
         row = db.one("SELECT * FROM customers WHERE email=?", (str(body.email).lower(),))

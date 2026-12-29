@@ -148,3 +148,43 @@ results. Both require the admin key/session as other `/admin/*` routes.
 
 No customer endpoint returns `portal_url` or a `broker` field; internal
 broker names/client ids are stripped from all customer-facing strings.
+
+## Marketplace subscriptions, pre-built setup orders, custom requests
+
+Server-side pricing only: marketplace monthly license from the private
+portal summary, pre-built setup (₹5,000) from `stratexa_api/catalog.py`
+(the shared catalog also served to the frontend). Onboarding ₹999 is
+charged once per customer (not after a paid subscription/setup order, and
+not to existing deployed customers). Pro Care is ₹1,499/month (VPS, static
+IP, maintenance). Marketplace first month = license + onboarding + Pro
+Care, recurring = license + Pro Care. Pre-built first month = ₹5,000 +
+onboarding + ₹1,499 (₹7,498 for a new customer), recurring = ₹1,499.
+
+- `GET /public/prebuilt-catalog` — the 7 pre-built templates + pricing.
+- `POST /customer/orders/quote {kind: marketplace|prebuilt, strategy_id, lots}`
+  — breakdown, phone-gate state, existing active order.
+- `POST /customer/orders {kind, strategy_id, lots, broker, capital_inr,
+  params, confirm}` — phone-gated (verified or grandfathered). Creates a
+  `deployment_orders` record + Razorpay order (purpose
+  `marketplace_subscription` / `prebuilt_setup`). Broker credential-like
+  param keys are dropped, never stored. If Razorpay is unconfigured the
+  order is saved as `awaiting_payment` and 503 is returned with its id.
+- `POST /customer/orders/verify` — signature + captured amount/currency/
+  notes verified against the server order; status `paid -> provisioning`,
+  entitlement kind `subscription` / `prebuilt_setup` (never
+  `history_unlock`, so the ₹99 detailed-risk gate is unchanged), desk
+  email notification. Webhook `payment.captured` does the same via the
+  local payment row (purpose/amount authoritative).
+- `GET /customer/orders` — own orders + onboarding/phone state. Dashboard
+  and reports payloads also carry `orders` and `strategy_requests`.
+- `POST /customer/strategy-requests` / `GET /customer/strategy-requests` —
+  custom strategy consultation (rules, entry/exit, SL/target/max loss,
+  capital, broker name only, contact, consent/NDA required); desk email.
+- Admin: `GET /admin/orders`, `PATCH /admin/orders/{id} {status, note}`
+  (created/awaiting_payment/paid/provisioning/deployed/cancelled/failed),
+  `GET /admin/strategy-requests`, `PATCH /admin/strategy-requests/{id}`
+  (new/consultation/quoted/paper_testing/in_development/deployed/closed/
+  rejected).
+
+Provisioning after payment is desk-assisted (VPS/static IP, broker
+linking, dashboard activation) until unattended provisioning is verified.

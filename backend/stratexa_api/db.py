@@ -87,6 +87,36 @@ CREATE TABLE IF NOT EXISTS portal_sync_state(
  customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
  last_attempt_at TEXT, last_success_at TEXT, last_error TEXT,
  status TEXT NOT NULL DEFAULT 'never');
+
+CREATE TABLE IF NOT EXISTS deployment_orders(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL, strategy_id TEXT NOT NULL, strategy_code TEXT NOT NULL DEFAULT '',
+ strategy_name TEXT NOT NULL DEFAULT '', lots INTEGER NOT NULL DEFAULT 1,
+ capital_inr REAL, broker TEXT NOT NULL DEFAULT '', params_json TEXT NOT NULL DEFAULT '{}',
+ item_paise INTEGER NOT NULL, onboarding_paise INTEGER NOT NULL DEFAULT 0,
+ pro_care_paise INTEGER NOT NULL DEFAULT 0, total_paise INTEGER NOT NULL,
+ recurring_paise INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL DEFAULT 'INR',
+ status TEXT NOT NULL DEFAULT 'created', status_note TEXT NOT NULL DEFAULT '',
+ payment_id INTEGER REFERENCES payments(id), razorpay_order_id TEXT UNIQUE,
+ notification_status TEXT NOT NULL DEFAULT 'stored',
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL, paid_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_deployment_orders_customer
+ ON deployment_orders(customer_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS strategy_requests(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL DEFAULT 'custom', strategy_name TEXT NOT NULL DEFAULT '',
+ rules TEXT NOT NULL DEFAULT '', underlying TEXT NOT NULL DEFAULT '',
+ timeframe TEXT NOT NULL DEFAULT '', entry_rules TEXT NOT NULL DEFAULT '',
+ exit_rules TEXT NOT NULL DEFAULT '', stop_loss TEXT NOT NULL DEFAULT '',
+ target TEXT NOT NULL DEFAULT '', max_loss TEXT NOT NULL DEFAULT '',
+ capital_inr REAL, broker TEXT NOT NULL DEFAULT '',
+ contact_name TEXT NOT NULL DEFAULT '', contact_email TEXT NOT NULL DEFAULT '',
+ contact_phone TEXT NOT NULL DEFAULT '', consent_nda INTEGER NOT NULL DEFAULT 0,
+ status TEXT NOT NULL DEFAULT 'new', admin_note TEXT NOT NULL DEFAULT '',
+ notification_status TEXT NOT NULL DEFAULT 'stored',
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_strategy_requests_customer
+ ON strategy_requests(customer_id,created_at DESC);
 """
 
 class Database:
@@ -131,6 +161,12 @@ class Database:
                 "snapshot_json":"ALTER TABLE customer_strategies ADD COLUMN snapshot_json TEXT NOT NULL DEFAULT '{}'",
             }.items():
                 if col not in cs_cols: self._conn.execute(ddl)
+            pay_cols={r[1] for r in self._conn.execute("PRAGMA table_info(payments)")}
+            for col,ddl in {
+                "deployment_order_id":"ALTER TABLE payments ADD COLUMN deployment_order_id INTEGER",
+                "breakdown_json":"ALTER TABLE payments ADD COLUMN breakdown_json TEXT NOT NULL DEFAULT '{}'",
+            }.items():
+                if col not in pay_cols: self._conn.execute(ddl)
             self._conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_username ON customers(username) WHERE username IS NOT NULL")
             self._conn.commit()
     @contextmanager

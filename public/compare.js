@@ -10,7 +10,8 @@
   var path = location.pathname;
   var isPortal = /portal\.html$/.test(path) || path === "/portal";
   var isStrategies = /strategies\.html$/.test(path);
-  if (!isPortal && !isStrategies) return;
+  var isDashboard = /login\.html$/.test(path);
+  if (!isPortal && !isStrategies && !isDashboard) return;
 
   var items = {};        // id -> normalized item
   var order = [];        // all known ids, marketplace first then pre-built
@@ -65,6 +66,16 @@
       order.push(s.id);
     });
     window.__sxCmpLastSession = data.last_session || null;
+  }
+  function addPrebuiltCatalog(list) {
+    (list || []).forEach(function (item) {
+      if (!item || !item.id || items[item.id]) return;
+      order.push(item.id);
+      items[item.id] = { kind: "prebuilt", id: item.id, label: item.name, name: item.name,
+        style: item.badge || "Pre-built template", market: item.markets || "Indian markets",
+        horizon: item.horizon || "", feature: item.params || "",
+        deployHref: isDashboard ? "/login.html?tab=buy" : "/login.html?tab=buy" };
+    });
   }
   function slug(t) { return "prebuilt-" + String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
   function scrapePrebuilt() {
@@ -210,6 +221,20 @@
         lab.querySelector(".sx-cmp-toggle-note").textContent =
           on ? "Selected" : (maxed ? "Max " + MAX : "Up to " + MAX);
       });
+    } else if (isDashboard) {
+      document.querySelectorAll("[data-cmp-toggle]").forEach(function (input) {
+        var id = input.dataset.cmpToggle, on = selected.indexOf(id) >= 0;
+        var maxed = !on && selected.length >= MAX;
+        input.checked = on; input.disabled = maxed;
+        var lab = input.closest(".sx-cmp-toggle");
+        if (lab) {
+          lab.classList.toggle("is-on", on); lab.classList.toggle("is-max", maxed);
+          var note = lab.querySelector(".sx-cmp-toggle-note");
+          if (note) note.textContent = on ? "Selected" : (maxed ? "Max " + MAX : "Up to " + MAX);
+        }
+        var card = input.closest("[data-cmp-card]");
+        if (card) card.classList.toggle("is-cmp-selected", on);
+      });
     } else decoratePrebuiltCards();
     var hint = document.getElementById("sxCmpHintCount");
     if (hint) hint.textContent = selected.length + " / " + MAX + " selected";
@@ -226,6 +251,8 @@
     if (isPortal) {
       var grid = document.getElementById("mpGrid");
       if (grid) grid.parentNode.insertBefore(hint, grid);
+    } else if (isDashboard) {
+      /* dashboard toolbar carries the compare hint/count */
     } else {
       var sg = document.querySelector(".strategies-grid");
       if (sg) sg.parentNode.insertBefore(hint, sg);
@@ -513,6 +540,12 @@
   function boot() {
     buildChrome();
     if (isStrategies) scrapePrebuilt();
+    var apiBase = (window.STRATEXA_CONFIG && window.STRATEXA_CONFIG.apiBase) ||
+      "https://api.stratexa.in";
+    fetch(apiBase + "/public/prebuilt-catalog", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) { if (data) addPrebuiltCatalog(data.prebuilt); syncAll(); })
+      .catch(function () { /* public page scrape remains the fallback */ });
     fetch("/portal_summary.json", { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
@@ -537,6 +570,8 @@
       .then(function () { if (dialog.open) renderTable(); })
       .catch(function () { syncAll(); });
   }
+  window.SXCompare = { toggle: toggle, syncAll: syncAll, openCompare: openCompare,
+    selected: function () { return selected.slice(); }, MAX: MAX };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();

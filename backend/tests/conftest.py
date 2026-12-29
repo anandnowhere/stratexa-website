@@ -11,6 +11,8 @@ def settings(tmp_path):
     summary = tmp_path / "portal_summary.json"
     summary.write_text(json.dumps({"strategies": [{
         "id": "strat_2", "code": "APEX", "name": "Bank Nifty Intraday Scalper",
+        "category": "core", "monthly_license": 2500, "capital_inr": 500000,
+        "base_lots": 1, "max_lots": 1,
         "stats": {"sessions": 10},
         "monthly_returns": [{"ym": "2020-01", "pnl": 111}, {"ym": "2999-01", "pnl": 222}],
         "recent_sessions": [], "equity_curve": [["2020-01-01", 111]], "drawdown_curve": [["2020-01-01", -1]]}]}))

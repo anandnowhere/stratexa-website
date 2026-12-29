@@ -16,7 +16,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-M3LCVRSQTK');</script>
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
-  <script defer src="/customer-auth.js?v=20261229neutral1"></script>
+  <script defer src="/customer-auth.js?v=20261229mkt1"></script>
   <script defer src="/live-ticker.js?v=20261229top1"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -224,8 +224,10 @@
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
     <link rel="stylesheet" href="/space-redesign.css?v=20261229top1" />
-    <link rel="stylesheet" href="/user-dashboard.css?v=20261229onenav1" />
-    <script defer src="/user-dashboard.js?v=20261229onenav1"></script>
+    <link rel="stylesheet" href="/user-dashboard.css?v=20261229mkt1" />
+    <link rel="stylesheet" href="/compare.css?v=20261229mkt1" />
+    <script defer src="/compare.js?v=20261229mkt1"></script>
+    <script defer src="/user-dashboard.js?v=20261229mkt1"></script>
   </head>
 <body>
 <header class="navbar" id="main-header">
@@ -346,12 +348,7 @@
         </div>
       </section>
       <section data-dpanel="buy" class="hidden">
-                <div class="web-cards">
-          <div class="web-card"><span class="web-tag own">Own Coded</span><h3>Automate my strategy</h3><p>Bring your own rules. Book a consultation, get a fixed quote, paper-test, then deploy with full code ownership and an NDA.</p><div class="sx-actions"><a class="sx-btn primary2" href="/index.html#consultation">Book consultation</a></div></div>
-          <div class="web-card"><span class="web-tag prebuilt">Pre-Built</span><h3>Pre-built templates</h3><p>One-time setup templates, deployed on your broker with Pro Care VPS, static IP and maintenance included.</p><div class="sx-actions"><a class="sx-btn primary2" href="/strategies.html">View pre-built</a></div></div>
-          <div class="web-card"><span class="web-tag subscribed">Subscribed</span><h3>Live Marketplace</h3><p>Monthly-license strategies with live P&amp;L, current-month results free and full history unlock for ₹99.</p><div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Browse marketplace</a></div></div>
-        </div>
-        <p class="fine">First month = subscription/setup + ₹999 one-time onboarding + ₹1,499 Pro Care (VPS, static IP &amp; maintenance included). Recurring = subscription + ₹1,499 Pro Care. Provisioning is desk-assisted today; your deployed strategy appears here once linked.</p>
+        <div id="createFull"><p class="empty">Loading Create / Custom…</p></div>
       </section>
       <section data-dpanel="reports" class="hidden" id="reportsSection">
                 <div id="reportsFull"><p class="empty">Loading reports…</p></div>
@@ -422,6 +419,7 @@
     <a class="web-support" href="https://wa.me/919150087233" target="_blank" rel="noopener">Support chat</a>
    </div>
     <dialog class="sx-modal" id="settingsModal" aria-label="Strategy settings"></dialog>
+    <dialog class="sx-modal" id="orderModal" aria-label="Subscribe or deploy strategy"></dialog>
     <dialog class="web-modal" id="onboardingModal" aria-label="Welcome to Stratexa">
       <h2>Welcome to Stratexa</h2>
       <p class="lead2">What would you like to do first? You can change your mind any time from the dashboard.</p>

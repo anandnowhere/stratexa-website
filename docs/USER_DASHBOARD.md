@@ -112,3 +112,22 @@ detail tabs, responsive stacking (no mobile-app/bottom-nav shell).
 - Intraday: snapshot `mtm_series`/`intraday_series`/`recent_sessions`, or
   entitled report `recent_sessions`, under a neutral `source_label`;
   honest unavailable state otherwise.
+
+## Marketplace + Create/Custom (2026-12-29)
+
+- Marketplace tab is a full-width focus view (no KPI row / Summary rail):
+  all 19 subscribed strategies from `portal_summary.json` with live/last
+  P&L from the `sx:live-data` feed, real sparklines (recorded intraday for
+  visible top cards, else labelled last-session MTM), grid/table toggle,
+  search + underlying/style/risk/live-paper filters, sorting, Compare up
+  to 4 (shared `sx-compare-v1` selection with portal/strategies), ₹99
+  detailed-risk lock preserved, deployed/provisioning badges, Subscribe
+  modal with server-side quote + Razorpay checkout. Live refresh updates
+  PnL strips in place, preserving filters/compare/scroll.
+- Create / Custom tab: own-strategy consultation form (backend
+  `strategy_requests`, WhatsApp continue with request id only, status
+  tracking) plus the 7 pre-built templates from the shared backend
+  catalog (`GET /public/prebuilt-catalog`) with Deploy order modal
+  (₹7,498 first month for new customers, ₹1,499/month recurring).
+- Reports shows orders/provisioning, custom requests and payments with
+  purpose labels. Backtests is also a full-width focus view.
