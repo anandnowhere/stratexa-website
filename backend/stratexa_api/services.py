@@ -125,8 +125,10 @@ class ReportStore:
         pdf_ref = data.pop("pdf_url", None) or data.pop("pdf_file", None)
         csv_ref = data.pop("csv_url", None) or data.pop("csv_file", None)
         gen = bool(data.get("sessions"))
-        data["has_pdf_file"] = bool(gen or (pdf_ref and self.report_file(sid, "pdf")))
-        data["has_csv_file"] = bool(gen or (csv_ref and self.report_file(sid, "csv")))
+        # Raw imported files paused (spot/strike/price leakage); only the
+        # generated day-level interim report is downloadable.
+        data["has_pdf_file"] = gen
+        data["has_csv_file"] = gen
         return data
     def report_file(self, strategy_id: str, kind: str) -> Path | None:
         """Resolve an entitled report PDF/CSV inside the private files dir.
@@ -180,33 +182,35 @@ class ReportStore:
             return None
         code = str(strat.get("code") or strat.get("id") or "strategy")
         if kind == "csv":
-            return self._report_csv(code, sessions), f"{code}_Trades.csv"
+            return self._report_csv(code, sessions), f"{code}_Daywise_Report.csv"
         if kind == "pdf":
             return self._report_pdf(strat, sessions), f"{code}_Report.pdf"
         return None
 
     @staticmethod
     def _report_csv(code: str, sessions: list) -> bytes:
+        """Interim day-level report: no spot, strikes/instruments, or
+        entry/exit prices (those reveal strategy logic)."""
         import csv, io
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow(["strategy", "date", "instrument", "side", "qty",
-                    "entry_price", "exit_price", "leg_pnl", "exit_reason",
-                    "session_pnl", "capital_required"])
+        w.writerow(["strategy", "date", "session_pnl_inr", "cumulative_pnl_inr",
+                    "legs", "capital_required_inr", "result", "exit_reason"])
+        cumulative = 0.0
         for sess in sessions:
-            date = sess.get("iso_date") or sess.get("date") or ""
-            legs = sess.get("positions") or []
-            if legs:
-                for leg in legs:
-                    w.writerow([code, date, leg.get("instrument", ""),
-                                leg.get("order_type", ""), leg.get("qty", ""),
-                                leg.get("entry_price", ""), leg.get("exit_price", ""),
-                                leg.get("pnl", ""), leg.get("exit_reason", ""),
-                                sess.get("pnl", ""), sess.get("capital_required", "")])
-            else:
-                w.writerow([code, date, "", "", "", "", "", "",
-                            sess.get("exit_reason", ""), sess.get("pnl", ""),
-                            sess.get("capital_required", "")])
+            try:
+                pnl = float(sess.get("pnl") or 0)
+            except (TypeError, ValueError):
+                pnl = 0.0
+            cumulative += pnl
+            legs = sess.get("leg_count")
+            if legs is None:
+                legs = len(sess.get("positions") or [])
+            w.writerow([code, sess.get("iso_date") or sess.get("date") or "",
+                        f"{pnl:.2f}", f"{cumulative:.2f}", legs,
+                        sess.get("capital_required", ""),
+                        "Win" if pnl > 0 else "Loss" if pnl < 0 else "Flat",
+                        sess.get("exit_reason", "")])
         return buf.getvalue().encode("utf-8")
 
     @staticmethod
