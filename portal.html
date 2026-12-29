@@ -638,7 +638,7 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
-    <link rel="stylesheet" href="/space-redesign.css?v=20261229entitled1" />
+    <link rel="stylesheet" href="/space-redesign.css?v=20261229reportlatest1" />
     <link rel="stylesheet" href="/compare.css?v=20261229mkt1" />
   </head>
 <body>
@@ -873,6 +873,7 @@
         <div class="unl-bar" id="unlockedRibbon">
           <span id="unlockedRibbonText"><i class="fa-solid fa-circle-check"></i> Unlocked</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span id="reportUpdated" style="display:none;align-self:center;font-size:11px;color:var(--d-tx3);"></span>
             <a class="act act-sm" id="btnDlPdf" href="#" target="_blank" rel="noopener"><i class="fa-regular fa-file-pdf"></i> PDF Report</a>
             <a class="act act-sm" id="btnDlCsv" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-csv"></i> Full CSV</a>
             <a class="act act-sm" id="btnUnlockWaDeliver" href="#" target="_blank" rel="noopener noreferrer" style="color:#16a34a;border-color:rgba(34,197,94,0.4);"><i class="fa-brands fa-whatsapp"></i> Get on WhatsApp</a>
@@ -1889,7 +1890,7 @@
         lock.style.display = "none"; rib.classList.add("show"); tools.style.display = "flex";
         document.getElementById("unlockedRibbonText").innerHTML = `<i class="fa-solid fa-circle-check"></i> ${esc(s.code)} unlocked · ${s.stats.sessions} verified sessions`;
         const full = state.historyCache[s.id];
-        if (!full) { older.innerHTML = `<div style="padding:20px;text-align:center;color:var(--d-em-hi);font:12px var(--f-mono);">Loading full verified ledger…</div>`; pager.style.display = "none"; ensureHistoryLoaded(s.id); return; }
+        if (!full) { const u=document.getElementById("reportUpdated"); if(u) u.style.display="none"; older.innerHTML = `<div style="padding:20px;text-align:center;color:var(--d-em-hi);font:12px var(--f-mono);">Loading full verified ledger…</div>`; pager.style.display = "none"; ensureHistoryLoaded(s.id); return; }
         const pdfB = document.getElementById("btnDlPdf"), csvB = document.getElementById("btnDlCsv");
         const waB = document.getElementById("btnUnlockWaDeliver");
         pdfB.style.display = full.has_pdf_file ? "inline-flex" : "none";
@@ -1897,6 +1898,13 @@
         if (full.has_pdf_file) pdfB.href = window.StratexaCustomer.reportFileUrl(s.id, "pdf");
         csvB.style.display = full.has_csv_file ? "inline-flex" : "none";
         if (full.has_csv_file) csvB.href = window.StratexaCustomer.reportFileUrl(s.id, "csv");
+        const updEl = document.getElementById("reportUpdated");
+        if (updEl) {
+          const human = full.report_updated_at_human || (full.report_updated_at
+            ? new Date(full.report_updated_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) + " IST" : "");
+          updEl.textContent = human ? `Report updated ${human}` : "";
+          updEl.style.display = human ? "inline-flex" : "none";
+        }
         if (waB) waB.href = buildUnlockWaUrl(s, state.unlocked[s.id]?.ref || "");
         const q = state.ledgerSearch.trim().toLowerCase();
         const all = (full.sessions || []).slice(3).filter(x => (state.ledgerFilter !== "win" || x.pnl > 0) && (state.ledgerFilter !== "loss" || x.pnl < 0) && (!q || `${x.iso_date} ${x.date} ${x.exit_reason}`.toLowerCase().includes(q)));
@@ -2297,7 +2305,7 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261229entitled1"></script>
-    <script defer src="/compare.js?v=20261229entitled1"></script>
+    <script defer src="/space-redesign.js?v=20261229reportlatest1"></script>
+    <script defer src="/compare.js?v=20261229reportlatest1"></script>
   </body>
 </html>

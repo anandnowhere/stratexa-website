@@ -38,6 +38,12 @@ class Settings:
     report_summary_path: str = field(default_factory=lambda: os.getenv("REPORT_SUMMARY_PATH", ""))
     report_history_dir: str = field(default_factory=lambda: os.getenv("REPORT_HISTORY_DIR", ""))
     report_files_dir: str = field(default_factory=lambda: os.getenv("REPORT_FILES_DIR", ""))
+    # Daily generation dir on OVH that sync_latest_reports.py copies FROM
+    # (read-only there); entitled downloads are served only from files_dir.
+    report_source_dir: str = field(default_factory=lambda: os.getenv(
+        "REPORT_SOURCE_DIR", "/home/ubuntu/STRATEXA/Website/public/reports"))
+    report_alert_email: str = field(default_factory=lambda: os.getenv(
+        "REPORT_ALERT_EMAIL", "hello@stratexa.in"))
     smtp_host: str = field(default_factory=lambda: os.getenv("SMTP_HOST", ""))
     smtp_port: int = field(default_factory=lambda: int(os.getenv("SMTP_PORT", "587")))
     smtp_username: str = field(default_factory=lambda: os.getenv("SMTP_USERNAME", ""))
