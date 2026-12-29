@@ -23,7 +23,7 @@
     })();
   </script>
   <script defer src="/config.js"></script>
-  <script defer src="/customer-auth.js?v=20261229phonegate1"></script>
+  <script defer src="/customer-auth.js?v=20261229unlockfix1"></script>
   <script defer src="/live-ticker.js?v=20261229top1"></script>
 
   <style>
@@ -1078,24 +1078,44 @@
       intradayFetchedAt: {},
     };
 
+    // Merge an entitled full report into the public strategy record.
+    // The public payload intentionally has empty curves / current month only,
+    // so history alone is not enough: monthly + equity + drawdown + stats
+    // must replace the locked placeholders or the chart stays blurred.
+    function mergeFullReport(id, r) {
+      if (!r) return null;
+      const strat = state.byId[id], full = r.strategy || {};
+      if (strat) {
+        if (Array.isArray(full.monthly_returns)) strat.monthly_returns = full.monthly_returns;
+        if (Array.isArray(full.equity_curve)) strat.equity_curve = full.equity_curve;
+        if (Array.isArray(full.drawdown_curve)) strat.drawdown_curve = full.drawdown_curve;
+        if (full.stats) strat.stats = { ...strat.stats, ...full.stats };
+        if (Array.isArray(full.locked_months)) strat.locked_months = full.locked_months;
+      }
+      const history = r.history || r;
+      if (history) state.historyCache[id] = history;
+      return history;
+    }
+    function refreshUnlockedDetail(id) {
+      const s = state.byId[id]; if (!s) return;
+      if (state.view === "detail" && state.activeId === id) {
+        renderHero(); renderAnalytics(); renderHeatmap(s); renderLedger(); renderConfigurator();
+      }
+      renderMarketplaceGrid();
+    }
     async function loadEntitlements() {
       try {
         const data = await window.StratexaCustomer.entitlements();
         const list = data.unlocks || data.entitlements || data.strategies || [];
         list.forEach(x => { const id = typeof x === "string" ? x : (x.strategy_id || x.id); if (id) state.unlocked[id] = x; });
         await Promise.all(Object.keys(state.unlocked).map(async id => {
-          try { const r = await window.StratexaCustomer.fullReport(id);
-            const strat = state.byId[id], full = r.strategy || {};
-            if (strat) {
-              if (Array.isArray(full.monthly_returns)) strat.monthly_returns = full.monthly_returns;
-              if (Array.isArray(full.equity_curve)) strat.equity_curve = full.equity_curve;
-              if (Array.isArray(full.drawdown_curve)) strat.drawdown_curve = full.drawdown_curve;
-              if (full.stats) strat.stats = { ...strat.stats, ...full.stats };
-            }
-            if (r.history) state.historyCache[id] = r.history;
-          } catch { /* backend/private data unavailable; locked UI remains */ }
+          try { mergeFullReport(id, await window.StratexaCustomer.fullReport(id)); }
+          catch { /* backend/private data unavailable; locked UI remains */ }
         }));
-        if (state.view === "detail") { renderAnalytics(); renderLedger(); }
+        if (state.view === "detail") {
+          const s = state.byId[state.activeId];
+          renderHero(); renderAnalytics(); if (s) renderHeatmap(s); renderLedger(); renderConfigurator();
+        }
         if (state.view === "grid") renderMarketplaceGrid();
       } catch { /* signed out or backend pending */ }
     }
@@ -1416,7 +1436,7 @@
         kD.className = `kpi-val ${dt}`;
         kcD.className = `kpi kpi-${dt}`;
         kD.textContent = `−${s.stats.max_dd_pct.toFixed(1)}%`;
-        document.getElementById("kDDAmt").textContent = s.stats.max_dd != null ? fmtMoney(-s.stats.max_dd, s.currency) : "₹ detail in ₹99 unlock";
+        document.getElementById("kDDAmt").textContent = s.stats.max_dd != null ? fmtMoney(-s.stats.max_dd, s.currency) : (isUnl ? "Full drawdown detail unlocked" : "₹ detail in ₹99 unlock");
       } else {
         kD.className = "kpi-val flat"; kcD.className = "kpi kpi-cyan";
         kD.textContent = "—"; document.getElementById("kDDAmt").textContent = "Pending audit";
@@ -1703,7 +1723,7 @@
         if (s.has_csv && s.stats && s.stats.roc_pct != null) {
           const fmtD = d => { const p = String(d || "").split("-"); const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(p[1]) - 1]; return mn && p[0] ? `${mn} ${p[0]}` : ""; };
           const roc = Number(s.stats.roc_pct);
-          osEl.innerHTML = `<strong>${esc(s.code)} Overall ${s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) + " gross PnL · " : ""}${roc >= 0 ? "+" : ""}${roc.toFixed(1)}% ROC</strong><span>${fmtD(s.stats.date_from)}–${fmtD(s.stats.date_to)}</span><span>${Number(s.stats.sessions).toLocaleString("en-IN")} sessions</span><span>capital ${esc(s.capital_label)}</span><span>gross basis (0 brokerage/slippage/taxes)</span><span>max DD ${Number(s.stats.max_dd_pct).toFixed(1)}%</span><span>Exact monthly &amp; equity values in ₹99 unlock</span><small>Past performance ≠ future returns.</small>`;
+          osEl.innerHTML = `<strong>${esc(s.code)} Overall ${s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) + " gross PnL · " : ""}${roc >= 0 ? "+" : ""}${roc.toFixed(1)}% ROC</strong><span>${fmtD(s.stats.date_from)}–${fmtD(s.stats.date_to)}</span><span>${Number(s.stats.sessions).toLocaleString("en-IN")} sessions</span><span>capital ${esc(s.capital_label)}</span><span>gross basis (0 brokerage/slippage/taxes)</span><span>max DD ${Number(s.stats.max_dd_pct).toFixed(1)}%</span><span>${state.unlocked[s.id] ? "✓ Full monthly &amp; equity history unlocked" : "Exact monthly &amp; equity values in ₹99 unlock"}</span><small>Past performance ≠ future returns.</small>`;
           osEl.style.display = "flex";
         } else osEl.style.display = "none";
       }
@@ -1847,10 +1867,13 @@
     }
 
     async function ensureHistoryLoaded(id) {
-      if (state.historyCache[id]) return state.historyCache[id];
       const s = state.byId[id]; if (!s || !s.has_csv) return null;
-      try { const r = await window.StratexaCustomer.fullReport(id); const j = r.history || r;
-        state.historyCache[id] = j; if (state.view === "detail" && state.activeId === id) renderLedger(); return j;
+      // Cached ledger without merged curves (the post-checkout bug) must refetch.
+      if (state.historyCache[id] && Array.isArray(s.equity_curve) && s.equity_curve.length) return state.historyCache[id];
+      try {
+        const j = mergeFullReport(id, await window.StratexaCustomer.fullReport(id));
+        refreshUnlockedDetail(id);
+        return j;
       } catch { return null; }
     }
 
@@ -1939,8 +1962,14 @@
       try {
         await window.StratexaCustomer.verifyUnlock(id, ref, orderId, signature);
         state.unlocked[id] = { ref, verified: true };
-        ensureHistoryLoaded(id); renderHeatmap(s); renderLedger(); renderMarketplaceGrid();
-        showToast(`${s.code} unlocked · ₹99 credit applied`);
+        // Await entitlement + full-report merge BEFORE rendering, otherwise
+        // renderAnalytics redraws the blurred locked preview from public data.
+        await loadEntitlements();
+        state.unlocked[id] = state.unlocked[id] || { ref, verified: true };
+        await ensureHistoryLoaded(id);
+        if (state.view === "detail" && state.activeId === id) renderDetailAll();
+        renderMarketplaceGrid();
+        showToast(`${s.code} unlocked · full history visible · ₹99 credit applied`);
       } catch (e) {
         showToast(e && e.status === 401 ? "Sign in first — unlocks are tied to your customer account." : "Payment not verified yet. Unlock activates after backend Razorpay verification.");
         if (e && e.status === 401) goLoginForUnlock(id, "Sign in first — unlocks are tied to your customer account.");
@@ -1951,15 +1980,17 @@
       showToast(msg);
       setTimeout(() => { location.href = "/login.html?next=" + encodeURIComponent(unlockIntentUrl(id)); }, 700);
     }
-    function openUnlockedHistory(id) {
+    async function openUnlockedHistory(id) {
       const s = state.byId[id]; if (!s) return;
-      ensureHistoryLoaded(id); renderAnalytics(); renderHeatmap(s); renderLedger();
+      await ensureHistoryLoaded(id);
+      if (state.view === "detail" && state.activeId === id) renderDetailAll();
+      renderMarketplaceGrid();
       document.getElementById("history")?.scrollIntoView({ behavior: "smooth", block: "start" });
       showToast(`${s.code} history is already unlocked for your account.`);
     }
     async function startUnlock() {
       const s = state.byId[state.activeId]; if (!s) return;
-      if (state.unlocked[s.id]) { openUnlockedHistory(s.id); return; }
+      if (state.unlocked[s.id]) { await openUnlockedHistory(s.id); return; }
       let me = null;
       try { me = await window.StratexaCustomer.me(); }
       catch (e) {
@@ -2002,7 +2033,7 @@
           if (e && e.status === 503) { showToast("Razorpay checkout is being configured. No payment was taken."); return; }
           showToast("Could not start checkout. No payment was taken."); return;
         }
-        if (unlockOrder && unlockOrder.status === "already_unlocked") { state.unlocked[s.id] = { verified: true }; openUnlockedHistory(s.id); return; }
+        if (unlockOrder && unlockOrder.status === "already_unlocked") { state.unlocked[s.id] = { verified: true }; await openUnlockedHistory(s.id); return; }
         if (!unlockOrder || !unlockOrder.order_id) { showToast("Checkout is unavailable right now. No payment was taken."); return; }
       }
       const checkoutKey = (unlockOrder && unlockOrder.key_id) || RAZORPAY_CONFIG.keyId;
@@ -2138,7 +2169,8 @@
         if (params.get("intent") === "unlock" && state.byId[deepId]) {
           openStrategyDetail(deepId, false);
           window.history.replaceState({ view: "detail", id: deepId }, "", `/portal.html?strategy=${encodeURIComponent(deepId)}#history`);
-          await startUnlock();
+          if (state.unlocked[deepId]) await openUnlockedHistory(deepId);
+          else await startUnlock();
         } else if ((params.get("unlock") || params.get("unlocked")) && state.byId[deepId]) {
           openStrategyDetail(deepId, false);
           if (payId) await unlockStrategyNow(deepId, payId);
