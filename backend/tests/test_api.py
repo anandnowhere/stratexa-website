@@ -203,3 +203,177 @@ def test_google_new_account_phone_incomplete(client, settings, monkeypatch):
         cust=r.json()["customer"]
         assert cust["phone_verification_required"] is True and cust["phone_verified"] is False
         assert c.get("/customer/dashboard").json()["profile"]["phone_verification_required"] is True
+
+def test_deployed_dashboard_sections_settings_isolation(client):
+    h={"X-Admin-Key":"test-admin-key"}
+    krishna=[{"strategy_key":"krishna-decay","name":"Decay Momentum","mode":"LIVE","section":"own",
+      "broker":"Shoonya","capital_inr":500000,"portal_url":"https://krishna.stratexa.in",
+      "settings_enabled":True,
+      "settings_schema":[{"key":"lots","label":"Lots","type":"number","min":1,"max":5},
+                         {"key":"hard_exit_time","label":"Hard exit","type":"time"}],
+      "settings":{"lots":1,"hard_exit_time":"15:10"},
+      "snapshot":{"pnl_inr":2055,"as_of":"2026-12-24","metrics":{"win_rate":65.9},
+                  "positions":[{"instrument":"TEST","ltp":10}],"trades":[{"date":"2026-12-24","pnl_inr":2055}]}},
+     {"strategy_key":"krishna-s2","name":"Strategy 2 Momentum","mode":"PAPER","section":"own",
+      "portal_url":"https://krishna.stratexa.in","snapshot":{"pnl_inr":-100}}]
+    sandip=[{"strategy_key":"sandip-1000","name":"10:00 Short Straddle","mode":"LIVE","section":"subscribed",
+      "portal_url":"https://sandip.stratexa.in","snapshot":{"pnl_inr":1228.5}}]
+    for username,strategies in [("Krishna",krishna),("Sandip",sandip)]:
+        r=client.post("/admin/customers",headers=h,json={"name":username,"username":username,
+            "password":"temporary-test-password","strategies":strategies})
+        assert r.status_code==200,r.text
+    assert client.post("/auth/login",json={"identifier":"Krishna","password":"temporary-test-password"}).status_code==200
+    d=client.get("/customer/dashboard").json()
+    assert [x["strategy_key"] for x in d["sections"]["own"]]==["krishna-decay","krishna-s2"]
+    assert d["sections"]["subscribed"]==[] and d["aggregate"]["known_pnl_inr"]==1955
+    detail=client.get("/customer/strategies/krishna-decay")
+    assert detail.status_code==200 and detail.json()["metrics"]["win_rate"]==65.9
+    assert client.get("/customer/strategies/sandip-1000").status_code==404
+    assert client.post("/customer/strategies/krishna-decay/settings",
+        json={"settings":{"lots":2},"confirm":False}).status_code==400
+    assert client.post("/customer/strategies/krishna-decay/settings",
+        json={"settings":{"lots":99},"confirm":True}).status_code==422
+    assert client.post("/customer/strategies/krishna-decay/settings",
+        json={"settings":{"broker_password":"x"},"confirm":True}).status_code==422
+    ok=client.post("/customer/strategies/krishna-decay/settings",
+        json={"settings":{"lots":2,"hard_exit_time":"15:15"},"confirm":True})
+    assert ok.status_code==200 and ok.json()["status"]=="pending_portal_sync"
+    assert client.get("/customer/strategies/krishna-s2/settings").status_code==403
+    # Per-strategy square-off is portal-confirmed (portal exit is account-wide), audited, own portal only
+    r=client.post("/customer/square-off",json={"strategy_key":"krishna-decay","confirm":True})
+    assert r.status_code==409 and r.json()["portal_urls"]==["https://krishna.stratexa.in"]
+    client.post("/auth/logout")
+    assert client.post("/auth/login",json={"identifier":"Sandip","password":"temporary-test-password"}).status_code==200
+    d=client.get("/customer/dashboard").json()
+    assert [x["strategy_key"] for x in d["strategies"]]==["sandip-1000"]
+    assert client.get("/customer/strategies/krishna-decay").status_code==404
+    assert client.get("/customer/strategies/sandip-1000/settings").status_code==403
+
+def _provision(client, username, strategies):
+    r = client.post("/admin/customers", headers={"X-Admin-Key": "test-admin-key"},
+                    json={"name": username, "username": username,
+                          "password": "temporary-test-password", "strategies": strategies})
+    assert r.status_code == 200, r.text
+    return r
+def _login(client, username):
+    client.post("/auth/logout")
+    assert client.post("/auth/login", json={"identifier": username,
+                       "password": "temporary-test-password"}).status_code == 200
+
+def test_strategy_notes_isolation_and_snapshot_merge(client):
+    snap = {"notes": [{"title": "Desk note", "body": "From snapshot"}]}
+    for username in ("NoteA", "NoteB"):
+        _provision(client, username, [{"strategy_key": "shared-key", "name": "Shared",
+                                       "snapshot": snap}])
+    _login(client, "NoteA")
+    created = client.post("/customer/strategies/shared-key/notes",
+                          json={"title": "My note", "body": "Watch expiry"})
+    assert created.status_code == 201, created.text
+    note_id = created.json()["note"]["id"]
+    assert created.json()["note"]["source"] == "user"
+    notes = client.get("/customer/strategies/shared-key").json()["notes"]
+    assert {(n["title"], n["source"]) for n in notes} == {("My note", "user"), ("Desk note", "snapshot")}
+    assert client.post("/customer/strategies/shared-key/notes",
+                       json={"title": " ", "body": ""}).status_code == 422
+    assert client.post("/customer/strategies/not-assigned/notes",
+                       json={"title": "x", "body": "y"}).status_code == 404
+    _login(client, "NoteB")
+    b_notes = client.get("/customer/strategies/shared-key").json()["notes"]
+    assert [n["title"] for n in b_notes] == ["Desk note"]  # A's persisted note never leaks
+    assert client.delete(f"/customer/strategies/shared-key/notes/{note_id}").status_code == 404
+    _login(client, "NoteA")
+    assert client.delete(f"/customer/strategies/shared-key/notes/{note_id}").status_code == 200
+    assert [n["title"] for n in client.get("/customer/strategies/shared-key").json()["notes"]] == ["Desk note"]
+    assert client.delete(f"/customer/strategies/shared-key/notes/{note_id}").status_code == 404
+
+def test_statistics_from_real_daily_series_and_payoff(client):
+    pnls = [100, -50, 200, -20, 150] * 5  # 25 sessions, total 1900, 15 wins
+    daily = [{"date": f"2026-01-{d:02d}", "pnl": p} for d, p in enumerate(pnls, start=1)]
+    daily.append({"date": "2026-01-25", "pnl": 150})  # duplicate day de-dupes (last wins, same value)
+    _provision(client, "StatsUser", [{
+        "strategy_key": "stats-key", "name": "Stats", "capital_inr": 100000,
+        "description": "Daily stats strategy",
+        "snapshot": {"daily_pnl": daily, "spot": 25000,
+                     "alerts": [{"title": "Margin ok"}],
+                     "mtm_series": [{"time": "09:20", "pnl": 10}],
+                     "candles": [{"time": "09:15", "close": 25000}],
+                     "positions": [
+                         {"instrument": "NIFTY 25000 CE", "strike": 25000, "option_type": "CE",
+                          "qty": -50, "entry_price": 100, "spot_in": 24900, "spot_out": 25100},
+                         {"instrument": "NIFTY 25000 PE", "strike": 25000, "option_type": "PE",
+                          "side": "sell", "qty": 50, "entry_price": 90}]}}])
+    _login(client, "StatsUser")
+    detail = client.get("/customer/strategies/stats-key").json()
+    assert detail["description"] == "Daily stats strategy"
+    assert detail["notifications"] == detail["alerts"] == [{"title": "Margin ok"}]
+    assert detail["candles"] and detail["position_drawers"]["candles"] == detail["candles"]
+    assert "spot_in" not in json.dumps(detail) and "spot_out" not in json.dumps(detail)
+    st = detail["statistics"]
+    assert st["available"] is True and st["locked"] is False and st["sessions"] == 25
+    assert st["basis"] == "Gross, before charges"
+    assert st["period"] == {"from": "2026-01-01", "to": "2026-01-25"}
+    m = st["metrics"]
+    assert m["total_pnl"] == 1900 and m["win_rate_pct"] == 60
+    assert m["profit_factor"] == round(2250 / 350, 4)
+    assert m["best_day"] == {"date": "2026-01-03", "pnl": 200}
+    assert m["worst_day"]["pnl"] == -50 and m["max_drawdown_inr"] <= 0
+    assert m["max_drawdown_pct"] == round(-100 * abs(m["max_drawdown_inr"]) / 100000, 2)
+    assert m["roc_pct"] == 1.9 and m["max_consec_wins"] == 2 and m["max_consec_losses"] == 1
+    assert st["daily"][-1]["cumulative"] == 1900 and len(st["calendar"]) == 25
+    assert st["monthly"] == [{"ym": "2026-01", "pnl": 1900, "days": 25, "wins": 15}]
+    assert sum(b["count"] for b in st["distribution"]) == 25
+    assert len(st["rolling_sharpe"]) == 6 and st["weekday"]
+    assert st["grade"] in {"A", "B", "C", "D", "E"} and "Sharpe" in st["grade_formula"]
+    assert st["cost_lab"]["available"] is False  # no fills/costs in snapshot: not estimated
+    assert detail["intraday"]["available"] is True and detail["intraday"]["series"]
+    payoff = detail["payoff"]
+    assert payoff["available"] is True and payoff["spot"] == 25000
+    at_spot = next(p for p in payoff["points"] if p["underlying"] == 25000)
+    assert at_spot["pnl"] == 50 * (100 + 90)  # short straddle keeps both premiums at strike
+    assert {leg["side"] for leg in payoff["legs"]} == {"Short"}
+
+def test_payoff_unavailable_and_cost_lab_only_with_costs(client):
+    _provision(client, "PayoffUser", [{
+        "strategy_key": "bare-key", "name": "Bare",
+        "snapshot": {"positions": [{"instrument": "NIFTY CE", "qty": -50}],
+                     "trades": [{"date": "2026-01-05", "pnl": 500, "charges": 40, "brokerage": 20}],
+                     "gross_pnl": 500}}])
+    _login(client, "PayoffUser")
+    detail = client.get("/customer/strategies/bare-key").json()
+    assert detail["payoff"]["available"] is False and "missing" in detail["payoff"]["reason"]
+    assert detail["payoff"]["points"] == []
+    cost = detail["statistics"]["cost_lab"]
+    assert cost["available"] is True and cost["total_costs_inr"] == 60 and cost["net_pnl_inr"] == 440
+    assert detail["statistics"]["grade"] == "—"  # <20 sessions: insufficient, not graded
+
+def test_locked_statistics_no_detailed_leak_and_broker_sanitization(client):
+    _provision(client, "LockedUser", [{
+        "strategy_key": "locked-key", "name": "Locked", "broker": "Fyers", "status": "archived",
+        "snapshot": {"report_strategy_id": "strat_2", "source": "Fyers",
+                     "source_label": "Rebuilt from Fyers historical prices",
+                     "notes": ["Synced via Fyers feed"], "shared": True}}])
+    _login(client, "LockedUser")
+    dashboard = client.get("/customer/dashboard").json()
+    assert dashboard["aggregate"]["archived_count"] == 1
+    assert dashboard["aggregate"]["shared_count"] == 1
+    assert "Fyers" not in json.dumps(dashboard)
+    assert dashboard["strategies"][0]["broker"] == "Linked broker"
+    detail = client.get("/customer/strategies/locked-key").json()
+    assert "Fyers" not in json.dumps(detail)
+    assert detail["strategy"]["snapshot"]["source_label"] == "Rebuilt from historical market prices"
+    st = detail["statistics"]
+    assert st["available"] is False and st["locked"] is True and st["unlock_price_inr"] == 99
+    assert st["sessions"] == 10 and st["period"] == {"from": "2020-01", "to": "2999-01"}
+    assert st["current_month"] is None and st["monthly"] == []  # neither fixture month is current
+    assert all(v is None for v in st["metrics"].values())  # no worst day/DD/streak leak
+    assert st["daily"] == [] and st["calendar"] == [] and st["rolling_sharpe"] == []
+    assert detail["reports"][-1]["locked"] is True
+    # ₹99 entitlement (admin grant stands in for payment) unlocks report statistics.
+    h = {"X-Admin-Key": "test-admin-key"}
+    email = client.get("/auth/me").json()["email"]
+    assert client.post("/admin/entitlements", headers=h,
+                       json={"customer_email": email, "strategy_id": "strat_2"}).status_code == 200
+    unlocked = client.get("/customer/strategies/locked-key").json()["statistics"]
+    assert unlocked["available"] is True and unlocked["locked"] is False
+    assert unlocked["source"] == "entitled_report" and unlocked["sessions"] == 1
+    assert unlocked["metrics"]["total_pnl"] == 111 and unlocked["grade"] == "—"

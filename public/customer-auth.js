@@ -34,6 +34,9 @@
     logout: () => post("/auth/logout"),
     me: () => api("/auth/me"),
     dashboard: () => api("/customer/dashboard"),
+    strategyDetail: (key) => api(`/customer/strategies/${encodeURIComponent(key)}`),
+    strategySettings: (key) => api(`/customer/strategies/${encodeURIComponent(key)}/settings`),
+    updateStrategySettings: (key, settings) => post(`/customer/strategies/${encodeURIComponent(key)}/settings`, { settings, confirm: true }),
     entitlements: () => api("/customer/entitlements"),
     createUnlockOrder: (strategyId) => post("/payments/unlock-order", { strategy_id: strategyId, amount_paise: 9900 }),
     verifyUnlock: (strategyId, paymentId, orderId, signature) => post("/payments/unlock-verify", {
@@ -47,6 +50,8 @@
     phoneStart: (phone) => post("/customer/phone/start", { phone }),
     phoneStatus: () => api("/customer/phone/status"),
     squareOff: (strategyKey) => post("/customer/square-off", { strategy_key: strategyKey || null, confirm: true }),
+    addStrategyNote: (key, title, body) => post(`/customer/strategies/${encodeURIComponent(key)}/notes`, { title: title || "", body: body || "" }),
+    deleteStrategyNote: (key, noteId) => api(`/customer/strategies/${encodeURIComponent(key)}/notes/${encodeURIComponent(noteId)}`, { method: "DELETE" }),
     lead: (payload) => post("/leads", payload),
     requestPasswordReset: (email) => post("/auth/password-reset/request", { email }),
     confirmPasswordReset: (token, password) => post("/auth/password-reset/confirm", { token, password }),
