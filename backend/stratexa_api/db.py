@@ -62,6 +62,31 @@ CREATE TABLE IF NOT EXISTS intraday_mtm(
  status TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'recorded',
  updated_at TEXT NOT NULL, PRIMARY KEY(strategy_id,date,minute));
 CREATE INDEX IF NOT EXISTS idx_intraday_mtm_date ON intraday_mtm(date,strategy_id);
+CREATE TABLE IF NOT EXISTS portal_snapshots(
+ customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ strategy_key TEXT NOT NULL, as_of TEXT NOT NULL, payload_json TEXT NOT NULL,
+ updated_at TEXT NOT NULL, PRIMARY KEY(customer_id,strategy_key));
+CREATE TABLE IF NOT EXISTS portal_account_snapshots(
+ customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+ as_of TEXT NOT NULL, payload_json TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS portal_intraday(
+ customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ strategy_key TEXT NOT NULL, date TEXT NOT NULL, minute INTEGER NOT NULL,
+ mtm REAL NOT NULL, realised REAL NOT NULL DEFAULT 0, unrealised REAL NOT NULL DEFAULT 0,
+ updated_at TEXT NOT NULL, PRIMARY KEY(customer_id,strategy_key,date,minute));
+CREATE INDEX IF NOT EXISTS idx_portal_intraday_date ON portal_intraday(date,customer_id,strategy_key);
+CREATE TABLE IF NOT EXISTS portal_notifications(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ strategy_key TEXT, event_id TEXT NOT NULL, time_ist TEXT, level TEXT NOT NULL DEFAULT 'info',
+ title TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+ UNIQUE(customer_id,event_id));
+CREATE INDEX IF NOT EXISTS idx_portal_notifications_customer
+ ON portal_notifications(customer_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS portal_sync_state(
+ customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+ last_attempt_at TEXT, last_success_at TEXT, last_error TEXT,
+ status TEXT NOT NULL DEFAULT 'never');
 """
 
 class Database:

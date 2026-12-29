@@ -16,7 +16,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-M3LCVRSQTK');</script>
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
-  <script defer src="/customer-auth.js"></script>
+  <script defer src="/customer-auth.js?v=20261229integrated1"></script>
   <script defer src="/live-ticker.js?v=20261229top1"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -226,8 +226,8 @@
     .dash{display:grid;gap:16px}.dash section{border:1px solid var(--line);border-radius:14px;padding:18px}.dash h2{font-family:Outfit,sans-serif;margin:0 0 10px}.empty{color:var(--mut)}pre{white-space:pre-wrap;word-break:break-word;font-family:"JetBrains Mono",monospace;font-size:.82rem;color:var(--mut)}
   </style>
     <link rel="stylesheet" href="/space-redesign.css?v=20261229top1" />
-    <link rel="stylesheet" href="/user-dashboard.css?v=20261229g" />
-    <script defer src="/user-dashboard.js?v=20261229ist2"></script>
+    <link rel="stylesheet" href="/user-dashboard.css?v=20261229integrated1" />
+    <script defer src="/user-dashboard.js?v=20261229integrated1"></script>
   </head>
 <body>
 <header class="navbar" id="main-header">
@@ -297,12 +297,22 @@
         <button type="button" data-dtab="services">Services</button>
       </nav>
       <div class="web-actions">
-        <button type="button" class="web-icon-btn" id="alertsBtn" aria-label="Alerts" title="Alerts">🔔<span class="web-badge hidden" id="alertBadge">0</span></button>
-        <span class="web-user" id="dashUser"></span>
+        <button type="button" class="web-alerts-btn" id="alertsBtn" aria-label="Alerts" title="Alerts"><span aria-hidden="true">🔔</span> Alerts<span class="web-badge hidden" id="alertBadge">0</span></button>
         <button type="button" id="appThemeBtn" aria-label="Toggle theme">Theme</button>
         <button type="button" id="squareAll">Square Off All</button>
-        <button type="button" data-dtab="profile">Profile</button>
-        <button type="button" id="logoutBtn">Sign out</button>
+        <div class="web-user-menu">
+          <button type="button" id="userMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu">
+            <span class="web-avatar" id="dashAvatar" aria-hidden="true">S</span>
+            <span class="web-user" id="dashUser">Signed in</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div class="web-user-dropdown hidden" id="userMenu" role="menu" aria-label="Account">
+            <button type="button" role="menuitem" data-dtab="profile">Profile</button>
+            <button type="button" role="menuitem" data-dtab="reports">Reports</button>
+            <a role="menuitem" href="https://wa.me/919150087233" target="_blank" rel="noopener">Support</a>
+            <button type="button" role="menuitem" id="logoutBtn">Sign out</button>
+          </div>
+        </div>
       </div>
     </header>
     <div class="web-main">
@@ -328,7 +338,6 @@
       <section data-dpanel="deployed">
         <div class="web-tabs" role="tablist" aria-label="Strategy views">
           <button type="button" class="active" data-view="deployed">Deployed</button>
-          <button type="button" data-view="mine">My Strategies</button>
           <button type="button" data-view="marketplace">Marketplace</button>
           <button type="button" data-view="backtests">Backtests</button>
         </div>
@@ -346,7 +355,7 @@
       <section data-dpanel="buy" class="hidden">
         <div class="web-pagehead"><div><h1>Create / Custom</h1><p>Automate your own strategy, or start from a proven Stratexa template.</p></div></div>
         <div class="web-cards">
-          <div class="web-card"><span class="web-tag own">My Own Strategy</span><h3>Automate my strategy</h3><p>Bring your own rules. Book a consultation, get a fixed quote, paper-test, then deploy with full code ownership and an NDA.</p><div class="sx-actions"><a class="sx-btn primary2" href="/index.html#consultation">Book consultation</a></div></div>
+          <div class="web-card"><span class="web-tag own">Own Coded</span><h3>Automate my strategy</h3><p>Bring your own rules. Book a consultation, get a fixed quote, paper-test, then deploy with full code ownership and an NDA.</p><div class="sx-actions"><a class="sx-btn primary2" href="/index.html#consultation">Book consultation</a></div></div>
           <div class="web-card"><span class="web-tag prebuilt">Pre-Built</span><h3>Pre-built templates</h3><p>One-time setup templates, deployed on your broker with Pro Care VPS, static IP and maintenance included.</p><div class="sx-actions"><a class="sx-btn primary2" href="/strategies.html">View pre-built</a></div></div>
           <div class="web-card"><span class="web-tag subscribed">Subscribed</span><h3>Live Marketplace</h3><p>Monthly-license strategies with live P&amp;L, current-month results free and full history unlock for ₹99.</p><div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Browse marketplace</a></div></div>
         </div>
@@ -354,8 +363,7 @@
       </section>
       <section data-dpanel="reports" class="hidden" id="reportsSection">
         <div class="web-pagehead"><div><h1>Reports &amp; Payments</h1><p>Payments and unlocked history tied to this account.</p></div></div>
-        <div class="web-panel"><h2>Payments</h2><div id="payments" class="empty" style="margin-top:12px">Loading…</div>
-        <h3 style="margin-top:24px">Unlocked reports</h3><div id="unlocks" class="empty">Loading…</div></div>
+        <div id="reportsFull"><p class="empty">Loading reports…</p></div>
       </section>
       <section data-dpanel="services" class="hidden">
         <div class="web-pagehead"><div><h1>Services</h1><p>Onboarding, Pro Care and support — one clear price, no surprises.</p></div></div>
@@ -369,22 +377,58 @@
       </section>
       <section data-dpanel="profile" class="hidden" id="profileSection">
         <div class="web-pagehead"><div><h1>Profile &amp; Security</h1><p>Your account, phone verification and dashboard tour.</p></div></div>
-        <div class="web-panel"><div id="profile" class="empty">Loading…</div>
-        <p class="empty">Use a unique password. Contact hello@stratexa.in to rotate credentials or update strategy assignment.</p>
-        <div class="sx-actions">
-          <button class="sx-btn" type="button" id="replayOnboarding">Replay welcome choices</button>
-          <button class="sx-btn" type="button" data-tour>Show me around</button>
-        </div></div>
+        <div id="profileFull"><p class="empty">Loading profile…</p></div>
       </section>
     </div>
     <section id="detailSection" class="hidden"></section>
     </div>
-    <footer class="web-footer">
-      <b>STRATEXA.IN</b><span>Automate. Execute. Elevate.</span>
-      <nav><a href="/portal.html">Strategies</a><a href="/pricing.html">Pricing</a><a href="/faq.html">FAQ</a>
-      <a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/refund.html">Refund</a>
-      <a href="mailto:hello@stratexa.in">hello@stratexa.in</a></nav>
-      <button class="sx-btn" type="button" data-tour>▶ Demo tour</button>
+    <footer class="footer">
+      <div class="container footer-content">
+        <div class="footer-brand">
+          <div class="footer-logo">
+            <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="footer-logo-svg">
+              <path d="M25 75L75 25M75 25H45M75 25V55" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M25 45V75H55" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="footer-logo-text"><span class="footer-brand-name">STRATEXA.IN</span><span class="footer-brand-tagline">AUTOMATE. EXECUTE. ELEVATE.</span></span>
+          </div>
+          <p class="footer-description">We build secure, low-latency, automated execution software for retail and institutional traders globally. Transform your trading rules into standard Python-driven machines.</p>
+        </div>
+        <div class="footer-links">
+          <h4>Navigation</h4>
+          <a href="/#services">Solutions</a>
+          <a href="/#process">Our Process</a>
+          <a href="/strategies.html">Strategies</a>
+          <a href="/pricing.html">Pricing</a>
+          <a href="/faq.html">FAQ</a>
+          <a href="/about.html">About Us</a>
+          <a href="/blogs.html">Insights</a>
+          <a href="/login.html">Customer Login</a>
+        </div>
+        <div class="footer-links">
+          <h4>Legal &amp; Support</h4>
+          <a href="/privacy.html">Privacy Policy</a>
+          <a href="/terms.html">Terms &amp; Conditions</a>
+          <a href="/refund.html">Refund Policy</a>
+          <a href="/cookie.html">Cookie Policy</a>
+          <a href="https://razorpay.me/@stratexa" target="_blank" rel="noopener noreferrer" style="color: #10b981; font-weight: 500;">⚡ Quick Pay (Razorpay)</a>
+        </div>
+        <div class="footer-disclaimer">
+          <h4>Disclaimer</h4>
+          <p>STRATEXA is a technology and software development company. We do not provide financial advice, trading signals, recommendation packages, or management services. All automated trading strategies coded are built strictly based on customer specifications. Backtested performance results are historical and do not guarantee future profitability. Algorithmic trading carries significant financial risk.</p>
+          <div class="sx-actions"><button class="sx-btn" type="button" data-tour>▶ Demo tour</button></div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <div class="container footer-bottom-container">
+          <p>&copy; 2026 STRATEXA. All rights reserved. Registered address: Chennai, TN, India (Remote-First Engineering Team).</p>
+          <div class="social-links">
+            <a href="https://github.com" target="_blank" rel="noopener" aria-label="GitHub">GitHub</a>
+            <a href="mailto:hello@stratexa.in" aria-label="Email">Email</a>
+            <a href="tel:+919150087233" aria-label="Phone">Phone</a>
+          </div>
+        </div>
+      </div>
     </footer>
     <a class="web-support" href="https://wa.me/919150087233" target="_blank" rel="noopener">Support chat</a>
    </div>
@@ -469,6 +513,6 @@
     try{await loadDashboard()}catch{}});
 })();
 </script>
-    <script defer src="/space-redesign.js?v=20261229ist1"></script>
+    <script defer src="/space-redesign.js?v=20261229integrated1"></script>
   </body>
 </html>

@@ -46,6 +46,14 @@ class Settings:
     smtp_use_tls: bool = field(default_factory=lambda: _bool("SMTP_USE_TLS", True))
     leads_email: str = field(default_factory=lambda: os.getenv("LEADS_EMAIL", "hello@stratexa.in"))
     customer_portal_tokens: str = field(default_factory=lambda: os.getenv("CUSTOMER_PORTAL_TOKENS", ""))
+    # Central portal sync: PORTAL_SYNC_TARGETS=Krishna=https://...,Sandip=https://...
+    # with per-customer tokens in PORTAL_SYNC_TOKEN_<USERNAME> (env file only).
+    portal_sync_enabled: bool = field(default_factory=lambda: _bool("PORTAL_SYNC_ENABLED", True))
+    portal_sync_targets: str = field(default_factory=lambda: os.getenv("PORTAL_SYNC_TARGETS", ""))
+    portal_sync_market_interval_seconds: int = field(default_factory=lambda: int(
+        os.getenv("PORTAL_SYNC_MARKET_INTERVAL_SECONDS", "20")))
+    portal_sync_off_interval_seconds: int = field(default_factory=lambda: int(
+        os.getenv("PORTAL_SYNC_OFF_INTERVAL_SECONDS", "300")))
     public_site_url: str = field(default_factory=lambda: os.getenv("PUBLIC_SITE_URL", "https://www.stratexa.in").rstrip("/"))
 
     @property

@@ -7,12 +7,160 @@
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const num = v => (v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Number(v));
-  const inr = v => { const n = num(v); return n === null ? "—" : (n < 0 ? "−₹" : "₹") + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 }); };
+  const inr = v => { const n = num(v); return n === null ? "—" : (n < 0 ? "−₹" : "₹") + Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   const signed = v => { const n = num(v); return n === null ? "—" : (n > 0 ? "+" : "") + inr(n); };
   const pct = v => { const n = num(v); return n === null ? "—" : (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2) + "%"; };
   const plainPct = v => { const n = num(v); return n === null ? "—" : n.toFixed(2) + "%"; };
   const pnlCls = v => { const n = num(v); return n === null ? "" : n >= 0 ? "pos" : "neg"; };
   const snapOf = x => (x && x.snapshot) || {};
+
+  /* ===== Normalization layer (enriched backend contract, defensive) =====
+     Consumed fields (first present wins; all optional, honest fallback):
+     dashboard: strategies[], aggregate{}, profile{}, payments[], unlocks[]/reports[]/backtests[]
+     aggregate: capital_inr|capital|deployed_capital_inr, capital_source, capital_as_of,
+       margin_available_inr|available_margin_inr, margin_used_inr|used_margin_inr,
+       position_value_inr, open_positions, closed_positions|closed_count,
+       known_pnl_inr|today_pnl_inr|pnl_inr, live_pnl_inr|today_live_pnl_inr,
+       paper_pnl_inr|today_paper_pnl_inr, realised_pnl_inr|realized_pnl_inr,
+       unrealised_pnl_inr|unrealized_pnl_inr|mtm_inr, win_count|wins, loss_count|losses,
+       as_of|synced_at|last_sync_at, sync_status|sync_state, execution_mode, greeks{}
+     strategy: strategy_key|key|id, name|title, section|type|category
+       (subscribed|prebuilt|pre-built|own|own_coded|own-coded|custom),
+       mode|execution_mode (LIVE|PAPER), status, capital_inr|capital, capital_source,
+       capital_as_of, pnl_inr|today_pnl_inr|session_pnl_inr, pnl_label,
+       realised/unrealised variants as above, margin_available/used variants,
+       position_value_inr, settings_enabled|settings_available, description,
+       snapshot{sid, open_positions(count), positions[], closed_positions[],
+       orders[], alerts[], multiplier, run_counter|counter|cycle, deployed_at,
+       as_of, sync_status, capital_source, ...}
+     detail: strategy{}, positions|open_positions|open_legs[],
+       closed_positions|closed_legs|closed_trades[], orders|order_book[],
+       statistics{}, payoff{available,points[],legs[],spot,reason},
+       intraday{series|mtm_series|pnl_series[],sessions[],source_label,reason},
+       notifications|alerts|notification_log[], backtests|reports[]
+         [{title,name,status,detail,download_url|file_url|report_url|url,strategy_id,kind,created_at}],
+       trades|history[], notes[], description, settings|current_settings{}, schema[],
+       greeks{}, message
+     profile: name, username, email, email_is_placeholder|email_placeholder,
+       phone, phone_verified|phone_verification_status, member_since|created_at|joined_at,
+       plan|plan_name, services[], capital_inr, pnl_inr|total_pnl_inr
+     payments[]: strategy_id|title, status, amount_paise|amount_inr|amount,
+       created_at, invoice_url|receipt_url|download_url
+     Internal broker identity is never rendered, even if present in payloads. */
+  const pick = (o, names) => { if (!o) return undefined; for (const n of names) if (o[n] !== undefined && o[n] !== null && o[n] !== "") return o[n]; return undefined; };
+  const pickNum = (o, names) => num(pick(o, names));
+  const asArr = v => Array.isArray(v) ? v : [];
+  function sectionOf(x) {
+    const raw = String(pick(x, ["section", "type", "category", "strategy_type"]) || pick(snapOf(x), ["section", "type", "category"]) || "subscribed").toLowerCase().replace(/[\s_]+/g, "-");
+    if (["prebuilt", "pre-built", "template", "pre-built-template"].includes(raw)) return "prebuilt";
+    if (["own", "own-coded", "owncode", "custom", "my-own-strategy", "my-own", "coded"].includes(raw)) return "own";
+    return "subscribed";
+  }
+  function modeOf(x) {
+    const raw = String(pick(x, ["mode", "execution_mode", "trade_mode"]) || pick(snapOf(x), ["mode", "execution_mode"]) || "").toUpperCase();
+    return raw.includes("LIVE") ? "LIVE" : "PAPER";
+  }
+  /* Contract (backend/docs/CUSTOMER_DASHBOARD_API.md): capital is an
+     account-level object {capital_inr, capital_source, margin_available_inr,
+     margin_used_inr, peak_margin_inr, scope:"account_shared", as_of,
+     available, error} repeated on each strategy — NEVER sum it per strategy.
+     today is {date,pnl_inr,realised_inr,unrealised_inr,wins,losses,
+     closed_count,open_count}. sections are subscribed|prebuilt|own. */
+  const capitalObjOf = x => {
+    const c = (x && typeof x.capital === "object" && x.capital) || (snapOf(x).capital) || {};
+    return typeof c === "object" && c ? c : {};
+  };
+  const todayOf = x => (x && x.today) || snapOf(x).today || {};
+  const capitalOf = x => pickNum(capitalObjOf(x), ["capital_inr"]) ?? pickNum(x, ["capital_inr", "deployed_capital_inr"]) ?? pickNum(snapOf(x), ["capital_inr"]);
+  const pnlOf = x => pickNum(x, ["pnl_inr", "today_pnl_inr", "session_pnl_inr"]) ?? pickNum(todayOf(x), ["pnl_inr"]) ?? pickNum(snapOf(x), ["pnl_inr"]);
+  const realisedOf = x => pickNum(x, ["realised_inr", "realised_pnl_inr", "realized_inr"]) ?? pickNum(todayOf(x), ["realised_inr"]) ?? pickNum(snapOf(x), ["realised_inr"]);
+  const unrealisedOf = x => pickNum(x, ["unrealised_inr", "unrealised_pnl_inr", "unrealized_inr"]) ?? pickNum(todayOf(x), ["unrealised_inr"]) ?? pickNum(snapOf(x), ["unrealised_inr"]);
+  const marginAvailOf = x => pickNum(capitalObjOf(x), ["margin_available_inr"]) ?? pickNum(x, ["margin_available_inr", "available_margin_inr"]) ?? pickNum(snapOf(x), ["margin_available_inr"]);
+  const marginUsedOf = x => pickNum(capitalObjOf(x), ["margin_used_inr"]) ?? pickNum(x, ["margin_used_inr", "used_margin_inr"]) ?? pickNum(snapOf(x), ["margin_used_inr"]);
+  const peakMarginOf = x => pickNum(capitalObjOf(x), ["peak_margin_inr"]) ?? pickNum(x, ["peak_margin_inr"]);
+  const posValueOf = x => pickNum(x, ["position_value_inr"]) ?? pickNum(snapOf(x), ["position_value_inr"]);
+  const capitalSourceRaw = x => pick(capitalObjOf(x), ["capital_source"]) || pick(x, ["capital_source"]) || pick(snapOf(x), ["capital_source"]);
+  const capitalSourceLabel = raw => ({
+    broker_cash_balance: "Broker cash balance",
+    configured: "Configured capital",
+  }[raw] || raw || null);
+  const capitalSourceOf = x => capitalSourceLabel(capitalSourceRaw(x));
+  const capitalAsOfOf = x => pick(capitalObjOf(x), ["as_of"]) || pick(x, ["capital_as_of"]) || pick(snapOf(x), ["capital_as_of"]);
+  const capitalErrorOf = x => pick(capitalObjOf(x), ["error"]) || null;
+  const humanStatus = raw => {
+    const t = String(raw || "").trim();
+    if (!t) return "Deployed";
+    const map = { IN_POSITION: "In position", CLOSED_TODAY: "Closed today",
+      ENTRY_REJECTED: "Entry rejected", WAITING_ENTRY: "Waiting for entry",
+      deployed: "Deployed", synced: "Synced", snapshot: "Last synced snapshot",
+      sync_pending: "Sync pending", pending_portal_sync: "Pending sync",
+      unavailable: "Unavailable", ok: "Synced", never: "Sync pending" };
+    if (map[t]) return map[t];
+    if (/^[A-Za-z_]+$/.test(t) && t.includes("_")) return t.toLowerCase().replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+    return t;
+  };
+  const syncStatusOf = x => {
+    const raw = pick(x, ["data_status", "sync_status", "sync_state"]) ||
+      (x && x.sync && x.sync.status) || pick(snapOf(x), ["data_status", "sync_status"]);
+    return raw ? humanStatus(raw) : null;
+  };
+  const asOfOf = x => pick(x, ["as_of_ist", "as_of", "snapshot_at", "synced_at"]) || pick(snapOf(x), ["as_of"]);
+  function normStrategy(x) {
+    if (!x || x._norm) return x;
+    return { ...x, _norm: true,
+      strategy_key: pick(x, ["strategy_key", "key", "id", "sid"]) || pick(snapOf(x), ["sid"]) || "",
+      name: pick(x, ["name", "title", "strategy_name"]) || "Strategy",
+      section: sectionOf(x), mode: modeOf(x),
+      status: humanStatus(pick(x, ["status_label", "status", "state"])),
+      capital_inr: capitalOf(x), pnl_inr: pnlOf(x),
+      today: todayOf(x),
+      open_positions: num(x.open_positions) ?? num(todayOf(x).open_count) ?? num(snapOf(x).open_positions) ?? asArr(snapOf(x).positions).length,
+      closed_positions_count: num(x.closed_positions_count) ?? num(todayOf(x).closed_count) ?? num(snapOf(x).closed_positions_count),
+      deploy_date: pick(x, ["deploy_date"]) || pick(snapOf(x), ["deploy_date"]),
+      settings_enabled: !!(x.settings_enabled ?? x.settings_available ?? snapOf(x).settings_enabled),
+      description: pick(x, ["description", "summary"]) || pick(snapOf(x), ["description"]) };
+  }
+  function reportDownloadUrl(strategyKey, fileId) {
+    if (window.StratexaCustomer && window.StratexaCustomer.reportDownloadUrl)
+      return window.StratexaCustomer.reportDownloadUrl(strategyKey, fileId);
+    const base = (window.StratexaCustomer && window.StratexaCustomer.apiBase) || "https://api.stratexa.in";
+    return `${base}/customer/reports/download?strategy_key=${encodeURIComponent(strategyKey)}&file_id=${encodeURIComponent(fileId)}`;
+  }
+  const fileSize = b => { const n = num(b); if (n === null) return ""; return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; };
+  function fileBtns(item) {
+    const key = pick(item, ["strategy_key", "strategy_id"]);
+    const files = asArr(item && item.files).filter(f => f && f.file_id);
+    if (!key || !files.length) return "";
+    return files.map(f => `<button class="sx-btn" type="button" data-download="${esc(reportDownloadUrl(key, f.file_id))}" title="${esc(f.name || "Report file")}">${esc(String(f.kind || "file").toUpperCase())}${f.size_bytes ? " · " + esc(fileSize(f.size_bytes)) : ""}</button>`).join(" ");
+  }
+  function downloadBtn(item, label) {
+    const files = fileBtns(item);
+    if (files) return files;
+    const url = pick(item, ["download_url", "file_url", "report_url", "invoice_url", "receipt_url", "url"]);
+    const sid = pick(item, ["strategy_id", "report_strategy_id"]);
+    const kind = pick(item, ["kind", "file_kind", "format"]) || "report";
+    if (url) return `<button class="sx-btn" type="button" data-download="${esc(url)}">${esc(label || "Download")}</button>`;
+    if (sid && window.StratexaCustomer && window.StratexaCustomer.reportFileUrl && item && item.entitled)
+      return `<button class="sx-btn" type="button" data-download="${esc(window.StratexaCustomer.reportFileUrl(sid, kind))}">${esc(label || "Download report")}</button>`;
+    return "";
+  }
+  function backtestSummaryText(r) {
+    const sm = (r && r.summary) || {};
+    const bits = [];
+    if (sm.from_date && sm.to_date) bits.push(`${fmtDateIST(sm.from_date)} – ${fmtDateIST(sm.to_date)}`);
+    if (sm.total_trades != null) bits.push(`${sm.total_trades} trades`);
+    if (sm.win_rate_pct != null) bits.push(`win rate ${Number(sm.win_rate_pct).toFixed(1)}%`);
+    if (sm.net_pnl_inr != null) bits.push(`net ${signed(sm.net_pnl_inr)}`);
+    if (sm.max_drawdown_inr != null) bits.push(`max DD ${inr(Math.abs(sm.max_drawdown_inr))}`);
+    if (sm.profit_factor != null) bits.push(`PF ${Number(sm.profit_factor).toFixed(2)}`);
+    return bits.join(" · ");
+  }
+  async function doDownload(url, btn) {
+    const old = btn.textContent; btn.disabled = true; btn.textContent = "Downloading…";
+    try { await window.StratexaCustomer.downloadAuthenticated(url); }
+    catch (e) { showDisabledNote(e.message || "Download unavailable — sign in again or contact support."); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  }
 
   /* --- IST timestamp formatting: never render raw ISO/+05:30 to customers --- */
   const IST_TZ = "Asia/Kolkata";
@@ -47,33 +195,50 @@
   }
   function sessionInfo(asOf) {
     const d = parseTs(asOf);
-    if (!d) return { head: "Today / last session", kpi: "P&L · TODAY / LAST SESSION", asOf: "portal sync pending" };
+    if (!d) return { head: "Today / last session", kpi: "P&L · TODAY / LAST SESSION", asOf: "sync pending" };
     const today = istDateKey(d) === istDateKey();
     return today
       ? { head: `Today · ${fmtDateIST(d)}`, kpi: "P&L · TODAY", asOf: fmtIST(d) }
       : { head: `Last session · ${fmtDateIST(d)}`, kpi: `P&L · LAST SESSION · ${fmtDateIST(d).toUpperCase()}`, asOf: fmtIST(d) };
   }
-  const sectionLabel = { subscribed: "Subscribed", prebuilt: "Pre-Built", own: "My Own Strategy" };
+  const sectionLabel = { subscribed: "Subscribed", prebuilt: "Pre-Built", own: "Own Coded" };
+  const sectionOrder = ["subscribed", "prebuilt", "own"];
 
-  let me = null, dashData = null, dashView = "deployed", stateFilter = "all";
+  let me = null, dashData = null, dashView = "deployed";
+  const sectionOn = { subscribed: true, prebuilt: true, own: true };
   let detailData = null, detailKey = null, detailTab = "positions";
 
-  function strategies() { return (dashData && dashData.strategies) || []; }
-  function alertCount() {
-    return strategies().reduce((a, x) => a + (((snapOf(x).alerts) || []).length), 0);
+  function strategies() {
+    const d = dashData || {};
+    let list = asArr(d.strategies);
+    if (!list.length && d.sections) {
+      list = sectionOrder.flatMap(k => asArr(d.sections[k]).map(x => ({ ...x, section: x.section || k })));
+    } else if (d.sections) {
+      const byKey = {};
+      sectionOrder.forEach(k => asArr(d.sections[k]).forEach(x => { byKey[x.strategy_key] = k; }));
+      list = list.map(x => ({ ...x, section: byKey[x.strategy_key] || x.section }));
+    }
+    const seen = new Set();
+    return list.filter(x => { const k = x.strategy_key || x.name; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(normStrategy);
   }
+  function notificationsList() {
+    const d = dashData || {};
+    let rows = asArr(d.notifications).length ? asArr(d.notifications) : asArr(d.alerts);
+    if (!rows.length) rows = strategies().flatMap(x => asArr(snapOf(x).notifications || snapOf(x).alerts)
+      .map(a => ({ ...a, strategy_key: a.strategy_key || x.strategy_key })));
+    const names = Object.fromEntries(strategies().map(x => [x.strategy_key, x.name]));
+    return rows.map(a => ({ ...a,
+      strategy: a.strategy || names[a.strategy_key] || "Account",
+      time: a.time_ist || a.time || a.timestamp || a.created_at,
+      title: a.title || a.event || a.type || "Alert" }));
+  }
+  function alertCount() { return notificationsList().length; }
   const NO_SETTINGS = "No editable settings for this strategy";
-  const NO_PORTAL = "Portal not linked yet";
   function settingsBtn(x) {
     return x.settings_enabled
       ? `<button class="sx-btn" type="button" data-settings="${esc(x.strategy_key)}" title="Strategy settings">Settings</button>`
       : `<button class="sx-btn is-disabled" type="button" aria-disabled="true" title="${NO_SETTINGS}" data-disabled-reason="${NO_SETTINGS}">Settings</button>`;
-  }
-  function portalBtn(x, label) {
-    label = label || "Portal";
-    return x.portal_url
-      ? `<a class="sx-btn" href="${esc(x.portal_url)}" target="_blank" rel="noopener" title="Open customer portal">${label}</a>`
-      : `<button class="sx-btn is-disabled" type="button" aria-disabled="true" title="${NO_PORTAL}" data-disabled-reason="${NO_PORTAL}">${label}</button>`;
   }
   function showDisabledNote(reason) {
     let note = $("disabledNote");
@@ -99,9 +264,6 @@
     }
     return unread;
   }
-  function isArchived(x) { return /archiv|closed|inactive|stopped/i.test(x.status || "") || snapOf(x).archived === true; }
-  function isShared(x) { const s = snapOf(x); return s.shared === true || /shared/i.test(x.status || ""); }
-  function isDeployed(x) { return !isArchived(x); }
 
   async function load() {
     me = await window.StratexaCustomer.me();
@@ -114,144 +276,227 @@
     $("phoneVerify").classList.toggle("hidden", !needsPhone);
     $("dashGrid").classList.toggle("hidden", needsPhone);
     if (needsPhone && me.phone) $("verifyPhone").value = me.phone;
-    $("dashUser").textContent = me.username || me.email || "Signed in";
     dashData = await window.StratexaCustomer.dashboard().catch(() => ({}));
+    await enrichDashData();
+    const prof0 = (dashData && dashData.profile) || {};
+    const displayName = me.name || prof0.name || me.username || me.email || "Signed in";
+    $("dashUser").textContent = displayName;
+    const av = $("dashAvatar");
+    if (av) av.textContent = displayName.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "S";
     renderDashboard();
     renderReportsProfile();
     maybeOnboarding();
+    startLiveRefresh();
     return me;
   }
+  async function enrichDashData() {
+    const C = window.StratexaCustomer;
+    const [prof, reps, notifs] = await Promise.all([
+      C.profile ? C.profile().catch(() => null) : null,
+      C.reports ? C.reports().catch(() => null) : null,
+      C.notifications ? C.notifications().catch(() => null) : null,
+    ]);
+    if (prof && prof.profile) dashData.profile = { ...(dashData.profile || {}), ...prof.profile };
+    if (prof && prof.account) dashData.account = prof.account;
+    if (reps) {
+      dashData.reportEntries = asArr(reps.backtests).length ? asArr(reps.backtests) : asArr(reps.reports);
+      if (asArr(reps.payments).length) dashData.payments = reps.payments;
+      dashData.unlocks = asArr(reps.unlocks).length ? reps.unlocks : dashData.unlocks;
+    }
+    if (notifs && asArr(notifs.notifications).length) dashData.notifications = notifs.notifications;
+  }
+  let liveRefreshTimer = null;
+  function startLiveRefresh() {
+    if (liveRefreshTimer) return;
+    liveRefreshTimer = setInterval(async () => {
+      if (document.hidden) return;
+      const modal = document.querySelector("dialog[open]");
+      if (modal) return;
+      try {
+        const fresh = await window.StratexaCustomer.dashboard();
+        const keepReports = dashData && dashData.reportEntries;
+        dashData = fresh;
+        if (keepReports) dashData.reportEntries = keepReports;
+        renderDashboard();
+        if (detailKey && !$("detailSection").classList.contains("hidden")) {
+          detailData = await window.StratexaCustomer.strategyDetail(detailKey);
+          renderDetail();
+        }
+      } catch { /* keep last synced view; sync status shows freshness */ }
+    }, 25000);
+  }
+
+  function aggNorm() {
+    const d = dashData || {}, agg = d.summary || d.aggregate || {}, list = strategies();
+    const sum = (fn, filt) => { const v = list.filter(filt || (() => true)).map(fn).filter(v => v !== null && v !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+    const sharedCapital = list.length ? capitalOf(list[0]) : null;
+    const syncObj = agg.sync || d.sync || {};
+    const secSummary = agg.sections || {};
+    return {
+      raw: agg, list, account: d.account || {},
+      strategy_count: pickNum(agg, ["strategy_count"]) ?? list.length,
+      live_count: pickNum(agg, ["live_count"]) ?? list.filter(x => x.mode === "LIVE").length,
+      paper_count: pickNum(agg, ["paper_count"]) ?? list.filter(x => x.mode !== "LIVE").length,
+      bySection: Object.fromEntries(sectionOrder.map(k => [k,
+        (secSummary[k] && num(secSummary[k].count)) ?? list.filter(x => x.section === k).length])),
+      sectionPnl: Object.fromEntries(sectionOrder.map(k => [k,
+        (secSummary[k] && num(secSummary[k].pnl_inr)) ?? sum(x => x.pnl_inr, x => x.section === k)])),
+      /* Account capital is shared — take the summary value, never a per-strategy sum. */
+      capital: pickNum(agg, ["capital_inr"]) ?? sharedCapital,
+      capital_source: capitalSourceLabel(pick(agg, ["capital_source"]) || (list[0] && capitalSourceRaw(list[0]))),
+      capital_as_of: pick(agg, ["capital_as_of"]) || (list[0] && capitalAsOfOf(list[0])),
+      account_available: agg.account_available,
+      account_error: agg.account_error || (d.account && d.account.error) || null,
+      margin_avail: pickNum(agg, ["margin_available_inr"]) ?? (list[0] ? marginAvailOf(list[0]) : null),
+      margin_used: pickNum(agg, ["margin_used_inr"]) ?? (list[0] ? marginUsedOf(list[0]) : null),
+      peak_margin: pickNum(agg, ["peak_margin_inr"]) ?? (list[0] ? peakMarginOf(list[0]) : null),
+      position_value: pickNum(agg, ["position_value_inr"]) ?? sum(x => posValueOf(x)),
+      open_positions: pickNum(agg, ["open_positions"]) ?? sum(x => num(x.open_positions)),
+      closed_positions: pickNum(agg, ["closed_positions"]) ?? sum(x => num(x.closed_positions_count)),
+      pnl: pickNum(agg, ["today_pnl_inr", "known_pnl_inr", "pnl_inr"]) ?? sum(x => x.pnl_inr),
+      pnl_pct: pickNum(agg, ["pnl_pct"]),
+      live_pnl: pickNum(agg, ["live_pnl_inr"]) ?? sum(x => x.pnl_inr, x => x.mode === "LIVE"),
+      paper_pnl: pickNum(agg, ["paper_pnl_inr"]) ?? sum(x => x.pnl_inr, x => x.mode !== "LIVE"),
+      realised: pickNum(agg, ["realised_inr"]) ?? sum(x => realisedOf(x)),
+      unrealised: pickNum(agg, ["unrealised_inr"]) ?? sum(x => unrealisedOf(x)),
+      wins: pickNum(agg, ["wins_today", "wins"]) ?? sum(x => num(todayOf(x).wins)),
+      losses: pickNum(agg, ["losses_today", "losses"]) ?? sum(x => num(todayOf(x).losses)),
+      broker_realised: pickNum(agg, ["broker_realised_today_inr"]),
+      broker_unrealised: pickNum(agg, ["broker_unrealised_inr"]),
+      brokerage: pickNum(agg, ["brokerage_today_inr"]),
+      as_of: pick(agg, ["as_of_ist", "as_of"]),
+      session_date: pick(agg, ["session_date"]),
+      is_today: agg.is_today,
+      sync_status: syncObj.status ? humanStatus(syncObj.status) : null,
+      sync_last_success: syncObj.last_success_at || null,
+      execution_mode: pick(agg, ["execution_mode"]),
+      greeks: agg.greeks || null, greeks_reason: agg.greeks_reason || null,
+      pnl_note: agg.pnl_note || ""
+    };
+  }
+  const dashOr = (v, fmt) => v === null || v === undefined ? "—" : fmt(v);
 
   function renderDashboard() {
-    const d = dashData || {}, agg = d.aggregate || {}, list = strategies();
-    const sess = sessionInfo(agg.as_of);
+    const a = aggNorm(), list = a.list;
+    const sess = sessionInfo(a.as_of);
+    if (a.pnl_pct === null && a.pnl !== null && a.capital) a.pnl_pct = 100 * a.pnl / a.capital;
+    const syncTxt = a.sync_status ? String(a.sync_status) : (a.as_of ? "Synced" : "Sync pending");
     $("todayHead").innerHTML = `<div class="web-pagehead"><div><h1>Dashboard</h1>
       <p>Your deployed strategies, account summary and reports.</p></div>
-      <div class="web-session"><b>${esc(sess.head)}</b><br>${esc(agg.execution_mode || "—")} · as of ${esc(sess.asOf)} · snapshot until streaming sync is linked</div></div>`;
+      <div class="web-session"><b>${esc(sess.head)}</b><br>${a.execution_mode ? esc(a.execution_mode) + " · " : ""}as of ${esc(sess.asOf)} · ${esc(syncTxt)}</div></div>`;
     $("kpiRow").innerHTML = `
-      <div class="web-kpi"><small>Deployed capital</small><b>${agg.capital_inr ? inr(agg.capital_inr) : "—"}</b>
-        <span>${agg.strategy_count ?? list.length} strategies · ${agg.live_count ?? 0} live · ${agg.paper_count ?? 0} paper</span></div>
+      <div class="web-kpi"><small>Account capital (shared)</small><b>${dashOr(a.capital, inr)}</b>
+        <span>${a.strategy_count} strategies · ${a.live_count} live · ${a.paper_count} paper</span>
+        <span class="web-kpi-sub">${esc(a.capital_source || "Account capital")}${a.capital_as_of ? " · " + esc(fmtIST(a.capital_as_of)) : ""}</span></div>
       <div class="web-kpi"><small>${esc(sess.kpi)}</small>
-        <b class="${pnlCls(agg.known_pnl_inr)}">${agg.known_pnl_inr == null ? "Portal P&amp;L" : signed(agg.known_pnl_inr)}</b>
-        <span class="${pnlCls(agg.pnl_pct)}">${pct(agg.pnl_pct)}</span>
-        <span> · position value ${agg.position_value_inr == null ? "—" : inr(agg.position_value_inr)} · before charges</span></div>
-      <div class="web-kpi"><small>Open positions</small><b>${agg.open_positions ?? "—"}</b>
-        <span>${esc(agg.execution_mode || "—")} execution · as of ${esc(sess.asOf)}</span></div>`;
+        <b class="${pnlCls(a.pnl)}">${a.pnl === null ? "Sync pending" : signed(a.pnl)}</b>
+        <span class="${pnlCls(a.pnl_pct)}">${pct(a.pnl_pct)}</span><span> · before charges</span>
+        <span class="web-kpi-sub">Live <b class="${pnlCls(a.live_pnl)}">${dashOr(a.live_pnl, signed)}</b> · Paper <b class="${pnlCls(a.paper_pnl)}">${dashOr(a.paper_pnl, signed)}</b></span></div>
+      <div class="web-kpi"><small>Margin available</small>
+        <b>${dashOr(a.margin_avail, inr)}</b>
+        <span>${a.margin_avail === null ? "Live margin unavailable" : "available"}</span>
+        <span class="web-kpi-sub">${a.peak_margin !== null ? "Peak margin " + inr(a.peak_margin) + " · " : ""}position value ${dashOr(a.position_value, inr)}</span></div>
+      <div class="web-kpi"><small>Positions</small><b>${dashOr(a.open_positions, v => v)} open</b>
+        <span>${dashOr(a.closed_positions, v => v)} closed this session</span>
+        <span class="web-kpi-sub">As of ${esc(sess.asOf)} · ${esc(syncTxt)}</span></div>`;
+    const row = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
     $("summaryCard").innerHTML = `<div class="web-summary-rows">
-      <div><span>Strategies</span><b>${agg.strategy_count ?? list.length}</b></div>
-      <div><span>Live / Paper</span><b>${agg.live_count ?? 0} / ${agg.paper_count ?? 0}</b></div>
-      <div><span>Deployed / Archived / Shared</span><b>${list.filter(isDeployed).length} / ${list.filter(isArchived).length} / ${list.filter(isShared).length}</b></div>
-      <div><span>Capital deployed</span><b>${agg.capital_inr ? inr(agg.capital_inr) : "—"}</b></div>
-      <div><span>Position value</span><b>${agg.position_value_inr == null ? "—" : inr(agg.position_value_inr)}</b></div>
-      <div><span>Known P&amp;L coverage</span><b>${agg.known_pnl_count ?? 0} of ${agg.strategy_count ?? list.length}</b></div>
-      <div><span>As of</span><b>${esc(agg.as_of ? sess.asOf : "Portal sync pending")}</b></div></div>
-      <p class="fine">P&amp;L is before charges and uses the last portal snapshot until streaming sync is linked. ${esc(agg.pnl_note || "")}</p>`;
-    $("greeksCard").innerHTML = agg.greeks
-      ? `<div class="sx-greeks">${["delta", "gamma", "theta", "vega"].map(k => `<div class="sx-greek"><small>${k}</small><b>${Number(agg.greeks[k] || 0).toFixed(2)}</b></div>`).join("")}</div>`
-      : `<p class="empty" style="margin:0">${agg.open_positions ? "Greeks unavailable — portal sync does not publish option Greeks yet." : "No open option positions in the last snapshot."}</p>`;
-    const alerts = list.flatMap(x => ((snapOf(x).alerts) || []).map(a => ({ ...a, strategy: x.name }))).slice(0, 6);
+      ${row("Strategies", a.strategy_count)}
+      ${row("Subscribed / Pre-Built / Own Coded", `${a.bySection.subscribed} / ${a.bySection.prebuilt} / ${a.bySection.own}`)}
+      ${row("Live / Paper", `${a.live_count} / ${a.paper_count}`)}
+      ${row("Account capital (shared)", dashOr(a.capital, inr))}
+      ${row("Capital source", esc(a.capital_source || "Account capital") + (a.capital_as_of ? `<br><small>${esc(fmtIST(a.capital_as_of))}</small>` : ""))}
+      ${row("Margin available", a.margin_avail === null ? "Unavailable" : inr(a.margin_avail))}
+      ${row("Margin used", a.margin_used === null ? "Unavailable — not returned by the account feed" : inr(a.margin_used))}
+      ${a.peak_margin !== null ? row("Peak margin today", inr(a.peak_margin)) : ""}
+      ${a.account_error ? row("Account feed", esc(a.account_error)) : ""}
+      ${row("Position value", dashOr(a.position_value, inr))}
+      ${row("Open / Closed positions", `${dashOr(a.open_positions, v => v)} / ${dashOr(a.closed_positions, v => v)}`)}
+      ${row("Today P&amp;L — Live", `<span class="${pnlCls(a.live_pnl)}">${dashOr(a.live_pnl, signed)}</span>`)}
+      ${row("Today P&amp;L — Paper", `<span class="${pnlCls(a.paper_pnl)}">${dashOr(a.paper_pnl, signed)}</span>`)}
+      ${row("Realised (strategies)", `<span class="${pnlCls(a.realised)}">${a.realised === null ? "—" : signed(a.realised)}</span>`)}
+      ${row("Unrealised MTM (strategies)", `<span class="${pnlCls(a.unrealised)}">${a.unrealised === null ? "—" : signed(a.unrealised)}</span>`)}
+      ${row("Wins / Losses (closed)", a.wins === null && a.losses === null ? "—" : `${dashOr(a.wins, v => v)} / ${dashOr(a.losses, v => v)}`)}
+      ${(a.broker_realised !== null || a.broker_unrealised !== null) ? row("Account realised today", `<span class="${pnlCls(a.broker_realised)}">${dashOr(a.broker_realised, signed)}</span>`) : ""}
+      ${(a.broker_realised !== null || a.broker_unrealised !== null) ? row("Account unrealised", `<span class="${pnlCls(a.broker_unrealised)}">${dashOr(a.broker_unrealised, signed)}</span>`) : ""}
+      ${a.brokerage !== null ? row("Brokerage today", inr(a.brokerage)) : ""}
+      ${row("Sync status", esc(syncTxt) + (a.sync_last_success ? `<br><small>last sync ${esc(fmtIST(a.sync_last_success))}</small>` : ""))}
+      ${row("As of", esc(a.as_of ? sess.asOf : "Sync pending"))}
+      </div>
+      <p class="fine">Strategy P&amp;L above is the primary figure, before charges. Account realised/unrealised covers the whole trading account and can differ when there are manual or other trades outside these strategies. Capital is account-level and shared by your live strategies — it is not added up per strategy. ${esc(a.pnl_note)}</p>`;
+    $("greeksCard").innerHTML = a.greeks
+      ? `<div class="sx-greeks">${["delta", "gamma", "theta", "vega"].map(k => `<div class="sx-greek"><small>${k}</small><b>${Number(a.greeks[k] || 0).toFixed(2)}</b></div>`).join("")}</div>`
+      : `<p class="empty" style="margin:0">${esc(a.greeks_reason || (a.open_positions ? "Greeks unavailable — the strategy feed does not provide them yet." : "No open option positions in the latest sync."))}</p>`;
+    const alerts = notificationsList().slice(0, 6);
     $("alertsCard").innerHTML = alerts.length
-      ? alerts.map(a => `<div class="web-alert"><b>${esc(a.strategy)}</b><span>${esc(fmtIST(a.time || a.timestamp || ""))} ${esc(a.message || a.event || "Alert")}</span></div>`).join("")
-      : `<p class="empty">No alerts recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>`;
+      ? alerts.map(al => `<div class="web-alert"><b>${esc(al.title)}</b><span>${esc(al.strategy)} · ${esc(fmtIST(al.time))}<br>${esc(al.message || "")}</span></div>`).join("")
+      : `<p class="empty">No alerts recorded yet. Entry, exit and square-off alerts will appear here.</p>`;
     updateAlertBadge();
     const maxAbs = Math.max(1, ...list.map(x => Math.abs(num(x.pnl_inr) || 0)));
     $("pnlBars").innerHTML = list.length ? list.map(x => {
       const v = num(x.pnl_inr) || 0, w = Math.min(50, 50 * Math.abs(v) / maxAbs);
       return `<div class="sx-bar-row"><span><b>${esc(x.name)}</b></span>
-        <b class="${pnlCls(x.pnl_inr)}" style="text-align:right">${x.pnl_inr == null ? "Portal" : signed(x.pnl_inr)}</b>
+        <b class="${pnlCls(x.pnl_inr)}" style="text-align:right">${x.pnl_inr == null ? "Sync pending" : signed(x.pnl_inr)}</b>
         <div class="sx-bar-track"><div class="sx-bar-fill" style="${v >= 0 ? `left:50%;width:${w}%;background:var(--gr2)` : `right:50%;width:${w}%;background:var(--bad)`}"></div></div></div>`;
     }).join("") : `<p class="empty">No deployed strategies yet.</p>`;
     renderSections();
   }
 
   function stratRow(x) {
-    const snap = snapOf(x), pnl = x.pnl_inr;
-    const open = snap.open_positions ?? ((snap.positions || []).length);
-    const pp = x.capital_inr && pnl != null ? 100 * pnl / x.capital_inr : null;
+    const pnl = x.pnl_inr, today = todayOf(x);
+    const open = num(x.open_positions) ?? 0;
+    const closed = num(x.closed_positions_count);
     const status = x.status || "Deployed";
+    const capSrc = capitalSourceOf(x);
     return `<tr>
       <td><div class="web-strat-name">${esc(x.name)}
-        <small>${esc(x.mode === "LIVE" ? "Live" : "Paper")} · SID ${esc(snap.sid || x.strategy_key)}</small>
-        <span class="web-tag ${esc(x.section || "subscribed")}">${esc(sectionLabel[x.section] || "Subscribed")}</span></div></td>
-      <td><span class="web-status ${esc(String(status).toLowerCase())}">${esc(status)}</span>
-        <div class="sx-meta" style="margin-top:4px">${esc(x.mode === "LIVE" ? "Live" : "Paper")}${isShared(x) ? " · Shared" : ""}</div></td>
-      <td>${esc(x.broker || "Linked in portal")}<div class="sx-meta">SID ${esc(snap.sid || x.strategy_key)}</div></td>
-      <td class="num">${x.capital_inr ? inr(x.capital_inr) : "—"}</td>
-      <td class="num">${esc(open)}</td>
-      <td class="num ${pnlCls(pnl)}"><b>${pnl == null ? "Portal P&amp;L" : signed(pnl)}</b><div class="sx-meta">${pct(pp)}</div></td>
-      <td class="num">${esc(snap.run_counter ?? snap.counter ?? snap.cycle ?? "—")}</td>
-      <td class="num">${esc(snap.multiplier || 1)}×</td>
+        <small>${esc(x.mode === "LIVE" ? "Live" : "Paper")}${x.deploy_date ? " · deployed " + esc(fmtDateIST(x.deploy_date)) : ""}</small>
+        <span class="web-tag ${esc(x.section)}">${esc(sectionLabel[x.section])}</span></div></td>
+      <td><span class="web-status ${esc(String(status).toLowerCase().replace(/\s+/g, "-"))}">${esc(status)}</span>
+        <div class="sx-meta" style="margin-top:4px">${esc(x.mode === "LIVE" ? "Live" : "Paper")}${syncStatusOf(x) ? " · " + esc(syncStatusOf(x)) : ""}${asOfOf(x) ? "<br>" + esc(fmtIST(asOfOf(x))) : ""}</div></td>
+      <td class="num">${x.capital_inr != null ? inr(x.capital_inr) : "—"}
+        <div class="sx-meta">shared${capSrc ? " · " + esc(capSrc) : ""}</div></td>
+      <td class="num">${esc(open)} open${closed !== null ? `<div class="sx-meta">${esc(closed)} closed</div>` : ""}</td>
+      <td class="num ${pnlCls(pnl)}"><b>${pnl == null ? "Sync pending" : signed(pnl)}</b>
+        <div class="sx-meta">${esc(x.pnl_label || "Today P&L")}</div></td>
+      <td class="num ${pnlCls(realisedOf(x))}">${realisedOf(x) === null ? "—" : signed(realisedOf(x))}</td>
+      <td class="num ${pnlCls(unrealisedOf(x))}">${unrealisedOf(x) === null ? "—" : signed(unrealisedOf(x))}
+        <div class="sx-meta">${today.wins != null || today.losses != null ? `${esc(today.wins ?? 0)}W / ${esc(today.losses ?? 0)}L` : ""}</div></td>
       <td><div class="web-row-actions">
         <button class="sx-btn primary2" type="button" data-detail="${esc(x.strategy_key)}">Manage</button>
         ${settingsBtn(x)}
-        ${portalBtn(x)}
         <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button>
       </div></td></tr>`;
-  }
-
-  function filteredStrategies() {
-    const q = (($("dashSearch") || {}).value || "").toLowerCase();
-    const type = ($("dashType") || {}).value || "all";
-    const mode = ($("dashFilter") || {}).value || "all";
-    const sort = ($("dashSort") || {}).value || "default";
-    let list = strategies().filter(x => {
-      const snap = snapOf(x);
-      const hay = `${x.name} ${x.broker || ""} ${snap.sid || ""} ${x.strategy_key} ${sectionLabel[x.section] || ""}`.toLowerCase();
-      if (q && !hay.includes(q)) return false;
-      if (type !== "all" && x.section !== type) return false;
-      if (mode === "LIVE" && x.mode !== "LIVE") return false;
-      if (mode === "PAPER" && x.mode === "LIVE") return false;
-      if (stateFilter === "deployed" && !isDeployed(x)) return false;
-      if (stateFilter === "archived" && !isArchived(x)) return false;
-      if (stateFilter === "shared" && !isShared(x)) return false;
-      if (dashView === "deployed" && stateFilter === "all" && isArchived(x)) return false;
-      return true;
-    });
-    if (sort === "pnl") list.sort((a, b) => (num(b.pnl_inr) ?? -Infinity) - (num(a.pnl_inr) ?? -Infinity));
-    if (sort === "capital") list.sort((a, b) => (num(b.capital_inr) || 0) - (num(a.capital_inr) || 0));
-    if (sort === "name") list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
-    return list;
   }
 
   function renderSections() {
     const box = $("sections"); if (!box) return;
     if (dashView === "marketplace") { box.innerHTML = marketplaceHtml(); bindButtons(box); return; }
     if (dashView === "backtests") { box.innerHTML = backtestsHtml(); bindButtons(box); return; }
-    const list = filteredStrategies();
-    const title = dashView === "mine" ? "My strategies" : "Deployed strategies";
-    box.innerHTML = `<div class="web-panel-head"><div><h2>${title}</h2>
-      <p class="sub">Same account view for every user — only your assigned strategies are shown.</p></div></div>
-      <div class="web-filters" role="tablist" aria-label="Deployment state">
-        ${[["all", "All"], ["deployed", "Deployed"], ["archived", "Archived"], ["shared", "Shared"]].map(([v, l]) =>
-          `<button type="button" data-state="${v}" class="${stateFilter === v ? "active" : ""}">${l}</button>`).join("")}
+    const a = aggNorm(), list = a.list;
+    const groups = sectionOrder.filter(k => sectionOn[k]).map(k => {
+      const rows = list.filter(x => x.section === k);
+      const pnl = a.sectionPnl[k];
+      return `<div class="web-group">
+        <div class="web-group-head"><h3>${esc(sectionLabel[k])}</h3>
+          <span>${rows.length} ${rows.length === 1 ? "strategy" : "strategies"}${rows.length && a.capital !== null ? " · account capital " + inr(a.capital) + " (shared)" : ""}${pnl !== null && rows.length ? ` · P&amp;L <b class="${pnlCls(pnl)}">${signed(pnl)}</b>` : ""}</span></div>
+        ${rows.length ? `<div class="web-table-wrap"><table class="web-table"><thead><tr>
+          <th>Strategy</th><th>Status</th><th class="num">Capital (shared)</th>
+          <th class="num">Positions</th><th class="num">P&amp;L</th><th class="num">Realised</th>
+          <th class="num">Unrealised</th><th class="num">Actions</th></tr></thead>
+          <tbody>${rows.map(stratRow).join("")}</tbody></table></div>`
+          : `<div class="web-empty">No ${esc(sectionLabel[k])} strategies on this account yet.</div>`}
+      </div>`;
+    }).join("");
+    box.innerHTML = `<div class="web-panel-head"><div><h2>Deployed strategies</h2>
+      <p class="sub">Same account view for every user — only your assigned strategies are shown, grouped by type. Capital is account-level and shared, never added up per strategy.</p></div></div>
+      <div class="web-filters" role="group" aria-label="Strategy type">
+        ${sectionOrder.map(k => `<button type="button" data-section-toggle="${k}" aria-pressed="${sectionOn[k]}" class="${sectionOn[k] ? "active" : ""}">${esc(sectionLabel[k])}</button>`).join("")}
       </div>
-      <div class="sx-tools">
-        <input id="dashSearch" type="search" placeholder="Search strategies, broker, SID…" aria-label="Search deployed strategies" value="${esc(($("dashSearch") || {}).value || "")}">
-        <select id="dashType" aria-label="Strategy type">
-          <option value="all">All types</option><option value="subscribed">Subscribed</option>
-          <option value="prebuilt">Pre-Built</option><option value="own">My Own Strategy</option></select>
-        <select id="dashFilter" aria-label="Execution mode">
-          <option value="all">All modes</option><option value="LIVE">Live</option><option value="PAPER">Paper</option></select>
-        <select id="dashSort" aria-label="Sort strategies">
-          <option value="default">Sort: default</option><option value="pnl">Sort: P&amp;L</option>
-          <option value="capital">Sort: capital</option><option value="name">Sort: name</option></select>
-      </div>
-      ${list.length ? `<div class="web-table-wrap"><table class="web-table"><thead><tr>
-        <th>Strategy</th><th>Status</th><th>Broker / SID</th><th class="num">Capital</th>
-        <th class="num">Positions</th><th class="num">P&amp;L</th><th class="num">Run</th>
-        <th class="num">Multiplier</th><th class="num">Manage</th></tr></thead>
-        <tbody>${list.map(stratRow).join("")}</tbody></table></div>`
-        : `<div class="web-empty">Nothing matches here yet. Explore the Marketplace, or ask Stratexa to link a deployed strategy to this account.</div>`}`;
-    const typeEl = $("dashType"), modeEl = $("dashFilter"), sortEl = $("dashSort");
-    if (typeEl) typeEl.value = renderSections._type || "all";
-    if (modeEl) modeEl.value = renderSections._mode || "all";
-    if (sortEl) sortEl.value = renderSections._sort || "default";
-    const search = $("dashSearch");
-    if (search) search.addEventListener("input", () => { const v = search.value, pos = search.selectionStart; renderSections(); const n = $("dashSearch"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
-    if (typeEl) typeEl.onchange = () => { renderSections._type = typeEl.value; renderSections(); };
-    if (modeEl) modeEl.onchange = () => { renderSections._mode = modeEl.value; renderSections(); };
-    if (sortEl) sortEl.onchange = () => { renderSections._sort = sortEl.value; renderSections(); };
-    box.querySelectorAll("[data-state]").forEach(b => b.onclick = () => { stateFilter = b.dataset.state; renderSections(); });
+      ${groups || `<div class="web-empty">All strategy types are hidden — turn on Subscribed, Pre-Built or Own Coded above.</div>`}`;
+    box.querySelectorAll("[data-section-toggle]").forEach(b => b.onclick = () => {
+      sectionOn[b.dataset.sectionToggle] = !sectionOn[b.dataset.sectionToggle]; renderSections();
+    });
     bindButtons(box);
   }
 
@@ -265,23 +510,48 @@
         <div class="web-card"><span class="web-tag prebuilt">Pre-Built</span><h3>Pre-built templates</h3>
           <p>One-time setup templates, deployed on your broker with Pro Care VPS, static IP and maintenance included.</p>
           <div class="sx-actions"><a class="sx-btn primary2" href="/strategies.html">View pre-built</a></div></div>
-        <div class="web-card"><span class="web-tag own">My Own Strategy</span><h3>Automate my strategy</h3>
+        <div class="web-card"><span class="web-tag own">Own Coded</span><h3>Automate my strategy</h3>
           <p>Bring your own rules. Book a consultation, get a fixed quote, paper-test, then deploy with full code ownership.</p>
           <div class="sx-actions"><a class="sx-btn primary2" href="/index.html#consultation">Book consultation</a></div></div>
       </div>
       <p class="fine">First month = subscription/setup + ₹999 one-time onboarding + ₹1,499 Pro Care (VPS, static IP &amp; maintenance included). Recurring = subscription + ₹1,499 Pro Care. Provisioning is desk-assisted today; your deployed strategy appears here once linked.</p>`;
   }
 
+  function backtestItems() {
+    const d = dashData || {};
+    const items = [...asArr(d.reportEntries), ...asArr(d.backtests)];
+    const seen = new Set();
+    return items.filter(x => {
+      const k = String(pick(x, ["id", "title", "name"]) || "") + "|" + String(pick(x, ["strategy_key", "strategy_id"]) || "");
+      if (seen.has(k)) return false; seen.add(k); return true;
+    });
+  }
+  function strategyNameFor(key) {
+    const x = strategies().find(v => v.strategy_key === key);
+    return x ? x.name : (key || "");
+  }
+  function backtestRow(x, showStrategy) {
+    const summary = backtestSummaryText(x);
+    return `<tr><td><div class="web-strat-name">${esc(pick(x, ["title", "name"]) || "Backtest report")}</div>
+      ${showStrategy && x.strategy_key ? `<div class="sx-meta">${esc(strategyNameFor(x.strategy_key))}</div>` : ""}
+      ${summary ? `<div class="sx-meta" style="white-space:normal">${esc(summary)}</div>` : ""}</td>
+      <td>${esc(fmtIST(pick(x, ["generated_at", "created_at", "unlocked_at", "updated_at"])))}</td>
+      <td><div class="web-row-actions">${downloadBtn(x, "Download") || `<span class="sx-meta">On request</span>`}</div></td></tr>`;
+  }
   function backtestsHtml() {
-    const items = (dashData && (dashData.unlocks || dashData.reports)) || [];
-    return `<div class="web-panel-head"><div><h2>Backtests &amp; unlocked reports</h2>
-      <p class="sub">Full history tied to this account. Current-month results are free in the Live Marketplace.</p></div></div>
-      ${items.length ? `<div class="web-table-wrap" style="margin-top:16px"><table class="web-table" style="min-width:620px">
-        <thead><tr><th>Strategy</th><th>Status</th><th>Unlocked</th><th class="num">Action</th></tr></thead>
-        <tbody>${items.map(x => `<tr><td><div class="web-strat-name">${esc(x.strategy_id)}</div></td>
-          <td>History unlocked</td><td>${esc(fmtIST(x.created_at))}</td>
-          <td><div class="web-row-actions"><a class="sx-btn primary2" href="/portal.html?strategy=${encodeURIComponent(x.strategy_id)}">Open report</a></div></td></tr>`).join("")}</tbody></table></div>`
-        : `<div class="web-empty" style="margin-top:16px">No unlocked backtest reports yet. Unlock full history for ₹99 from the Live Marketplace after sign-in and phone verification.</div>`}`;
+    const items = backtestItems();
+    const unlocks = asArr((dashData || {}).unlocks);
+    return `<div class="web-panel-head"><div><h2>Backtests &amp; reports</h2>
+      <p class="sub">Backtest reports for your deployed strategies, plus any full-history unlocks on this account. Downloads use your signed-in session.</p></div></div>
+      ${items.length ? `<div class="web-table-wrap" style="margin-top:16px"><table class="web-table" style="min-width:720px">
+        <thead><tr><th>Report</th><th>Generated</th><th class="num">Files</th></tr></thead>
+        <tbody>${items.map(x => backtestRow(x, true)).join("")}</tbody></table></div>`
+        : `<div class="web-empty" style="margin-top:16px">No backtest reports are linked to your deployed strategies yet. Unlock full marketplace history for ₹99 from the Live Marketplace after sign-in and phone verification.</div>
+           <div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Browse Live Marketplace</a></div>`}
+      ${unlocks.length ? `<h3 style="margin-top:26px">Unlocked marketplace history</h3>
+        <div class="web-table-wrap"><table class="web-table" style="min-width:560px"><thead><tr><th>Strategy</th><th>Unlocked</th></tr></thead>
+        <tbody>${unlocks.map(x => `<tr><td>${esc(pick(x, ["strategy_id", "title", "name"]) || "Report")}</td>
+          <td>${esc(fmtIST(pick(x, ["created_at", "unlocked_at"])))}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
   }
 
   /* ---------- charts (SVG, real data only) ---------- */
@@ -294,7 +564,19 @@
     if (min === max) { min -= 1; max += 1; }
     const X = i => padL + (W - padL - padR) * i / (pts.length - 1);
     const Y = v => padT + (H - padT - padB) * (max - v) / (max - min);
-    const line = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
+    let line;
+    if (opts.smooth && pts.length > 2) {
+      // Catmull-Rom -> cubic bezier through recorded points only (no new data)
+      line = `M${X(0).toFixed(1)},${Y(pts[0].y).toFixed(1)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const c1x = X(i) + (X(i + 1) - X(Math.max(0, i - 1))) / 6, c1y = Y(p1.y) + (Y(p2.y) - Y(p0.y)) / 6;
+        const c2x = X(i + 1) - (X(Math.min(pts.length - 1, i + 2)) - X(i)) / 6, c2y = Y(p2.y) - (Y(p3.y) - Y(p1.y)) / 6;
+        line += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${X(i + 1).toFixed(1)},${Y(p2.y).toFixed(1)}`;
+      }
+    } else {
+      line = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
+    }
     const area = `${line} L${X(pts.length - 1).toFixed(1)},${Y(0).toFixed(1)} L${X(0).toFixed(1)},${Y(0).toFixed(1)} Z`;
     const color = opts.color || "var(--gr2)";
     const ticks = [min, 0, max].filter((v, i, a) => a.indexOf(v) === i);
@@ -360,26 +642,26 @@
     return tabs;
   }
   function renderDetail() {
-    const d = detailData, x = d.strategy, snap = snapOf(x), box = $("detailSection");
-    const counter = snap.run_counter ?? snap.counter ?? snap.cycle;
+    const d = detailData, x = normStrategy(d.strategy || {}), snap = snapOf(x), box = $("detailSection"); d.strategy = x;
+    const spot = num(x.spot) ?? num(snap.spot) ?? num((d.summary || {}).spot);
     box.innerHTML = `
       <div class="web-breadcrumb"><button type="button" data-back>Dashboard</button> ›
         <button type="button" data-back>Deployed</button> › ${esc(x.name)}</div>
       <div class="web-detail-head">
-        <h1>${esc(x.name)}${counter != null ? ` <span>· counter ${esc(counter)}</span>` : ""}</h1>
+        <h1>${esc(x.name)}</h1>
         <div class="web-detail-meta">
-          <span class="web-status ${esc(String(x.status || "Deployed").toLowerCase())}">${esc(x.status || "Deployed")}</span>
-          <span>SID ${esc(snap.sid || x.strategy_key)}</span>
+          <span class="web-status ${esc(String(x.status || "Deployed").toLowerCase().replace(/\s+/g, "-"))}">${esc(x.status || "Deployed")}</span>
           <span>${esc(x.mode === "LIVE" ? "Live" : "Paper")}</span>
           <span>${esc(sectionLabel[x.section] || "Subscribed")}</span>
-          ${snap.deployed_at ? `<span>Deployed ${esc(fmtDateIST(snap.deployed_at))}</span>` : ""}
-          <span>Capital ${x.capital_inr ? inr(x.capital_inr) : "—"}</span>
-          <span>Broker ${esc(x.broker || "Linked in portal")}</span>
-          <span class="${pnlCls(x.pnl_inr)}"><b>${x.pnl_inr == null ? "Portal P&amp;L" : signed(x.pnl_inr)}</b></span>
+          ${x.deploy_date ? `<span>Deployed ${esc(fmtDateIST(x.deploy_date))}</span>` : ""}
+          ${spot !== null ? `<span>Spot ${esc(spot.toLocaleString("en-IN"))}</span>` : ""}
+          <span>Account capital (shared) ${x.capital_inr != null ? inr(x.capital_inr) : "—"}${capitalSourceOf(x) ? " · " + esc(capitalSourceOf(x)) : ""}</span>
+          <span class="${pnlCls(x.pnl_inr)}"><b>${x.pnl_inr == null ? "Sync pending" : signed(x.pnl_inr)}</b> ${esc(x.pnl_label || "")}</span>
+          ${syncStatusOf(x) ? `<span>Sync: ${esc(syncStatusOf(x))}</span>` : ""}
+          ${asOfOf(x) ? `<span>As of ${esc(fmtIST(asOfOf(x)))}</span>` : ""}
           <span class="web-detail-actions">
+            <button class="sx-btn primary2" type="button" data-back>Manage</button>
             ${settingsBtn(x)}
-            ${portalBtn(x, "Open portal")}
-            <button class="sx-btn" type="button" data-back>Back to list</button>
             <button class="sx-btn danger" type="button" data-square="${esc(x.strategy_key)}">Square Off</button>
           </span>
         </div>
@@ -396,80 +678,118 @@
   }
   function posTable(rows, empty) {
     if (!rows || !rows.length) return `<p class="empty">${esc(empty)}</p>`;
-    return `<div class="web-table-wrap"><table class="web-table" style="min-width:760px"><thead><tr>
+    return `<div class="web-table-wrap"><table class="web-table" style="min-width:860px"><thead><tr>
       <th>Symbol</th><th>Side</th><th class="num">Qty</th><th class="num">Entry</th>
-      <th class="num">Exit / LTP</th><th class="num">P&amp;L</th></tr></thead><tbody>
+      <th class="num">Exit / LTP</th><th class="num">P&amp;L</th><th>Status</th></tr></thead><tbody>
       ${rows.map(r => { const sym = r.instrument || r.symbol || r.tsym || "—"; return `<tr>
-        <td><button type="button" class="symbol-link" data-symbol="${esc(sym)}">${esc(sym)}</button></td>
-        <td>${esc(r.side || r.order_type || "—")}</td><td class="num">${esc(r.qty ?? r.quantity ?? "—")}</td>
-        <td class="num">${esc(r.entry_price ?? r.average_price ?? "—")}</td>
-        <td class="num">${esc(r.exit_price ?? r.ltp ?? r.current_ltp ?? r.current_price ?? "—")}</td>
-        <td class="num ${pnlCls(r.pnl_inr ?? r.pnl)}">${inr(r.pnl_inr ?? r.pnl)}</td></tr>`; }).join("")}
+        <td><button type="button" class="symbol-link" data-symbol="${esc(sym)}">${esc(sym)}</button>
+          ${r.expiry ? `<div class="sx-meta">Expiry ${esc(r.expiry)}</div>` : ""}</td>
+        <td>${esc(r.side || r.order_type || "—")}${r.lots != null ? `<div class="sx-meta">${esc(r.lots)} lot${Number(r.lots) === 1 ? "" : "s"}</div>` : ""}</td>
+        <td class="num">${esc(r.qty ?? r.quantity ?? "—")}</td>
+        <td class="num">${esc(r.entry_price ?? r.average_price ?? "—")}${r.entry_time ? `<div class="sx-meta">${esc(fmtTimeIST(r.entry_time))}</div>` : ""}</td>
+        <td class="num">${esc(r.exit_price ?? r.ltp ?? r.current_ltp ?? r.current_price ?? "—")}${r.exit_time ? `<div class="sx-meta">${esc(fmtTimeIST(r.exit_time))}</div>` : (r.sl_price ? `<div class="sx-meta">SL ${esc(r.sl_price)}</div>` : "")}</td>
+        <td class="num ${pnlCls(r.pnl_inr ?? r.pnl)}">${inr(r.pnl_inr ?? r.pnl)}${r.pnl_points != null ? `<div class="sx-meta">${esc(r.pnl_points)} pts</div>` : ""}</td>
+        <td>${esc(humanStatus(r.status || "open"))}${r.exit_reason ? `<div class="sx-meta" style="white-space:normal">${esc(r.exit_reason)}</div>` : ""}</td></tr>`; }).join("")}
       </tbody></table></div>`;
   }
   function detailPanelHtml() {
-    const d = detailData, x = d.strategy, snap = snapOf(x);
+    const d = detailData, x = normStrategy(d.strategy || {}), snap = snapOf(x);
     if (detailTab === "positions") {
-      const open = d.positions || [], closed = d.closed_positions || [];
-      const value = snap.position_value_inr;
+      const open = asArr(pick(d, ["positions", "open_positions", "open_legs"]) || snap.positions);
+      const closed = asArr(pick(d, ["closed_positions", "closed_legs", "closed_trades"]) || snap.closed_positions);
+      const orders = asArr(pick(d, ["orders", "order_book", "today_orders"]) || snap.orders);
+      const value = posValueOf(x);
       return `<div class="web-kpi-grid" style="margin-bottom:18px">
-        <div class="web-mini"><small>Open positions</small><b>${esc(snap.open_positions ?? open.length)}</b><span>Live · what this strategy is holding</span></div>
+        <div class="web-mini"><small>Open positions</small><b>${esc(num(x.open_positions) ?? open.length)}</b><span>${esc(num(x.closed_positions_count) ?? closed.filter(r => r.status === "closed").length)} closed · ${esc(closed.filter(r => r.status === "rejected").length)} rejected</span></div>
         <div class="web-mini"><small>Position value</small><b>${value == null ? "—" : inr(value)}</b><span>Value of open legs, not profit</span></div>
-        <div class="web-mini"><small>Session P&amp;L</small><b class="${pnlCls(x.pnl_inr)}">${x.pnl_inr == null ? "Portal P&amp;L" : signed(x.pnl_inr)}</b><span>${esc(x.pnl_label || "Before charges")}</span></div>
-        <div class="web-mini"><small>Multiplier</small><b>${esc(snap.multiplier || 1)}×</b><span>Run ${esc(snap.run_counter ?? snap.counter ?? snap.cycle ?? "—")}</span></div></div>
+        <div class="web-mini"><small>${esc(x.pnl_label || "Session P&L")}</small><b class="${pnlCls(x.pnl_inr)}">${x.pnl_inr == null ? "Sync pending" : signed(x.pnl_inr)}</b><span>Before charges · ${esc(todayOf(x).wins ?? 0)}W / ${esc(todayOf(x).losses ?? 0)}L</span></div>
+        <div class="web-mini"><small>Account capital (shared)</small><b>${x.capital_inr != null ? inr(x.capital_inr) : "—"}</b><span>${esc(capitalSourceOf(x) || "")}${capitalAsOfOf(x) ? " · " + esc(fmtIST(capitalAsOfOf(x))) : ""}</span></div></div>
         ${d.greeks ? `<h3>Greeks</h3><div class="sx-greeks" style="grid-template-columns:repeat(4,1fr);margin-bottom:8px">${["delta", "gamma", "theta", "vega"].map(k => `<div class="sx-greek"><small>${k}</small><b>${esc(d.greeks[k] ?? "—")}</b></div>`).join("")}</div>`
-          : `<p class="empty">Greeks unavailable — portal sync does not publish option Greeks for this strategy yet.</p>`}
-        <h3>Open positions</h3>${posTable(open, "No open positions in the last snapshot.")}
-        <h3>Closed legs</h3>${posTable(closed, "No closed legs recorded in the central snapshot yet.")}
-        <p class="fine">Click a symbol for its orders and price chart where recorded market data is available.</p>`;
+          : `<p class="empty">${esc(d.greeks_reason || "Greeks unavailable — the strategy feed does not provide them yet.")}</p>`}
+        <div class="web-kpi-grid" style="margin-bottom:18px">
+          <div class="web-mini"><small>Realised</small><b class="${pnlCls(realisedOf(x))}">${realisedOf(x) === null ? "—" : signed(realisedOf(x))}</b><span>Closed legs, before charges</span></div>
+          <div class="web-mini"><small>Unrealised (MTM)</small><b class="${pnlCls(unrealisedOf(x))}">${unrealisedOf(x) === null ? "—" : signed(unrealisedOf(x))}</b><span>Open legs at latest LTP</span></div>
+          <div class="web-mini"><small>Margin available</small><b>${marginAvailOf(x) === null ? "—" : inr(marginAvailOf(x))}</b><span>${capitalErrorOf(x) ? esc(capitalErrorOf(x)) : "Account margin available"}</span></div>
+          <div class="web-mini"><small>${peakMarginOf(x) !== null ? "Peak margin today" : "Margin used"}</small><b>${peakMarginOf(x) !== null ? inr(peakMarginOf(x)) : (marginUsedOf(x) === null ? "—" : inr(marginUsedOf(x)))}</b><span>${marginUsedOf(x) === null ? "Margin used is not returned by the account feed" : "Blocked by open positions"}</span></div>
+        </div>
+        <h3>Open positions</h3>${posTable(open, "No open positions in the latest sync.")}
+        <h3>Closed positions</h3>${posTable(closed, "No closed positions recorded for this session yet.")}
+        <h3>Orders</h3>${orders.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:820px"><thead><tr>
+          <th>Time</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th class="num">Price</th><th>Status</th><th>Condition</th></tr></thead><tbody>
+          ${orders.map(o => `<tr><td>${esc(fmtIST(o.time || o.timestamp || o.created_at))}</td>
+            <td>${esc(o.instrument || o.symbol || o.tsym || "—")}</td>
+            <td class="${/buy/i.test(o.side || o.order_type || "") ? "pos" : "neg"}"><b>${esc(String(o.side || o.order_type || "—").toUpperCase())}</b></td>
+            <td class="num">${esc(o.qty ?? o.quantity ?? "—")}</td>
+            <td class="num">${esc(o.avg_price ?? o.price ?? o.average_price ?? o.fill_price ?? "—")}</td>
+            <td>${esc(o.status || o.order_status || "Recorded")}${o.reason ? `<div class="sx-meta" style="white-space:normal">${esc(o.reason)}</div>` : ""}</td>
+            <td>${esc(humanStatus(o.kind || o.condition || o.event || o.tag || "—"))}</td></tr>`).join("")}
+          </tbody></table></div>` : `<p class="empty">No orders recorded for this session yet.</p>`}
+        <p class="fine">Click a symbol for its orders and price chart where recorded market data is available. All times IST.</p>`;
     }
     if (detailTab === "statistics") return statisticsHtml();
     if (detailTab === "payoff") {
       const p = d.payoff || {};
-      if (!p.available) return `<h3>Payoff</h3><p class="empty">${esc(p.reason || "Payoff is unavailable until open option legs with strike, type, quantity and entry price are synced from your portal.")}</p>`;
-      return `<h3>Expiry payoff</h3><p class="sub" style="color:var(--mut)">Owner-only view from your open legs${p.spot ? ` · spot ${esc(p.spot)}` : ""}. Before charges.</p>
+      if (!p.available) return `<h3>Payoff</h3><p class="empty">${esc(p.reason || "Payoff is unavailable until open option legs with strike, type, quantity and entry price are synced for this strategy.")}</p>`;
+      return `<h3>Expiry payoff</h3><p class="sub" style="color:var(--mut)">From your open legs${p.spot ? ` · spot ${esc(Number(p.spot).toLocaleString("en-IN"))}` : ""}${asArr(p.breakevens).length ? ` · breakeven ${p.breakevens.map(b => esc(Number(b).toLocaleString("en-IN"))).join(", ")}` : ""}. ${esc(p.basis || "Expiry payoff at intrinsic value, before charges.")}</p>
         ${lineChart((p.points || []).map(pt => ({ x: pt.underlying, y: pt.pnl })), { label: "Expiry payoff", empty: "No payoff points available." })}
         ${(p.legs || []).length ? `<h3>Legs</h3><div class="web-table-wrap"><table class="web-table" style="min-width:620px"><thead><tr><th>Symbol</th><th>Side</th><th class="num">Qty</th><th class="num">Strike</th><th>Type</th><th class="num">Entry</th></tr></thead><tbody>
-          ${p.legs.map(l => `<tr><td>${esc(l.symbol || "—")}</td><td>${esc(l.side || "—")}</td><td class="num">${esc(l.qty ?? "—")}</td><td class="num">${esc(l.strike ?? "—")}</td><td>${esc(l.option_type || "—")}</td><td class="num">${esc(l.entry_price ?? "—")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+          ${p.legs.map(l => `<tr><td>${esc(l.instrument || l.symbol || "—")}</td><td>${esc(l.side || "—")}</td><td class="num">${esc(l.qty ?? "—")}</td><td class="num">${esc(l.strike ?? "—")}</td><td>${esc(l.option_type || "—")}</td><td class="num">${esc(l.entry_price ?? "—")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
     }
     if (detailTab === "intraday") {
       const intra = d.intraday || {};
-      const series = intra.series || [];
-      const sessions = intra.sessions || [];
-      if (!series.length && !sessions.length) return `<h3>Intraday P&amp;L</h3><p class="empty">${esc(intra.reason || "No recorded intraday MTM series is synced for this strategy yet. Session P&L opens in your customer portal.")}</p>`;
-      let html = `<h3>Intraday P&amp;L</h3><p style="color:var(--mut)">${esc(intra.source_label || "Recorded minute MTM (realised + unrealised)")}</p>`;
-      if (series.length) html += lineChart(series.map(pt => ({ x: pt.time || pt.t || "", y: pt.pnl ?? pt.mtm ?? pt.value })), { label: "Intraday MTM" });
+      const series = asArr(intra.series || intra.mtm_series || intra.pnl_series || intra.points || d.intraday_series || snap.intraday_series);
+      const sessions = asArr(intra.sessions);
+      if (!series.length && !sessions.length) return `<h3>Intraday P&amp;L</h3><p class="empty">${esc(intra.reason || "No recorded intraday MTM series is synced for this strategy yet. The curve is drawn only from recorded minute MTM — it is never estimated.")}</p>`;
+      const lastPt = series[series.length - 1] || {};
+      let html = `<h3>Intraday P&amp;L</h3><p style="color:var(--mut)">${esc(intra.source_label || "Recorded minute MTM (realised + unrealised)")}${intra.date ? ` · ${intra.is_today ? "Today" : esc(fmtDateIST(intra.date))}` : ""}${series.length ? ` · ${series.length} recorded minutes, latest <b class="${pnlCls(lastPt.mtm ?? lastPt.pnl)}">${signed(lastPt.mtm ?? lastPt.pnl)}</b> at ${esc(fmtTimeIST(lastPt.time))} (realised ${signed(lastPt.realised)} · unrealised ${signed(lastPt.unrealised)})` : ""}. The curve uses recorded minutes only — earlier minutes before recording started are not estimated.</p>`;
+      if (series.length) html += lineChart(series.map(pt => Array.isArray(pt) ? { x: pt[0], y: pt[1] } : { x: pt.time || pt.t || pt.timestamp || "", y: pt.pnl ?? pt.mtm ?? pt.value ?? pt.pnl_inr }), { label: "Intraday MTM", smooth: true });
       if (sessions.length) html += sessions.map(s => `<h3>${esc(fmtDateIST(s.date || s.iso_date))} · <span class="${pnlCls(s.pnl)}">${signed(s.pnl)}</span></h3>
         <p style="color:var(--mut)">${esc(s.mtm_source || intra.source_label || "Reconstructed from historical market prices · minute MTM (realised + unrealised)")}</p>
-        ${lineChart((s.mtm_series || []).map(pt => ({ x: Array.isArray(pt) ? pt[0] : (pt.time || pt.t || ""), y: Array.isArray(pt) ? pt[1] : (pt.pnl ?? pt.mtm ?? pt.value) })), { label: "Session MTM" })}`).join("");
+        ${lineChart((s.mtm_series || []).map(pt => ({ x: Array.isArray(pt) ? pt[0] : (pt.time || pt.t || ""), y: Array.isArray(pt) ? pt[1] : (pt.pnl ?? pt.mtm ?? pt.value) })), { label: "Session MTM", smooth: true })}`).join("");
       return html;
     }
     if (detailTab === "notifications") {
-      const rows = d.notifications || d.alerts || [];
+      const rows = asArr(d.notifications || d.notification_log || d.alerts || snap.notifications || snap.alerts);
       return `<h3>Notification log</h3>${rows.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:620px"><thead><tr><th>Time</th><th>Event</th><th>Message</th></tr></thead><tbody>
-        ${rows.map(a => `<tr><td>${esc(fmtIST(a.time || a.timestamp))}</td><td>${esc(a.event || a.type || "Alert")}</td><td style="white-space:normal">${esc(a.message || "")}</td></tr>`).join("")}</tbody></table></div>`
-        : `<p class="empty">No notifications recorded in the central snapshot. Entry, exit and square-off alerts will appear here once portal event sync is linked.</p>`}`;
+        ${rows.map(a => `<tr><td>${esc(fmtIST(a.time_ist || a.time || a.timestamp || a.created_at))}</td><td>${esc(a.title || a.event || a.type || "Alert")}${a.level ? `<div class="sx-meta">${esc(a.level)}</div>` : ""}</td><td style="white-space:normal">${esc(a.message || "")}</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="empty">No notifications recorded yet. Entry, exit and square-off alerts will appear here.</p>`}`;
     }
     if (detailTab === "backtests") {
-      const reports = d.backtests || d.reports || [];
-      const trades = d.trades || d.history || [];
+      const reports = asArr(d.backtests).length ? asArr(d.backtests) : asArr(d.reports);
+      const trades = asArr(d.history).length ? asArr(d.history) : asArr(d.trades);
       return `<h3>Backtests &amp; reports</h3>
-        ${reports.length ? reports.map(r => `<div class="web-note"><b>${esc(r.title || r.name || "Report")}</b><p>${esc(r.detail || r.status || "")}</p></div>`).join("")
-          : `<p class="empty">No backtest report is linked to this deployed strategy in the central dashboard yet.</p>`}
+        ${reports.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:720px">
+          <thead><tr><th>Report</th><th>Generated</th><th class="num">Files</th></tr></thead>
+          <tbody>${reports.map(r => backtestRow({ ...r, strategy_key: r.strategy_key || x.strategy_key }, false)).join("")}</tbody></table></div>
+          <p class="fine">Downloads use your signed-in session and are never public links.</p>`
+          : `<p class="empty">No backtest report is linked to this deployed strategy yet.</p>`}
         <h3>Historical trade results</h3>
-        ${trades.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:520px"><thead><tr><th>Date</th><th>Result</th><th class="num">P&amp;L</th></tr></thead><tbody>
-          ${trades.map(r => `<tr><td>${esc(fmtDateIST(r.date || r.iso_date))}</td><td>${esc(r.result || "—")}</td><td class="num ${pnlCls(r.pnl_inr ?? r.pnl)}">${inr(r.pnl_inr ?? r.pnl)}</td></tr>`).join("")}</tbody></table></div>`
-          : `<p class="empty">Historical results open in your customer portal / unlocked report.</p>`}
-        <div class="sx-actions">${portalBtn(x, "Open live portal / reports")}
-        <a class="sx-btn" href="/portal.html">Live Marketplace reports</a></div>`;
+        ${trades.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:760px"><thead><tr>
+          <th>Date</th><th>Instrument</th><th>Entry → Exit</th><th>Result</th><th class="num">P&amp;L</th></tr></thead><tbody>
+          ${trades.slice().reverse().map(r => `<tr><td>${esc(fmtDateIST(r.date || r.iso_date))}</td>
+            <td>${esc(r.instrument || ((r.option_type || "") + (r.strike ? " " + r.strike : "")) || "—")}</td>
+            <td>${esc(r.entry_price ?? "—")} → ${esc(r.exit_price ?? "—")}${r.exit_reason ? `<div class="sx-meta" style="white-space:normal">${esc(r.exit_reason)}</div>` : ""}</td>
+            <td>${esc(r.status || r.result || "—")}</td>
+            <td class="num ${pnlCls(r.pnl_inr ?? r.pnl)}">${inr(r.pnl_inr ?? r.pnl)}</td></tr>`).join("")}</tbody></table></div>`
+          : `<p class="empty">No historical trade results are linked to this strategy yet.</p>`}
+        <div class="sx-actions"><button class="sx-btn primary2" type="button" data-goto-reports>Reports &amp; Payments</button></div>`;
     }
     if (detailTab === "description") {
-      const rows = [["Strategy ID", snap.sid || x.strategy_key], ["Type", sectionLabel[x.section] || "Subscribed"],
-        ["Execution", x.mode], ["Status", x.status || "Deployed"], ["Broker", x.broker || "Linked in portal"],
-        ["Exchange", snap.exchange || "—"], ["Capital", x.capital_inr ? inr(x.capital_inr) : "—"],
-        ["Deployed", snap.deployed_at ? fmtDateIST(snap.deployed_at) : "—"], ["Run counter", snap.run_counter ?? snap.counter ?? snap.cycle ?? "—"],
-        ["Multiplier", (snap.multiplier || 1) + "×"], ["Open positions", snap.open_positions ?? (d.positions || []).length],
-        ["Snapshot as of", (x.snapshot_at || snap.as_of) ? fmtIST(x.snapshot_at || snap.as_of) : "Portal sync pending"]];
+      const rows = [["Type", sectionLabel[x.section]],
+        ["Execution", x.mode === "LIVE" ? "Live" : "Paper"], ["Status", x.status || "Deployed"],
+        ["Session date", x.session_date ? fmtDateIST(x.session_date) : "—"],
+        ["Account capital (shared)", x.capital_inr != null ? inr(x.capital_inr) : "—"],
+        ["Capital source", capitalSourceOf(x) || "Account capital"],
+        ["Capital as of", capitalAsOfOf(x) ? fmtIST(capitalAsOfOf(x)) : "—"],
+        ["Margin available", marginAvailOf(x) === null ? "Unavailable" : inr(marginAvailOf(x))],
+        ["Margin used", marginUsedOf(x) === null ? "Unavailable — not returned by the account feed" : inr(marginUsedOf(x))],
+        ["Peak margin today", peakMarginOf(x) === null ? "—" : inr(peakMarginOf(x))],
+        ...(capitalErrorOf(x) ? [["Account feed", capitalErrorOf(x)]] : []),
+        ["Position value", posValueOf(x) === null ? "—" : inr(posValueOf(x))],
+        ["Deployed", x.deploy_date ? fmtDateIST(x.deploy_date) : "—"],
+        ["Open / closed positions", `${num(x.open_positions) ?? asArr(d.positions).length} / ${num(x.closed_positions_count) ?? "—"}`],
+        ["Sync status", syncStatusOf(x) || "—"],
+        ["As of", asOfOf(x) ? fmtIST(asOfOf(x)) : "Sync pending"]];
       return `<h3>Description</h3><p style="color:var(--mut);line-height:1.7">${esc(x.description || d.description || "A Stratexa-managed deployed strategy. Strategy logic stays private; this page shows your positions, P&L, statistics and controls.")}</p>
         <div class="web-table-wrap"><table class="web-table" style="min-width:520px"><tbody>
         ${rows.map(r => `<tr><th style="width:38%">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table></div>`;
@@ -488,11 +808,23 @@
           <div class="msg" id="noteMsg"></div></form>`;
     }
     if (detailTab === "settings") {
-      return `<h3>Settings</h3>${x.settings_enabled
-        ? `<p style="color:var(--mut);line-height:1.65">Editable settings are provided for this strategy. Saved values are validated, audited and synced to the bot by Stratexa — no instant live change.</p>
+      const st = (d.settings && typeof d.settings === "object") ? d.settings : {};
+      const cur = st.current || d.current_settings || snap.settings_current || x.settings || {};
+      const schema = asArr(st.schema || d.settings_schema || x.settings_schema);
+      const editable = st.editable != null ? !!st.editable : !!x.settings_enabled;
+      const labelFor = k => { const f = schema.find(f => f.key === k); return (f && (f.label || f.key)) || k.replace(/_/g, " "); };
+      const curHtml = cur && Object.keys(cur).length
+        ? `<div class="web-table-wrap" style="margin:14px 0"><table class="web-table" style="min-width:480px"><tbody>
+           ${Object.entries(cur).map(([k, v]) => `<tr><th style="width:45%">${esc(labelFor(k))}</th><td>${esc(typeof v === "boolean" ? (v ? "Enabled" : "Disabled") : v)}</td></tr>`).join("")}
+           </tbody></table></div>`
+        : `<p class="empty">No current settings values are synced for this strategy yet.</p>`;
+      return `<h3>Settings</h3>
+        <p style="color:var(--mut)">Status: ${esc(humanStatus(st.status || x.settings_status || "synced"))}${st.reason ? " · " + esc(st.reason) : ""}</p>
+        ${curHtml}${editable
+        ? `<p style="color:var(--mut);line-height:1.65">Editable settings are provided for this strategy. Saved values are validated, audited and written to your strategy config; an open position keeps its entry parameters.</p>
            <div class="sx-actions"><button class="sx-btn primary2" type="button" data-settings="${esc(x.strategy_key)}">Open settings</button></div>`
-        : `<p class="empty">${NO_SETTINGS}. Contact Stratexa support for configuration changes.</p>
-           <div class="sx-actions"><button class="sx-btn is-disabled" type="button" aria-disabled="true" title="${NO_SETTINGS}" data-disabled-reason="${NO_SETTINGS}">Open settings</button></div>`}`;
+        : `<p class="empty">${esc(st.reason || NO_SETTINGS + ". Contact Stratexa support for configuration changes.")}</p>
+           <div class="sx-actions"><button class="sx-btn is-disabled" type="button" aria-disabled="true" title="${NO_SETTINGS}" data-disabled-reason="${esc(st.reason || NO_SETTINGS)}">Open settings</button></div>`}`;
     }
     return "";
   }
@@ -508,11 +840,17 @@
         <a class="sx-btn primary2" href="/portal.html${s.report_strategy_id ? "?strategy=" + encodeURIComponent(s.report_strategy_id) : ""}">Unlock full history · ₹99</a></div>`;
     }
     if (!s.available) {
-      return `<h3>Statistics</h3><p class="empty">${esc(s.reason || "Statistics need a recorded daily P&L series synced from your portal, or an unlocked full-history report. No metrics are estimated.")}</p>
-        <div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Open Live Marketplace</a>
-        ${portalBtn(x, "Open customer portal")}</div>`;
+      return `<h3>Statistics</h3><p class="empty">${esc(s.reason || "Statistics need a recorded daily P&L series synced for this strategy, or an unlocked full-history report. No metrics are estimated.")}</p>
+        <div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Open Live Marketplace</a></div>`;
     }
-    const m = s.metrics || {}, daily = s.daily || [];
+    const m0 = s.metrics || {}, daily = asArr(s.daily || s.daily_pnl);
+    const m = { ...m0,
+      total_pnl: pickNum(m0, ["total_pnl", "total_pnl_inr", "gross_pnl"]),
+      avg_day: pickNum(m0, ["avg_day", "avg_daily_pnl", "average_day"]),
+      win_rate_pct: pickNum(m0, ["win_rate_pct", "win_rate", "winrate_pct"]),
+      max_drawdown_inr: pickNum(m0, ["max_drawdown_inr", "max_drawdown", "drawdown_inr"]),
+      max_drawdown_pct: pickNum(m0, ["max_drawdown_pct", "drawdown_pct"]),
+      roc_pct: pickNum(m0, ["roc_pct", "return_on_capital_pct"]) };
     const kpis = [
       ["Total P&L", signed(m.total_pnl), pnlCls(m.total_pnl)], ["Avg / session", signed(m.avg_day), pnlCls(m.avg_day)],
       ["Win rate", plainPct(m.win_rate_pct), ""], ["Profit factor", m.profit_factor == null ? "—" : Number(m.profit_factor).toFixed(2), ""],
@@ -571,7 +909,7 @@
           <div class="web-mini"><small>Net estimate</small><b class="${pnlCls(cost.net_pnl)}">${signed(cost.net_pnl)}</b></div>
           <div class="web-mini"><small>Cost / session</small><b>${inr(cost.cost_per_session)}</b></div></div>
           <p class="fine">${esc(cost.note || "From recorded fill/cost fields only.")}</p>`
-        : `<p class="empty">${esc(cost.reason || "Cost lab needs recorded fill prices and charges from your portal. Gross figures above exclude brokerage, taxes and slippage.")}</p>`}
+        : `<p class="empty">${esc(cost.reason || "Cost lab needs recorded fill prices and charges for this strategy. Gross figures above exclude brokerage, taxes and slippage.")}</p>`}
       <h3>Full statistics</h3>
       <div class="web-table-wrap"><table class="web-table" style="min-width:520px"><tbody>
         ${kpis.map(k => `<tr><th style="width:45%">${esc(k[0])}</th><td class="${k[2]}">${esc(k[1])}</td></tr>`).join("")}
@@ -586,6 +924,8 @@
     panel.querySelectorAll("[data-symbol]").forEach(b => b.onclick = () => openPositionDrawer(b.dataset.symbol));
     panel.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => showSettings(b.dataset.settings));
     panel.querySelectorAll("[data-disabled-reason]").forEach(b => b.onclick = () => showDisabledNote(b.dataset.disabledReason));
+    panel.querySelectorAll("[data-download]").forEach(b => b.onclick = () => doDownload(b.dataset.download, b));
+    panel.querySelectorAll("[data-goto-reports]").forEach(b => b.onclick = () => showTab("reports"));
     panel.querySelectorAll("[data-note-delete]").forEach(b => b.onclick = async () => {
       if (!confirm("Delete this note?")) return;
       try {
@@ -609,10 +949,10 @@
 
   /* ---------- position drawer ---------- */
   function openPositionDrawer(symbol) {
-    const d = detailData, x = d.strategy, snap = snapOf(x);
-    const allPos = [...(d.positions || []), ...(d.closed_positions || [])]
+    const d = detailData, x = normStrategy(d.strategy || {}), snap = snapOf(x);
+    const allPos = [...asArr(pick(d, ["positions", "open_positions", "open_legs"]) || snap.positions), ...asArr(pick(d, ["closed_positions", "closed_legs"]) || snap.closed_positions)]
       .filter(r => (r.instrument || r.symbol || r.tsym) === symbol);
-    const orders = (d.orders || []).filter(o => (o.instrument || o.symbol || o.tsym) === symbol);
+    const orders = asArr(pick(d, ["orders", "order_book"]) || snap.orders).filter(o => (o.instrument || o.symbol || o.tsym) === symbol);
     const derived = orders.length ? orders : allPos.flatMap(r => {
       const out = [];
       if (r.entry_price != null) out.push({ time: r.entry_time || "", condition: "ENTRY", side: r.side, qty: r.qty, price: r.entry_price });
@@ -637,7 +977,7 @@
     wrap.innerHTML = `<div class="web-drawer-backdrop" data-close-drawer></div>
       <aside class="web-drawer" role="dialog" aria-modal="true" aria-label="${esc(symbol)} position">
         <div class="web-drawer-head"><div>
-          <small>SID ${esc(snap.sid || x.strategy_key)} · ${esc(x.name)} · Run ${esc(snap.run_counter ?? snap.counter ?? snap.cycle ?? "—")} · ${esc(x.broker || "Linked broker")}</small>
+          <small>${esc(x.name)} · ${esc(sectionLabel[x.section] || "")}</small>
           <h2>${esc(symbol)}</h2><span style="color:var(--mut)">${esc(x.mode === "LIVE" ? "Live" : "Paper")} · ${esc(sectionLabel[x.section] || "Subscribed")}</span></div>
           <button class="web-close" type="button" data-close-drawer aria-label="Close">×</button></div>
         <div class="web-drawer-kpis">
@@ -653,9 +993,9 @@
             <td class="${/buy/i.test(o.side || "") ? "pos" : "neg"}"><b>${esc(String(o.side || "—").toUpperCase())}</b></td>
             <td class="num">${esc(o.qty)}</td><td class="num">${esc(o.price)}</td>
             <td class="num">${inr(o.amount)}</td><td class="num">${o.netAfter > 0 ? "+" : ""}${esc(o.netAfter)}</td></tr>`).join("")}
-          </tbody></table></div>` : `<p class="empty">No orders for this symbol are recorded in the central snapshot yet.</p>`}
+          </tbody></table></div>` : `<p class="empty">No orders for this symbol are recorded yet.</p>`}
         <h3 style="font-family:Outfit,sans-serif;margin:24px 0 8px">Price chart</h3>
-        ${chart || `<p class="empty">Candlestick chart unavailable — recorded market candles for this symbol are not synced to the central dashboard yet. Orders above are shown exactly as recorded; no chart is estimated.</p>`}
+        ${chart || `<p class="empty">Candlestick chart unavailable — recorded market candles for this symbol are not synced yet. Orders above are shown exactly as recorded; no chart is estimated.</p>`}
         <p class="fine">Read-only on this deployment · All times IST (Asia/Kolkata)</p>
       </aside>`;
     document.body.appendChild(wrap);
@@ -683,7 +1023,7 @@
           <input name="${esc(f.key)}" data-type="${esc(f.type || "text")}" type="${f.type === "number" ? "number" : f.type === "time" ? "time" : "text"}" value="${esc(v)}" ${f.min !== undefined ? `min="${f.min}" max="${f.max}" step="any"` : ""}>`;
       }).join("");
       modal.innerHTML = `<h2 style="font-family:Outfit,sans-serif;margin-top:0">Strategy settings</h2>
-        <p class="fine">${esc(d.message || "")} Status: ${esc(d.settings_status || "synced")}</p>
+        <p class="fine">${esc(d.message || "")} Status: ${esc(humanStatus(d.settings_status || d.status || "synced"))}</p>
         <form id="settingsForm">${fields}<button class="primary" type="submit">Save settings</button>
         <button class="google" type="button" id="settingsCancel" style="margin-top:10px">Cancel</button>
         <div class="msg" id="settingsMsg"></div></form>`;
@@ -716,9 +1056,8 @@
       const r = await window.StratexaCustomer.squareOff(key);
       alert(r.message || "Square-off submitted.");
     } catch (err) {
-      const urls = (err.data && err.data.portal_urls) || [];
-      alert((err.message || "Open your customer portal to confirm square-off.") + (urls.length ? "\n" + urls.join("\n") : ""));
-      if (urls[0]) window.open(urls[0], "_blank", "noopener");
+      alert((err.message || "Square-off could not be submitted from here.") +
+        "\nPlease retry, or contact Stratexa support on WhatsApp immediately if positions are open.");
     }
   }
   function bindButtons(root) {
@@ -727,6 +1066,8 @@
     root.querySelectorAll("[data-settings]").forEach(b => b.onclick = () => showSettings(b.dataset.settings));
     root.querySelectorAll("[data-square]").forEach(b => b.onclick = () => squareOff(b.dataset.square, "this strategy"));
     root.querySelectorAll("[data-disabled-reason]").forEach(b => b.onclick = () => showDisabledNote(b.dataset.disabledReason));
+    root.querySelectorAll("[data-download]").forEach(b => b.onclick = () => doDownload(b.dataset.download, b));
+    root.querySelectorAll("[data-goto-reports]").forEach(b => b.onclick = () => showTab("reports"));
   }
 
   /* ---------- panels, onboarding, tour ---------- */
@@ -735,7 +1076,7 @@
     $("detailSection").classList.add("hidden");
     $("dashGrid").classList.remove("hidden");
     $("todayHead").classList.remove("hidden");
-    const viewTabs = ["deployed", "mine", "marketplace", "backtests"];
+    const viewTabs = ["deployed", "marketplace", "backtests"];
     if (viewTabs.includes(tab)) {
       dashView = tab;
       document.querySelectorAll("[data-dpanel]").forEach(p => p.classList.toggle("hidden", p.dataset.dpanel !== "deployed"));
@@ -754,18 +1095,205 @@
       ? items.map(x => `<div class="perk" style="margin-bottom:10px"><b>${esc(x.title)}</b><span>${esc(x.detail)}</span></div>`).join("")
       : `<span class="empty">${esc(empty)}</span>`;
   }
+  function paymentAmount(x) {
+    if (num(x.amount_paise) !== null) return x.amount_paise / 100;
+    return pickNum(x, ["amount_inr", "amount", "total_inr"]);
+  }
   function renderReportsProfile() {
-    const d = dashData || {};
-    const profile = $("profile");
-    if (profile) profile.innerHTML = d.profile
-      ? `<div class="perk"><b>${esc(d.profile.name || "Customer")}</b><span>Username: ${esc(d.profile.username || "—")} · Email: ${esc(d.profile.email || "—")} · Phone: ${esc(d.profile.phone || "—")} (${esc(d.profile.phone_verification_status || "")})</span></div>` : "";
-    renderList($("payments"), (d.payments || []).map(x => ({
-      title: x.strategy_id || "Payment",
-      detail: `${x.status} · ₹${(x.amount_paise / 100).toLocaleString("en-IN")} · ${x.created_at ? fmtIST(x.created_at) : ""}`
-    })), "No payments tracked yet.");
-    renderList($("unlocks"), (d.unlocks || d.reports || []).map(x => ({
-      title: x.strategy_id, detail: "History unlocked · " + (x.created_at ? fmtIST(x.created_at) : "")
-    })), "No unlocked reports yet. Unlock a strategy history for ₹99 from the Live Marketplace.");
+    const d = dashData || {}, a = aggNorm();
+    const payments = asArr(d.payments);
+    const items = backtestItems();
+    const fileCount = new Set(items.flatMap(x => asArr(x.files).map(f => f.file_id))).size;
+    const unlocks = asArr(d.unlocks);
+    const reportsBox = $("reportsFull");
+    if (reportsBox) {
+      reportsBox.innerHTML = `
+        <div class="web-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div class="web-kpi"><small>Backtest reports</small><b>${items.length}</b><span>${fileCount} downloadable files</span></div>
+          <div class="web-kpi"><small>Payments tracked</small><b>${payments.length}</b><span>Verified by the Stratexa backend</span></div>
+          <div class="web-kpi"><small>Deployed strategies</small><b>${a.strategy_count}</b><span>${a.live_count} live · ${a.paper_count} paper</span></div>
+        </div>
+        <div class="web-panel"><h2>Backtests &amp; reports</h2>
+        ${items.length ? `<div class="web-table-wrap" style="margin-top:14px"><table class="web-table" style="min-width:720px">
+          <thead><tr><th>Report</th><th>Generated</th><th class="num">Files</th></tr></thead><tbody>
+          ${items.map(x => backtestRow(x, true)).join("")}
+          </tbody></table></div>
+          <p class="fine">Downloads use your signed-in session and are never public links. Identical report packs shared by two strategies are listed under each strategy.</p>`
+          : `<p class="empty">No backtest reports are linked to your deployed strategies yet. Unlock marketplace history for ₹99 from the Live Marketplace.</p>
+             <div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Browse Live Marketplace</a></div>`}
+        ${unlocks.length ? `<h3 style="margin-top:26px">Unlocked marketplace history</h3>
+          <div class="web-table-wrap"><table class="web-table" style="min-width:560px"><thead><tr><th>Strategy</th><th>Unlocked</th></tr></thead>
+          <tbody>${unlocks.map(x => `<tr><td>${esc(pick(x, ["strategy_id", "title", "name"]) || "Report")}</td>
+            <td>${esc(fmtIST(pick(x, ["created_at", "unlocked_at"])))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+        <h3 style="margin-top:26px">Payments</h3>
+        ${payments.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:720px">
+          <thead><tr><th>Item</th><th>Status</th><th class="num">Amount</th><th>Date</th><th class="num">Receipt</th></tr></thead><tbody>
+          ${payments.map(x => `<tr><td><div class="web-strat-name">${esc(pick(x, ["title", "description", "strategy_id", "purpose"]) || "Payment")}</div></td>
+            <td>${esc(x.status || "Recorded")}</td>
+            <td class="num">${paymentAmount(x) === null ? "—" : inr(paymentAmount(x))}</td>
+            <td>${esc(fmtIST(pick(x, ["created_at", "paid_at", "date"])))}</td>
+            <td><div class="web-row-actions">${downloadBtn(x, "Download") || `<span class="sx-meta">On request</span>`}</div></td></tr>`).join("")}
+          </tbody></table></div>`
+          : `<p class="empty">No payments tracked yet. ₹99 history unlocks and subscription payments verified by the backend will appear here.</p>`}
+        </div>`;
+      bindButtons(reportsBox);
+    }
+    renderProfile(a);
+  }
+
+  function renderProfile(a) {
+    const box = $("profileFull"); if (!box) return;
+    a = a || aggNorm();
+    const d = dashData || {}, prof = { ...(me || {}), ...(d.profile || {}) };
+    const name = pick(prof, ["name", "full_name"]) || "Customer";
+    const username = pick(prof, ["username"]) || "—";
+    const email = pick(prof, ["email"]) || "";
+    const emailPlaceholder = !!(prof.email_is_placeholder || prof.email_placeholder ||
+      /placeholder|example\.|@customers\.stratexa\.in|@stratexa\.local|no-?reply/i.test(email));
+    const phone = pick(prof, ["phone", "phone_number", "whatsapp"]) || "";
+    const phoneStatus = prof.phone_verified === true || String(prof.phone_verification_status || "") === "verified"
+      ? "Verified" : (String(prof.phone_verification_status || "") === "grandfathered"
+        ? (phone ? "On file (existing customer)" : "Not added (existing customer)")
+        : (phone ? "Verification pending" : "Not added"));
+    const memberSince = pick(prof, ["member_since", "created_at", "joined_at", "registered_at"]);
+    const plan = pick(prof, ["plan", "plan_name", "subscription_plan"]) ||
+      (a.strategy_count ? "Deployed customer" : "Free account");
+    const services = asArr(prof.services).map(v => typeof v === "string" ? v
+      : `${v.name || v.strategy_key}${v.mode ? " (" + (v.mode === "LIVE" ? "Live" : "Paper") + ")" : ""}`);
+    const initials = name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "S";
+    const infoRow = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+    box.innerHTML = `
+      <div class="web-panel">
+        <div class="web-profile-head"><span class="web-avatar big" aria-hidden="true">${esc(initials)}</span>
+          <div><h2>${esc(name)}</h2><p class="sub">@${esc(username)}${memberSince ? " · Member since " + esc(fmtDateIST(memberSince)) : ""}</p></div>
+          <span class="web-tag subscribed">${esc(plan)}</span></div>
+        <div class="web-two" style="margin-top:18px">
+          <div><h3>Account</h3><div class="web-summary-rows">
+            ${infoRow("Name", esc(name))}
+            ${infoRow("Username", esc(username))}
+            ${infoRow("Email", email ? esc(email) : "Not set")}
+            ${infoRow("Phone (WhatsApp)", phone ? esc(phone) : "Not added")}
+            ${infoRow("Phone status", esc(phoneStatus))}
+            ${infoRow("Member since", memberSince ? esc(fmtDateIST(memberSince)) : "—")}
+          </div>
+          ${emailPlaceholder ? `<p class="web-warn">This looks like a placeholder email. Add your real email below so reports, receipts and password resets reach you.</p>` : ""}
+          <form id="emailForm" class="web-note-form">
+            <label for="profileEmail">${email ? "Update email" : "Add email"}</label>
+            <input id="profileEmail" type="email" required placeholder="you@example.com" autocomplete="email">
+            <button class="sx-btn primary2" type="submit">Save email</button>
+            <div class="msg" id="emailMsg" role="status"></div>
+          </form>
+          ${phoneStatus !== "Verified" ? `<form id="phoneForm" class="web-note-form">
+            <label for="profilePhone">Verify WhatsApp number</label>
+            <input id="profilePhone" type="tel" required placeholder="+91 98765 43210" value="${esc(phone)}" autocomplete="tel">
+            <button class="sx-btn" type="submit">Get verification code</button>
+            <div class="msg" id="phoneFormMsg" role="status"></div>
+            <div id="phoneFormCode"></div>
+            <p class="fine">No OTP is sent to you — you send the code to Stratexa on WhatsApp from your number and the desk confirms it. Automated OTP is not enabled yet.</p>
+          </form>` : `<p class="fine">Phone verified for purchases and account recovery.</p>`}
+          </div>
+          <div><h3>Strategies &amp; capital</h3><div class="web-summary-rows">
+            ${infoRow("Strategies", `${a.strategy_count} (${a.bySection.subscribed} Subscribed · ${a.bySection.prebuilt} Pre-Built · ${a.bySection.own} Own Coded)`)}
+            ${infoRow("Live / Paper", `${a.live_count} / ${a.paper_count}`)}
+            ${infoRow("Account capital (shared)", dashOr(a.capital, inr))}
+            ${infoRow("Capital source", esc(a.capital_source || "Account capital") + (a.capital_as_of ? " · " + esc(fmtIST(a.capital_as_of)) : ""))}
+            ${infoRow("Today P&amp;L", `<span class="${pnlCls(a.pnl)}">${dashOr(a.pnl, signed)}</span> <small>Live ${dashOr(a.live_pnl, signed)} · Paper ${dashOr(a.paper_pnl, signed)}</small>`)}
+            ${infoRow("Margin available / used", `${dashOr(a.margin_avail, inr)} / ${dashOr(a.margin_used, inr)}`)}
+            ${infoRow("Plan / services", esc(plan) + (services.length ? "<br><small>" + esc(services.join(", ")) + "</small>" : "") + (prof.plan_note ? "<br><small>" + esc(prof.plan_note) + "</small>" : ""))}
+          </div>
+          <h3 style="margin-top:22px">Support</h3>
+          <p class="empty" style="margin:0">Deployment, settings or square-off help — message Stratexa any time.</p>
+          <div class="sx-actions">
+            <a class="sx-btn primary2" href="https://wa.me/919150087233" target="_blank" rel="noopener">WhatsApp support</a>
+            <a class="sx-btn" href="mailto:hello@stratexa.in">hello@stratexa.in</a>
+            <button class="sx-btn" type="button" data-tour>Show me around</button>
+            <button class="sx-btn" type="button" id="replayOnboarding">Replay welcome choices</button>
+          </div></div>
+        </div>
+      </div>
+      <div class="web-panel"><h2>Security</h2>
+        <div class="web-two" style="margin-top:14px">
+          <form id="passwordForm" class="web-note-form" style="margin-top:0">
+            <label for="curPw">Current password</label>
+            <input id="curPw" type="password" required autocomplete="current-password">
+            <label for="newPw">New password (min. 8 characters)</label>
+            <input id="newPw" type="password" required minlength="8" autocomplete="new-password">
+            <button class="sx-btn primary2" type="submit">Change password</button>
+            <div class="msg" id="pwMsg" role="status"></div>
+            <p class="fine">Forgot your current password? Sign out and use “Forgot password?” on the sign-in screen to get a reset link by email.</p>
+          </form>
+          <div><h3 style="margin-top:0">Sessions</h3>
+            <div id="sessionsBox"><p class="empty">Loading sessions…</p></div>
+            <div class="sx-actions">
+              <button class="sx-btn danger" type="button" id="logoutAllBtn">Sign out everywhere</button>
+              <button class="sx-btn" type="button" id="profileSignOut">Sign out</button>
+            </div>
+            <p class="fine">Use a unique password. Contact hello@stratexa.in to rotate credentials or update strategy assignment.</p>
+          </div>
+        </div>
+      </div>`;
+    box.querySelectorAll("[data-tour]").forEach(b => b.onclick = openTour);
+    const replay = $("replayOnboarding"); if (replay) replay.onclick = openOnboarding;
+    const msg = (id, t, ok) => { const m = $(id); if (m) { m.textContent = t; m.className = "msg show " + (ok ? "ok" : "err"); } };
+    $("emailForm").onsubmit = async e => {
+      e.preventDefault();
+      try {
+        const r = await window.StratexaCustomer.updateEmail($("profileEmail").value.trim());
+        msg("emailMsg", (r && r.message) || "Email saved. Check your inbox if a confirmation was sent.", true);
+        dashData = await window.StratexaCustomer.dashboard().catch(() => dashData); renderReportsProfile();
+      } catch (err) {
+        msg("emailMsg", err.status === 404 || err.status === 501
+          ? "Email update is not enabled on the backend yet — email hello@stratexa.in and the desk will update it."
+          : (err.message || "Could not save email."));
+      }
+    };
+    const phoneForm = $("phoneForm");
+    if (phoneForm) phoneForm.onsubmit = async e => {
+      e.preventDefault();
+      try {
+        const r = await window.StratexaCustomer.phoneStart($("profilePhone").value.trim());
+        if (r.phone_verified) { msg("phoneFormMsg", "Phone verified.", true); return; }
+        $("phoneFormCode").innerHTML = `<div class="code" style="font-family:'JetBrains Mono',monospace;font-size:1.5rem;letter-spacing:.2em;text-align:center;padding:12px;border:1px dashed var(--line);border-radius:12px;margin:10px 0">${esc(r.code || "")}</div>
+          <a class="sx-btn primary2" href="${esc(r.whatsapp_url || "#")}" target="_blank" rel="noopener">Send code via WhatsApp</a>`;
+        msg("phoneFormMsg", (r.message || "Code ready.") + " Status: pending confirmation.", true);
+      } catch (err) { msg("phoneFormMsg", err.message || "Could not start phone verification."); }
+    };
+    $("passwordForm").onsubmit = async e => {
+      e.preventDefault();
+      try {
+        const r = await window.StratexaCustomer.changePassword($("curPw").value, $("newPw").value);
+        msg("pwMsg", (r && r.message) || "Password updated.", true); e.target.reset();
+      } catch (err) {
+        msg("pwMsg", err.status === 404 || err.status === 501
+          ? "In-dashboard password change is not enabled yet — use “Forgot password?” on the sign-in screen for a reset link."
+          : (err.message || "Could not change password."));
+      }
+    };
+    const doSignOut = async () => { try { await window.StratexaCustomer.logout(); } catch {} location.reload(); };
+    $("profileSignOut").onclick = doSignOut;
+    $("logoutAllBtn").onclick = async () => {
+      if (!confirm("Sign out on all devices?")) return;
+      try { await window.StratexaCustomer.logoutAll(); location.reload(); }
+      catch (err) {
+        if (err.status === 404 || err.status === 501) {
+          showDisabledNote("Sign-out-everywhere is not enabled yet — signing out this device only.");
+          doSignOut();
+        } else alert(err.message || "Could not sign out everywhere.");
+      }
+    };
+    (async () => {
+      const sb = $("sessionsBox"); if (!sb) return;
+      try {
+        const r = await window.StratexaCustomer.sessions();
+        const rows = asArr(r.sessions || r);
+        sb.innerHTML = rows.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:420px"><thead><tr><th>Device</th><th>Last active</th><th></th></tr></thead><tbody>
+          ${rows.map(x => `<tr><td>${esc(x.device || x.user_agent || "Session")}${x.current ? " · this device" : ""}</td>
+            <td>${esc(fmtIST(x.last_active_at || x.created_at))}</td><td>${x.current ? "" : ""}</td></tr>`).join("")}
+          </tbody></table></div>` : `<p class="empty">Only this session is listed.</p>`;
+      } catch {
+        sb.innerHTML = `<p class="empty">Session list is not published by the backend yet. You are signed in on this device; sign out below when done on a shared computer.</p>`;
+      }
+    })();
   }
   function onboardingKey() { return "sxOnboarded:" + ((me && (me.email || me.username)) || "user"); }
   function maybeOnboarding() {
@@ -788,7 +1316,7 @@
   }
   let tourStep = 0;
   const tourSteps = [
-    ["Your deployed strategies", "The Deployed tab lists every strategy linked to your account — Subscribed, Pre-Built and My Own Strategy — with capital, positions, P&L, run counter and multiplier."],
+    ["Your deployed strategies", "The Deployed tab lists every strategy linked to your account — Subscribed, Pre-Built and Own Coded — with account capital, positions, realised/unrealised P&L and status."],
     ["Strategy detail", "Click Manage on any strategy for Positions, Statistics, Payoff, Intraday P&L, Notification Log, Backtests, Description, User Notes and Settings where provided."],
     ["Positions & charts", "Inside Positions, click a symbol to see its orders, net position and price chart where recorded market data is available."],
     ["Live P&L ticker", "The scrolling strip on top shows Stratexa strategy P&L — live during market hours, last session after close — on public pages and inside your dashboard."],
@@ -820,6 +1348,34 @@
     document.querySelectorAll("[data-dtab]").forEach(b => b.onclick = () => showTab(b.dataset.dtab));
     document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => showTab(b.dataset.view));
     document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => showTab(b.dataset.goto));
+    const userBtn = $("userMenuBtn"), userMenu = $("userMenu");
+    if (userBtn && userMenu) {
+      const closeMenu = (focusBack) => {
+        userMenu.classList.add("hidden"); userBtn.setAttribute("aria-expanded", "false");
+        if (focusBack) userBtn.focus();
+      };
+      const openMenu = () => {
+        userMenu.classList.remove("hidden"); userBtn.setAttribute("aria-expanded", "true");
+        const first = userMenu.querySelector("[role=menuitem]"); if (first) first.focus();
+      };
+      userBtn.onclick = e => { e.stopPropagation(); userMenu.classList.contains("hidden") ? openMenu() : closeMenu(false); };
+      userBtn.addEventListener("keydown", e => {
+        if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { e.preventDefault(); openMenu(); }
+        if (e.key === "Escape") closeMenu(true);
+      });
+      userMenu.addEventListener("keydown", e => {
+        const items = [...userMenu.querySelectorAll("[role=menuitem]")];
+        const idx = items.indexOf(document.activeElement);
+        if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
+        if (e.key === "ArrowDown") { e.preventDefault(); (items[idx + 1] || items[0]).focus(); }
+        if (e.key === "ArrowUp") { e.preventDefault(); (items[idx - 1] || items[items.length - 1]).focus(); }
+        if (e.key === "Tab") closeMenu(false);
+      });
+      userMenu.addEventListener("click", () => closeMenu(false));
+      document.addEventListener("click", e => {
+        if (!userMenu.classList.contains("hidden") && !e.target.closest(".web-user-menu")) closeMenu(false);
+      });
+    }
     const themeBtn = $("appThemeBtn");
     if (themeBtn) themeBtn.onclick = () => {
       const t = document.documentElement.dataset.theme === "light" ? "dark" : "light";

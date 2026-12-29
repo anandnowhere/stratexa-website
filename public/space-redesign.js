@@ -96,16 +96,6 @@
    tabs.innerHTML=[['Terms','/terms.html'],['Privacy','/privacy.html'],['Refunds','/refund.html'],['Cookies','/cookie.html']]
      .map(([l,h])=>`<a class="${path===h?'active':''}" href="${h}">${l}</a>`).join('');main.prepend(tabs);}
  }
- // Dashboard tabs + honest Buy/Custom section (existing API wiring unchanged).
- const dash=document.getElementById('dashView');
- if(dash&&!dash.querySelector('.sx-dash-tabs')){
-   const tabs=document.createElement('nav');tabs.className='sx-dash-tabs';
-   tabs.innerHTML='<a href="#buyStrategies">Buy Strategies</a><a href="#strategies">My Strategies</a><a href="#reportsSection">Reports &amp; Payments</a><a href="#profileSection">Profile &amp; Security</a>';
-   dash.prepend(tabs);
-   const buy=document.createElement('section');buy.id='buyStrategies';
-   buy.innerHTML='<h2>Buy Strategies</h2><p class="empty">Choose a predefined strategy in the Live Marketplace, or request a custom strategy consultation. Provisioning is confirmed by the Stratexa desk after payment verification — this page does not fake VPS, static-IP or broker execution.</p><p><a href="/portal.html">Open Live Marketplace →</a> · <a href="https://wa.me/919150087233" target="_blank" rel="noopener">WhatsApp consultation →</a></p>';
-   dash.insertBefore(buy,dash.children[2]||null);
- }
    /* Conversion: pricing calculator + timeline + risk (published prices/data only) */
    function money(n){return '₹'+Number(n||0).toLocaleString('en-IN')}
    function timelineHTML(){return `<section class="sx-conv"><span class="sx-kicker">After you pay</span><h2>What happens next</h2>
