@@ -890,7 +890,7 @@
           <td class="num ${cur ? pnlCls(cur.pnl) : ""}">${cur ? moneyCur(cur.pnl, s.currency) : "—"}</td>
           <td class="num">${st.gross_pnl != null && !isPaperMkt(s) ? moneyCur(st.gross_pnl, s.currency) + " · " + pct(st.roc_pct) : "Paper"}</td>
           <td class="num">${esc(s.capital_label || inr(s.capital_inr))}</td>
-          <td>${esc(risk.label)}${risk.dd !== null ? " · −" + Number(risk.dd).toFixed(1) + "%" : ""}</td>
+          <td>${esc(risk.label)}${risk.dd !== null ? " · −" + Number(risk.dd).toFixed(1) + "%" : ""}${!isPaperMkt(s) && unlockedFor(s) ? `<br><span class="mkt-unlocked">✓ Detailed risk unlocked</span>` : ""}</td>
           <td class="num">${inr(s.monthly_license)}</td>
           <td>${compareToggleHtml(s.id, s.code)}</td>
           <td><div class="web-row-actions"><a class="sx-btn" href="/portal.html?strategy=${encodeURIComponent(s.id)}">Metrics</a>
@@ -926,7 +926,7 @@
       <select id="${id}">${opts.map(([v, l]) =>
         `<option value="${esc(v)}" ${String(val) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
     return `<div class="mkt-head"><p class="sub">All ${market.strategies.length} subscribed marketplace strategies with
-        live / last-session P&amp;L. Current month is free; detailed risk and full history stay in the ₹99 unlock.
+        live / last-session P&amp;L. Current month is free; ${asArr((dashData || {}).unlocks).length ? "strategies marked unlocked show detailed risk and full history for your account; others stay in the ₹99 unlock." : "detailed risk and full history stay in the ₹99 unlock."}
         Looking for a template or your own rules?
         <button type="button" class="mkt-crosslink" data-goto-create>Create / Custom →</button></p>
       <span class="mkt-asof" id="mktAsof">${marketOpenIST()

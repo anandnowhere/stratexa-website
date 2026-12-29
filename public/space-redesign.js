@@ -112,6 +112,45 @@
      if(main){const wrap=document.createElement('div');wrap.className='container';
        wrap.innerHTML=timelineHTML();main.appendChild(wrap);}
    }
+  /* Entitlement state for unlock CTAs: never ask an entitled account to pay
+     again, and never flash the ₹99 ask before the check resolves. Signed-out
+     (401) resolves as unentitled. Refetched on focus/pageshow and whenever
+     the portal reports a change, so account switches update in place. */
+  const sxEnt={ready:false,ids:new Set(),loading:null};
+  function sxLoadEntitlements(){
+    if(sxEnt.loading)return sxEnt.loading;
+    const ensure=window.StratexaCustomer?Promise.resolve():new Promise(res=>{
+      const load=src=>new Promise(r=>{const el=document.createElement('script');el.src=src;el.onload=r;el.onerror=r;document.head.appendChild(el);});
+      load('/config.js').then(()=>load('/customer-auth.js')).then(res);
+    });
+    sxEnt.loading=ensure.then(()=>window.StratexaCustomer?window.StratexaCustomer.entitlements():null)
+      .then(data=>{
+        const list=(data&&(data.unlocks||data.entitlements||data.strategies))||[];
+        sxEnt.ids=new Set(list.map(x=>typeof x==='string'?x:(x.strategy_id||x.id)).filter(Boolean));
+      })
+      .catch(()=>{sxEnt.ids=new Set();})
+      .then(()=>{sxEnt.ready=true;sxEnt.loading=null;
+        if(window.__sxRenderRisk)window.__sxRenderRisk();});
+    return sxEnt.loading;
+  }
+  window.addEventListener('sx:entitlements-changed',e=>{
+    const ids=e&&e.detail&&e.detail.unlocked;
+    if(Array.isArray(ids)){sxEnt.ids=new Set(ids);sxEnt.ready=true;
+      if(window.__sxRenderRisk)window.__sxRenderRisk();}
+    else sxLoadEntitlements();
+  });
+  window.addEventListener('focus',sxLoadEntitlements);
+  window.addEventListener('pageshow',sxLoadEntitlements);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sxLoadEntitlements();});
+  sxLoadEntitlements();
+  function sxUnlockBanner(st){
+    if(!st.has_csv)return '';
+    if(!sxEnt.ready)
+      return `<div class="sx-risk-unlock sx-risk-unlock--checking" aria-busy="true"><div><strong>Full history &amp; detailed risk</strong><p>Checking your account's unlock status…</p></div></div>`;
+    if(sxEnt.ids.has(st.id))
+      return `<div class="sx-risk-unlock sx-risk-unlock--done"><div><strong>✓ Full history unlocked</strong><p>${st.code} full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter are unlocked for your account — no further payment needed.</p></div><span class="sx-risk-actions"><a class="sx-risk-cta" href="#history">View full history</a><a class="sx-risk-cta sx-risk-cta--ghost" href="#deploy">Subscribe to ${st.code}</a></span></div>`;
+    return `<div class="sx-risk-unlock"><div><strong>🔓  ₹99 unlock adds the full picture</strong><p>Full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter — entitled accounts only.</p></div><a class="sx-risk-cta" href="/portal.html?strategy=${encodeURIComponent(st.id)}&intent=unlock#history">Unlock full history · ₹99</a></div>`;
+  }
    fetch('/portal_summary.json',{cache:'no-store'}).then(r=>r.json()).then(data=>{
      const list=data.strategies||[];
      const sel=document.getElementById('sxCalcLicense');
@@ -133,8 +172,9 @@
          ${row('Control','Square-off / kill-switch in your dashboard','⏻')}
          ${row('Costs','Gross basis · 0 brokerage / slippage / taxes in records','≡')}
        </div>
-       <div class="sx-risk-unlock"><div><strong>🔓  ₹99 unlock adds the full picture</strong><p>Full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter — entitled accounts only.</p></div><a class="sx-risk-cta" href="/portal.html?strategy=${encodeURIComponent(st.id)}&intent=unlock#history">Unlock full history · ₹99</a></div>
+       ${sxUnlockBanner(st)}
        <p class="sx-risk-note">Past performance ≠ future returns. Software &amp; automation tools, not investment advice; not SEBI-registered.</p>`;};
+    window.__sxRenderRisk=renderRisk;
      renderRisk();
      const hc=document.getElementById('heroCode');
      if(hc&&window.MutationObserver)new MutationObserver(renderRisk).observe(hc,{childList:true,characterData:true,subtree:true});
