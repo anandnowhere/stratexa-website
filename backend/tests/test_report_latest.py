@@ -226,3 +226,65 @@ def test_sync_stale_and_spot_source_exit_nonzero(settings, tmp_path,
     assert sync.trading_days_old(
         datetime(2026, 12, 25).date(), datetime(2026, 12, 28).date(),
         set()) == 1  # Fri -> Mon is one trading day
+
+
+def _write_manifest(settings, *, leak_passed=True, hash_ok=True, internal=False):
+    import hashlib, json
+    root = pathlib.Path(settings.private_data_dir) / "report_pipeline"
+    (root / "customer" / "pdf").mkdir(parents=True, exist_ok=True)
+    (root / "customer" / "csv").mkdir(parents=True, exist_ok=True)
+    (root / "internal").mkdir(parents=True, exist_ok=True)
+    pdf = root / "customer" / "pdf" / "strat_2_APEX_Report_Card.pdf"
+    pdf.write_bytes(make_pdf("manifest APEX"))
+    csv_f = root / "customer" / "csv" / "strat_2_APEX_Daywise_Report.csv"
+    csv_f.write_text("Date,Gross PnL\n2026-12-29,-4654.50\n")
+    secret = root / "internal" / "strat_2_APEX_internal_trades.csv"
+    secret.write_text("spot_at_entry\n24900\n")
+    def meta(p, private=False):
+        return {"size_bytes": p.stat().st_size,
+                "sha256": hashlib.sha256(p.read_bytes()).hexdigest() if hash_ok else "0" * 64,
+                **({"private": True} if private else {})}
+    entry = {"strategy_id": "strat_2", "code": "APEX", "status": "OK",
+             "last_session_date": "2026-12-29",
+             "report_updated_at_ist": "2026-12-29T18:57:48+05:30",
+             "paths": {"customer_pdf": str(secret if internal else pdf),
+                       "customer_day_csv": str(csv_f),
+                       "internal_trade_csv": str(secret)},
+             "files": {"customer_pdf": meta(pdf), "customer_day_csv": meta(csv_f),
+                       "internal_trade_csv": meta(secret, private=True)},
+             "leak_scan": {"passed": leak_passed, "violations": []}}
+    (root / "manifest.json").write_text(json.dumps(
+        {"strategies": {"strat_2": entry}, "errors": []}))
+    return pdf, csv_f
+
+
+def test_manifest_report_wins_and_entitled_download(settings):
+    pdf, csv_f = _write_manifest(settings)
+    store = ReportStore(settings)
+    latest = store.latest_report("strat_2", "pdf")
+    assert latest.path == pdf.resolve()
+    assert latest.updated_at_iso == "2026-12-29T18:57:48+05:30"
+    assert store.latest_report("APEX", "csv").path == csv_f.resolve()
+    history = store.history("strat_2")
+    assert history["report_updated_at_human"] == "29 Dec 2026, 06:57 PM IST"
+    with entitled_client(settings) as c:
+        r = c.get("/reports/strat_2/files/pdf")
+        assert r.status_code == 200 and r.content == pdf.read_bytes()
+        r = c.get("/reports/strat_2/files/csv")
+        assert r.status_code == 200 and b"2026-12-29" in r.content
+    # Unentitled / unauthenticated stay blocked.
+    with TestClient(main_mod.create_app(settings)) as c:
+        assert c.get("/reports/strat_2/files/pdf").status_code == 401
+        register(c, email="b@example.com")
+        assert c.get("/reports/strat_2/files/pdf").status_code == 403
+
+
+def test_manifest_hash_leak_and_internal_never_served(settings):
+    from stratexa_api.services import ManifestStore
+    _write_manifest(settings, hash_ok=False)
+    store = ManifestStore(pathlib.Path(settings.manifest_path))
+    assert store.get_customer_file("strat_2", "pdf") is None
+    _write_manifest(settings, leak_passed=False)
+    assert store.get_customer_file("strat_2", "pdf") is None
+    _write_manifest(settings, internal=True)
+    assert store.get_customer_file("strat_2", "pdf") is None

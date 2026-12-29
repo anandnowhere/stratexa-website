@@ -38,6 +38,7 @@ class Settings:
     report_summary_path: str = field(default_factory=lambda: os.getenv("REPORT_SUMMARY_PATH", ""))
     report_history_dir: str = field(default_factory=lambda: os.getenv("REPORT_HISTORY_DIR", ""))
     report_files_dir: str = field(default_factory=lambda: os.getenv("REPORT_FILES_DIR", ""))
+    report_manifest_path: str = field(default_factory=lambda: os.getenv("REPORT_MANIFEST_PATH", ""))
     # Daily generation dir on OVH that sync_latest_reports.py copies FROM
     # (read-only there); entitled downloads are served only from files_dir.
     report_source_dir: str = field(default_factory=lambda: os.getenv(
@@ -71,6 +72,9 @@ class Settings:
     @property
     def files_dir(self) -> str:
         return self.report_files_dir or f"{self.private_data_dir}/reports"
+    @property
+    def manifest_path(self) -> str:
+        return self.report_manifest_path or f"{self.private_data_dir}/report_pipeline/manifest.json"
     @property
     def razorpay_configured(self) -> bool:
         return bool(self.razorpay_key_id and self.razorpay_key_secret)

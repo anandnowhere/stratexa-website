@@ -1,5 +1,5 @@
 from __future__ import annotations
-import csv, io, json, re, smtplib, time, zlib
+import csv, hashlib, io, json, re, smtplib, time, zlib
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from email.message import EmailMessage
@@ -264,6 +264,66 @@ def ist_from_mtime(mtime: float) -> datetime:
     return datetime.fromtimestamp(mtime, tz=timezone.utc).astimezone(IST)
 
 
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+class ManifestStore:
+    """Resolves latest customer-safe PDF/CSV from report_pipeline manifest.json.
+
+    Refuses internal/ paths, private-flagged files, failed leak scans,
+    non-OK strategies, paths outside the manifest root, and SHA-256
+    mismatches. Internal trade CSVs are therefore never served.
+    """
+    def __init__(self, manifest_path: Path):
+        self.manifest_path = Path(manifest_path)
+    def _load(self) -> dict:
+        return json.loads(self.manifest_path.read_text(encoding="utf-8"))
+    def resolve_entry(self, strategy_id_or_code: str) -> dict | None:
+        try:
+            strats = self._load().get("strategies") or {}
+        except (OSError, ValueError):
+            return None
+        if strategy_id_or_code in strats:
+            return strats[strategy_id_or_code]
+        for entry in strats.values():
+            if str(entry.get("code") or "").upper() == str(strategy_id_or_code).upper():
+                return entry
+        return None
+    def get_customer_file(self, strategy_id_or_code: str, kind: str) -> LatestReport | None:
+        if kind not in {"pdf", "csv"}:
+            return None
+        entry = self.resolve_entry(strategy_id_or_code)
+        if not entry or entry.get("status") != "OK":
+            return None
+        if not (entry.get("leak_scan") or {}).get("passed"):
+            return None
+        key = "customer_pdf" if kind == "pdf" else "customer_day_csv"
+        raw_path = (entry.get("paths") or {}).get(key)
+        fmeta = (entry.get("files") or {}).get(key) or {}
+        if not raw_path or fmeta.get("private"):
+            return None
+        path = Path(raw_path).resolve()
+        root = self.manifest_path.resolve().parent
+        if root not in path.parents or "internal" in path.parts or not path.is_file():
+            return None
+        expected = fmeta.get("sha256")
+        if expected and _sha256_file(path) != expected:
+            return None
+        updated = None
+        raw_updated = entry.get("report_updated_at_ist")
+        if raw_updated:
+            try:
+                updated = datetime.fromisoformat(str(raw_updated)).astimezone(IST)
+            except ValueError:
+                updated = None
+        return LatestReport(path=path, kind=kind,
+                            updated_at=updated or ist_from_mtime(path.stat().st_mtime))
+
+
 class PrivateDataUnavailable(FileNotFoundError):
     """Private report payloads have not been imported to OVH yet."""
 
@@ -320,6 +380,14 @@ class ReportStore:
         return None
 
     def latest_report(self, strategy_id: str, kind: str) -> LatestReport | None:
+        # Daily report_pipeline manifest is authoritative when present;
+        # legacy private reports dir remains the fallback.
+        try:
+            found = ManifestStore(self._guard_path(Path(self.s.manifest_path))).get_customer_file(strategy_id, kind)
+            if found is not None and self._is_valid(found.path, kind):
+                return found
+        except PrivateDataUnavailable:
+            return None
         try:
             strat, record = self._history_record(strategy_id)
             return self._latest(strat, record, kind)
@@ -332,7 +400,26 @@ class ReportStore:
         sid = strat.get("id") if strat else strategy_id
         if not sid or "/" in sid or ".." in sid: return None
         p = self._guard_path(Path(self.s.history_dir) / f"{sid}.json")
-        if not p.is_file(): return None
+        if not p.is_file():
+            entry = ManifestStore(self._guard_path(Path(self.s.manifest_path))).resolve_entry(sid)
+            if not entry:
+                return None
+            record = {"strategy_id": sid, "sessions": []}
+            data = dict(record)
+            latest = {k: self.latest_report(sid, k) for k in ("pdf", "csv")}
+            for kind in ("pdf", "csv"):
+                found = latest[kind]
+                data[f"has_{kind}_file"] = bool(found)
+                data[f"has_{kind}"] = bool(found)
+                data[f"{kind}_updated_at"] = found.updated_at_iso if found else None
+                data[f"{kind}_updated_at_human"] = found.updated_at_human if found else None
+            stamps = [x.updated_at for x in latest.values() if x]
+            newest = max(stamps) if stamps else None
+            data["report_updated_at"] = newest.isoformat(timespec="seconds") if newest else None
+            data["report_updated_at_human"] = (
+                newest.strftime("%d %b %Y, %I:%M %p IST") if newest else None)
+            data["last_session_date"] = entry.get("last_session_date")
+            return data
         record = json.loads(p.read_text())
         # Never hand back public download URLs; files are served entitled-only
         # via /reports/{id}/files/{pdf,csv}. Expose availability + freshness.
@@ -340,7 +427,7 @@ class ReportStore:
         data.pop("pdf_url", None); data.pop("pdf_file", None)
         data.pop("csv_url", None); data.pop("csv_file", None)
         gen = bool(data.get("sessions") or (strat and strat.get("monthly_returns")))
-        latest = {k: self._latest(strat, record, k) for k in ("pdf", "csv")}
+        latest = {k: (self.latest_report(sid, k) or self._latest(strat, record, k)) for k in ("pdf", "csv")}
         for kind in ("pdf", "csv"):
             found = latest[kind]
             data[f"has_{kind}_file"] = bool(found or gen)
