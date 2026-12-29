@@ -56,6 +56,12 @@ CREATE TABLE IF NOT EXISTS customer_strategy_notes(
  created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_customer_strategy_notes_customer
  ON customer_strategy_notes(customer_id,strategy_key,created_at);
+CREATE TABLE IF NOT EXISTS intraday_mtm(
+ strategy_id TEXT NOT NULL, date TEXT NOT NULL, minute INTEGER NOT NULL,
+ mtm REAL NOT NULL, realized REAL NOT NULL DEFAULT 0, unrealized REAL NOT NULL DEFAULT 0,
+ status TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'recorded',
+ updated_at TEXT NOT NULL, PRIMARY KEY(strategy_id,date,minute));
+CREATE INDEX IF NOT EXISTS idx_intraday_mtm_date ON intraday_mtm(date,strategy_id);
 """
 
 class Database:

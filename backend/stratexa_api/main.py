@@ -12,6 +12,7 @@ from .config import Settings
 from .db import Database
 from .security import hash_password, verify_password, new_token, token_hash, hmac_sha256_hex
 from .services import EmailService, LiveFeed, PrivateDataUnavailable, RazorpayClient, ReportStore, filter_live_for_strategies, verify_google_id_token
+from . import intraday as intraday_mod
 
 def now() -> datetime: return datetime.now(timezone.utc)
 def iso(dt: datetime) -> str: return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -507,6 +508,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     email_svc, live_feed, reports = EmailService(s), LiveFeed(s), ReportStore(s)
     app = FastAPI(title="Stratexa Customer API", version="1.0.0")
     app.state.settings, app.state.db = s, db
+    app.state.intraday_recorder = None
+    if s.intraday_recorder_enabled and s.app_env != "test":
+        recorder = intraday_mod.IntradayRecorder(db, s.live_feed_urls, s.intraday_recorder_interval_seconds)
+        recorder.start()
+        app.state.intraday_recorder = recorder
     app.add_middleware(CORSMiddleware, allow_origins=list(s.cors_origins), allow_credentials=True,
                        allow_methods=["GET", "POST", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Admin-Key"])
     buckets: dict[str, deque] = defaultdict(deque)
@@ -835,6 +841,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             except PrivateDataUnavailable: return None,False
             if strat: return strat,has_entitlement(customer_id,strat.get("id") or str(cand))
         return None,False
+    def recorded_intraday(x, snap, entitled_strat):
+        base = build_intraday(snap, entitled_strat)
+        sid = (entitled_strat or {}).get("id") or x.get("strategy_key")
+        if sid not in intraday_mod.KNOWN_STRATEGIES:
+            return base
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d")
+        served = today
+        points = intraday_mod.get_series(db, sid, today)
+        if not points:
+            latest = intraday_mod.latest_series_date(db, sid, today)
+            if latest:
+                points = intraday_mod.get_series(db, sid, latest); served = latest
+        if not points:
+            return base
+        sources = sorted({pt["source"] for pt in points})
+        label = ("Reconstructed from historical market prices, then live recorded minute MTM"
+                 if "reconstructed" in sources and "recorded" in sources else
+                 "Reconstructed from historical market prices · minute MTM"
+                 if sources == ["reconstructed"] else
+                 "Live recorded minute MTM (realised + unrealised)")
+        return {**base, "available": True, "reason": None, "date": served,
+                "is_today": served == today, "source_label": label,
+                "series": [{"minute": pt["minute"], "time": pt["time"], "mtm": pt["mtm"],
+                            "source": pt["source"]} for pt in points]}
+
     @app.get("/customer/strategies/{strategy_key}")
     def strategy_detail(strategy_key: str, request: Request):
         row=current_customer(request); x=assigned_strategy(row["id"],strategy_key)
@@ -888,7 +919,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "history":snap.get("history") or [],"trades":snap.get("trades") or [],
                 "reports":reports_list,"backtests":snap.get("backtests") or reports_list,
                 "statistics":statistics,
-                "intraday":build_intraday(snap,strat if entitled else None),
+                "intraday":recorded_intraday(x, snap, strat if entitled else None),
                 "payoff":build_payoff(snap),
                 "candles":candles,
                 "position_drawers":snap.get("position_drawers") or ({"candles":candles} if candles else {}),
@@ -984,6 +1015,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ok=all(x["status_code"] and x["status_code"]<300 for x in results)
         audit(row["username"] or row["email"],"customer.square_off_proxy","customer",row["id"],str(results)[:400])
         return JSONResponse({"status":"submitted" if ok else "portal_error","results":results},status_code=200 if ok else 502)
+    @app.get("/public/intraday/{strategy_id}")
+    async def public_intraday(strategy_id: str, date: str | None = None):
+        if strategy_id not in intraday_mod.KNOWN_STRATEGIES:
+            err(404, "Unknown strategy")
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d")
+        want = date or today
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", want):
+            err(422, "date must be YYYY-MM-DD")
+        # Opportunistically record the current feed minute so the curve keeps
+        # growing even between recorder ticks / right after a restart.
+        if want == today:
+            try:
+                data, _meta = await live_feed.get()
+                if data:
+                    intraday_mod.store_points(db, intraday_mod.parse_feed_points(data), source="recorded")
+            except Exception:
+                pass
+        points = intraday_mod.get_series(db, strategy_id, want)
+        served_date = want
+        if not points and not date:
+            # Outside market hours / before first point: serve latest recorded session.
+            latest = intraday_mod.latest_series_date(db, strategy_id, today)
+            if latest and latest != want:
+                points = intraday_mod.get_series(db, strategy_id, latest)
+                served_date = latest
+        sources = sorted({pt["source"] for pt in points})
+        return {"strategy_id": strategy_id, "date": served_date, "today": today,
+                "is_today": served_date == today, "points": points,
+                "point_count": len(points), "sources": sources,
+                "basis": "Minute MTM (realised + unrealised), gross before charges",
+                "source_label": ("Reconstructed from historical market prices, then live recorded minute MTM"
+                                 if "reconstructed" in sources and "recorded" in sources else
+                                 "Reconstructed from historical market prices · minute MTM"
+                                 if sources == ["reconstructed"] else
+                                 "Live recorded minute MTM (realised + unrealised)")}
+
     @app.get("/customer/live")
     async def customer_live(request: Request):
         row = current_customer(request); ids = [e["strategy_id"] for e in entitlements_for(row["id"])]
