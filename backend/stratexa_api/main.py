@@ -127,8 +127,7 @@ def sanitize_customer_value(value, key: str = ""):
         out = {}
         for k, v in value.items():
             norm = re.sub(r"[^a-z]", "", str(k).lower())
-            if norm in {"spotin", "spotout", "entryspot", "exitspot", "spotentry", "spotexit",
-                        "portalurl", "_path", "broker", "brokername", "clientid"}:
+            if "spot" in norm or norm in {"portalurl", "_path", "broker", "brokername", "clientid"}:
                 continue
             out[_clean_customer_str(str(k))] = sanitize_customer_value(v, str(k))
         return out
@@ -136,6 +135,35 @@ def sanitize_customer_value(value, key: str = ""):
         return [sanitize_customer_value(v, key) for v in value]
     if isinstance(value, str):
         return _clean_customer_str(value, key)
+    return value
+
+
+def strip_spot_keys(value):
+    """Drop every spot* key recursively (spot, spots, spot_in/out,
+    entry_spot, underlying_spot, ...) from an API payload."""
+    if isinstance(value, dict):
+        return {k: strip_spot_keys(v) for k, v in value.items()
+                if "spot" not in re.sub(r"[^a-z]", "", str(k).lower())}
+    if isinstance(value, (list, tuple)):
+        return [strip_spot_keys(v) for v in value]
+    return value
+
+_REPORT_REVEALING_KEYS = {"instrument", "symbol", "tsym", "tradingsymbol", "strike",
+    "strikeprice", "entryprice", "exitprice", "entrypremium", "avgprice",
+    "averageprice", "ltp", "currentprice", "expiry", "expirydate"}
+def strip_report_logic_keys(value):
+    """Entitled report payloads must not reveal strategy logic: no spot,
+    strikes/instruments, or entry/exit prices anywhere in the record."""
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            norm = re.sub(r"[^a-z]", "", str(k).lower())
+            if "spot" in norm or norm in _REPORT_REVEALING_KEYS:
+                continue
+            out[k] = strip_report_logic_keys(v)
+        return out
+    if isinstance(value, (list, tuple)):
+        return [strip_report_logic_keys(v) for v in value]
     return value
 
 def _num(value):
@@ -589,6 +617,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
            and request.url.path not in {"/webhooks/razorpay"} and s.app_env == "production":
             return JSONResponse({"error": "Origin not allowed"}, status_code=403)
         response = await call_next(request)
+        if "application/json" in response.headers.get("content-type", ""):
+            body = b"".join([chunk async for chunk in response.body_iterator])
+            try:
+                payload = strip_spot_keys(json.loads(body)) if body else None
+                cleaned = json.dumps(payload).encode() if body else body
+            except (ValueError, TypeError):
+                cleaned = body
+            headers = {k: v for k, v in response.headers.items()
+                       if k.lower() not in {"content-length", "content-encoding"}}
+            response = Response(content=cleaned, status_code=response.status_code,
+                                headers=headers, media_type="application/json")
         response.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
             "Strict-Transport-Security": "max-age=31536000; includeSubDomains"})
@@ -1938,10 +1977,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = strat.get("monthly_returns") or []
         visible = rows if entitled else [r for r in rows if r.get("ym") == current_ym]
         locked_yms = [] if entitled else sorted(r["ym"] for r in rows if r.get("ym") and r["ym"] != current_ym)
-        return {"strategy_id": strat["id"], "code": strat.get("code"), "entitled": entitled,
+        return strip_report_logic_keys({"strategy_id": strat["id"], "code": strat.get("code"), "entitled": entitled,
                 "current_month": current_ym, "monthly_returns": visible,
                 "locked_months": locked_yms, "locked_months_count": len(locked_yms),
-                "monthly_years": sorted({r["ym"][:4] for r in rows if r.get("ym")})}
+                "monthly_years": sorted({r["ym"][:4] for r in rows if r.get("ym")})})
     @app.get("/reports/{strategy_id}")
     def full_report(strategy_id: str, request: Request):
         row = current_customer(request)
@@ -1975,9 +2014,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "max_consec_wins": stats.get("max_consec_wins"),
             "recovery_sessions": recovery,
         }
-        return {"strategy": {k: strat.get(k) for k in ("id", "code", "name", "stats", "monthly_returns",
+        return strip_report_logic_keys(
+            {"strategy": {k: strat.get(k) for k in ("id", "code", "name", "stats", "monthly_returns",
                         "recent_sessions", "equity_curve", "drawdown_curve")},
-                "risk_detail": risk_detail, "history": history}
+             "risk_detail": risk_detail, "history": history})
     @app.get("/reports/{strategy_id}/files/{kind}")
     def report_file(strategy_id: str, kind: str, request: Request):
         row = current_customer(request)
@@ -1989,10 +2029,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not strat: err(404, "Strategy not found")
         if not has_entitlement(row["id"], strat["id"]): err(403, "Unlock this strategy history to download its report files")
         media = "application/pdf" if kind == "pdf" else "text/csv"
-        path = reports.report_file(strat["id"], kind)
-        if path is not None:
-            audit(row["email"], "report.download", "strategy", strat["id"], kind)
-            return FileResponse(path, filename=path.name, media_type=media)
+        # Raw imported report files are paused: they contain Spot at
+        # Entry/Exit, strikes and entry/exit prices. Serve only the
+        # generated day-level interim report until the approved format lands.
         generated = reports.generated_report(strat["id"], kind)
         if generated is None:
             return JSONResponse({"status": "private_data_unavailable",

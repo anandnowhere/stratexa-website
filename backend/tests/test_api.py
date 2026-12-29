@@ -117,6 +117,11 @@ def test_report_files_entitled_only(client):
     assert "csv_url" not in full["history"] and "pdf_url" not in full["history"]
     csv = client.get("/reports/APEX/files/csv")
     assert csv.status_code == 200 and "2020-01-01" in csv.text
+    # Raw imported CSV paused: interim day-level only, no spot/strike/prices.
+    for leak in ("spot", "Spot", "24900", "25100", "25000", "entry_price", "exit_price", "instrument"):
+        assert leak not in csv.text, leak
+        assert leak not in json.dumps(full), leak
+    assert "session_pnl_inr" in csv.text
     assert client.get("/reports/APEX/files/pdf").status_code == 200
     assert client.get("/reports/APEX/files/xlsx").status_code == 404
     assert client.get("/health/ready").json()["private_data_available"] is True
@@ -327,7 +332,7 @@ def test_statistics_from_real_daily_series_and_payoff(client):
     assert st["cost_lab"]["available"] is False  # no fills/costs in snapshot: not estimated
     assert detail["intraday"]["available"] is True and detail["intraday"]["series"]
     payoff = detail["payoff"]
-    assert payoff["available"] is True and payoff["spot"] == 25000
+    assert payoff["available"] is True and "spot" not in payoff  # spot keys stripped from all API payloads
     at_spot = next(p for p in payoff["points"] if p["underlying"] == 25000)
     assert at_spot["pnl"] == 50 * (100 + 90)  # short straddle keeps both premiums at strike
     assert {leg["side"] for leg in payoff["legs"]} == {"Short"}
@@ -458,4 +463,4 @@ def test_report_files_generated_when_import_missing(settings, tmp_path):
         assert b"APEX" in pdf.content and len(pdf.content) > 500
         csv_r = c.get("/reports/APEX/files/csv")
         assert csv_r.status_code == 200 and "2020-01-01" in csv_r.text
-        assert "111" in csv_r.text
+        assert "111" in csv_r.text and "spot" not in csv_r.text.lower()
