@@ -371,10 +371,33 @@
       sync_last_success: syncObj.last_success_at || null,
       execution_mode: pick(agg, ["execution_mode"]),
       greeks: agg.greeks || null, greeks_reason: agg.greeks_reason || null,
-      pnl_note: agg.pnl_note || ""
+      pnl_note: agg.pnl_note || "", spark: agg.intraday_spark || d.intraday_spark || []
     };
   }
   const dashOr = (v, fmt) => v === null || v === undefined ? "—" : fmt(v);
+
+
+  function sparkValues(raw) {
+    const arr = asArr(raw);
+    return arr.map(v => typeof v === "object" && v !== null
+      ? num(v.mtm ?? v.pnl ?? v.pnl_inr ?? v.y ?? v.value) : num(v)).filter(v => v !== null);
+  }
+  function sparkline(values, cls) {
+    const pts = sparkValues(values);
+    if (pts.length < 2) return `<span class="web-spark-empty" aria-hidden="true"></span>`;
+    const W=96,H=30,pad=3; let min=Math.min(...pts,0),max=Math.max(...pts,0);
+    if(min===max){min-=1;max+=1;}
+    const X=i=>pad+(W-2*pad)*i/(pts.length-1), Y=v=>pad+(H-2*pad)*(max-v)/(max-min);
+    const line=pts.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+    const area=`${line} L${X(pts.length-1).toFixed(1)},${Y(0).toFixed(1)} L${X(0).toFixed(1)},${Y(0).toFixed(1)} Z`;
+    const tone=pts[pts.length-1]>=0?"pos":"neg";
+    return `<svg class="web-spark ${tone} ${cls||""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Intraday P&L trend, ${pts.length} recorded points"><path class="spark-area" d="${area}"/><path class="spark-line" d="${line}"/><circle cx="${X(pts.length-1).toFixed(1)}" cy="${Y(pts[pts.length-1]).toFixed(1)}" r="2.4"/></svg>`;
+  }
+  const kpiIcon = kind => `<span class="web-kpi-icon ${kind}" aria-hidden="true">${{
+    capital:'<svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z"/><path d="M4 10h16M8 15h3"/></svg>',
+    pnl:'<svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg>',
+    margin:'<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+    positions:'<svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>'}[kind]||""}</span>`;
 
   function renderDashboard() {
     const a = aggNorm(), list = a.list;
@@ -385,48 +408,32 @@
       <p>Your deployed strategies, account summary and reports.</p></div>
       <div class="web-session"><b>${esc(sess.head)}</b><br>${a.execution_mode ? esc(a.execution_mode) + " · " : ""}as of ${esc(sess.asOf)} · ${esc(syncTxt)}</div></div>`;
     $("kpiRow").innerHTML = `
-      <div class="web-kpi"><small>Account capital (shared)</small><b>${dashOr(a.capital, inr)}</b>
-        <span>${a.strategy_count} strategies · ${a.live_count} live · ${a.paper_count} paper</span>
-        <span class="web-kpi-sub">${esc(a.capital_source || "Account capital")}${a.capital_as_of ? " · " + esc(fmtIST(a.capital_as_of)) : ""}</span></div>
-      <div class="web-kpi"><small>${esc(sess.kpi)}</small>
-        <b class="${pnlCls(a.pnl)}">${a.pnl === null ? "Sync pending" : signed(a.pnl)}</b>
-        <span class="${pnlCls(a.pnl_pct)}">${pct(a.pnl_pct)}</span><span> · before charges</span>
-        <span class="web-kpi-sub">Live <b class="${pnlCls(a.live_pnl)}">${dashOr(a.live_pnl, signed)}</b> · Paper <b class="${pnlCls(a.paper_pnl)}">${dashOr(a.paper_pnl, signed)}</b></span></div>
-      <div class="web-kpi"><small>Margin available</small>
+      <div class="web-kpi accent-capital"><div class="web-kpi-top"><small>Account capital</small>${kpiIcon("capital")}</div><b>${dashOr(a.capital, inr)}</b>
+        <span class="web-kpi-sub">${esc(a.capital_source || "Shared across live strategies")}</span></div>
+      <div class="web-kpi accent-pnl"><div class="web-kpi-top"><small>${esc(sess.kpi)}</small>${kpiIcon("pnl")}</div>
+        <div class="web-kpi-pnl"><b class="${pnlCls(a.pnl)}">${a.pnl === null ? "Sync pending" : signed(a.pnl)}</b>${sparkline(a.spark,"kpi-spark")}</div>
+        <span class="web-kpi-sub"><span class="${pnlCls(a.pnl_pct)}">${pct(a.pnl_pct)}</span> · Live <b class="${pnlCls(a.live_pnl)}">${dashOr(a.live_pnl, signed)}</b> · Paper <b class="${pnlCls(a.paper_pnl)}">${dashOr(a.paper_pnl, signed)}</b></span></div>
+      <div class="web-kpi accent-margin"><div class="web-kpi-top"><small>Margin available</small>${kpiIcon("margin")}</div>
         <b>${dashOr(a.margin_avail, inr)}</b>
-        <span>${a.margin_avail === null ? "Live margin unavailable" : "available"}</span>
-        <span class="web-kpi-sub">${a.peak_margin !== null ? "Peak margin " + inr(a.peak_margin) + " · " : ""}position value ${dashOr(a.position_value, inr)}</span></div>
-      <div class="web-kpi"><small>Positions</small><b>${dashOr(a.open_positions, v => v)} open</b>
-        <span>${dashOr(a.closed_positions, v => v)} closed this session</span>
-        <span class="web-kpi-sub">As of ${esc(sess.asOf)} · ${esc(syncTxt)}</span></div>`;
+        <span class="web-kpi-sub">${a.margin_avail === null ? "Live margin unavailable" : a.peak_margin !== null ? "Peak today " + inr(a.peak_margin) : "Available to deploy"}</span></div>
+      <div class="web-kpi accent-positions"><div class="web-kpi-top"><small>Positions</small>${kpiIcon("positions")}</div><b>${dashOr(a.open_positions, v => v)} open</b>
+        <span class="web-kpi-sub">${dashOr(a.closed_positions, v => v)} closed · position value ${dashOr(a.position_value, inr)}</span></div>`;
     const row = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
     $("summaryCard").innerHTML = `<div class="web-summary-rows">
-      ${row("Strategies", a.strategy_count)}
-      ${row("Subscribed / Pre-Built / Own Coded", `${a.bySection.subscribed} / ${a.bySection.prebuilt} / ${a.bySection.own}`)}
-      ${row("Live / Paper", `${a.live_count} / ${a.paper_count}`)}
-      ${row("Account capital (shared)", dashOr(a.capital, inr))}
-      ${row("Capital source", esc(a.capital_source || "Account capital") + (a.capital_as_of ? `<br><small>${esc(fmtIST(a.capital_as_of))}</small>` : ""))}
-      ${row("Margin available", a.margin_avail === null ? "Unavailable" : inr(a.margin_avail))}
-      ${row("Margin used", a.margin_used === null ? "Unavailable — not returned by the account feed" : inr(a.margin_used))}
-      ${a.peak_margin !== null ? row("Peak margin today", inr(a.peak_margin)) : ""}
-      ${a.account_error ? row("Account feed", esc(a.account_error)) : ""}
-      ${row("Position value", dashOr(a.position_value, inr))}
-      ${row("Open / Closed positions", `${dashOr(a.open_positions, v => v)} / ${dashOr(a.closed_positions, v => v)}`)}
-      ${row("Today P&amp;L — Live", `<span class="${pnlCls(a.live_pnl)}">${dashOr(a.live_pnl, signed)}</span>`)}
-      ${row("Today P&amp;L — Paper", `<span class="${pnlCls(a.paper_pnl)}">${dashOr(a.paper_pnl, signed)}</span>`)}
-      ${row("Realised (strategies)", `<span class="${pnlCls(a.realised)}">${a.realised === null ? "—" : signed(a.realised)}</span>`)}
-      ${row("Unrealised MTM (strategies)", `<span class="${pnlCls(a.unrealised)}">${a.unrealised === null ? "—" : signed(a.unrealised)}</span>`)}
-      ${row("Wins / Losses (closed)", a.wins === null && a.losses === null ? "—" : `${dashOr(a.wins, v => v)} / ${dashOr(a.losses, v => v)}`)}
-      ${(a.broker_realised !== null || a.broker_unrealised !== null) ? row("Account realised today", `<span class="${pnlCls(a.broker_realised)}">${dashOr(a.broker_realised, signed)}</span>`) : ""}
-      ${(a.broker_realised !== null || a.broker_unrealised !== null) ? row("Account unrealised", `<span class="${pnlCls(a.broker_unrealised)}">${dashOr(a.broker_unrealised, signed)}</span>`) : ""}
+      ${row("Realised", `<span class="${pnlCls(a.realised)}">${a.realised === null ? "—" : signed(a.realised)}</span>`)}
+      ${row("Unrealised MTM", `<span class="${pnlCls(a.unrealised)}">${a.unrealised === null ? "—" : signed(a.unrealised)}</span>`)}
+      ${row("Wins / Losses", a.wins === null && a.losses === null ? "—" : `${dashOr(a.wins, v => v)}W / ${dashOr(a.losses, v => v)}L`)}
+      ${a.margin_used !== null ? row("Margin used", inr(a.margin_used)) : ""}
+      ${(a.broker_realised !== null || a.broker_unrealised !== null) ? row("Account realised", `<span class="${pnlCls(a.broker_realised)}">${dashOr(a.broker_realised, signed)}</span>`) : ""}
       ${a.brokerage !== null ? row("Brokerage today", inr(a.brokerage)) : ""}
-      ${row("Sync status", esc(syncTxt) + (a.sync_last_success ? `<br><small>last sync ${esc(fmtIST(a.sync_last_success))}</small>` : ""))}
-      ${row("As of", esc(a.as_of ? sess.asOf : "Sync pending"))}
+      ${a.account_error ? row("Account feed", esc(a.account_error)) : ""}
       </div>
-      <p class="fine">Strategy P&amp;L above is the primary figure, before charges. Account realised/unrealised covers the whole trading account and can differ when there are manual or other trades outside these strategies. Capital is account-level and shared by your live strategies — it is not added up per strategy. ${esc(a.pnl_note)}</p>`;
+      <p class="web-sync-line"><span class="web-sync-dot"></span>${esc(syncTxt)}${a.sync_last_success ? " · " + esc(fmtIST(a.sync_last_success)) : ""} · before charges</p>`;
     $("greeksCard").innerHTML = a.greeks
       ? `<div class="sx-greeks">${["delta", "gamma", "theta", "vega"].map(k => `<div class="sx-greek"><small>${k}</small><b>${Number(a.greeks[k] || 0).toFixed(2)}</b></div>`).join("")}</div>`
       : `<p class="empty" style="margin:0">${esc(a.greeks_reason || (a.open_positions ? "Greeks unavailable — the strategy feed does not provide them yet." : "No open option positions in the latest sync."))}</p>`;
+    const greeksPanel = $("greeksCard") && $("greeksCard").closest(".web-panel");
+    if (greeksPanel) greeksPanel.classList.toggle("hidden", !a.greeks);
     const alerts = notificationsList().slice(0, 6);
     $("alertsCard").innerHTML = alerts.length
       ? alerts.map(al => `<div class="web-alert"><b>${esc(al.title)}</b><span>${esc(al.strategy)} · ${esc(fmtIST(al.time))}<br>${esc(al.message || "")}</span></div>`).join("")
@@ -448,13 +455,16 @@
     const closed = num(x.closed_positions_count);
     const status = x.status || "Deployed";
     const mode = x.mode === "LIVE" ? "Live" : "Paper";
-    return `<tr>
+    const real = realisedOf(x), unreal = unrealisedOf(x);
+    const spark = x.intraday_spark || snapOf(x).intraday_spark || snapOf(x).mtm_series || snapOf(x).intraday_series;
+    return `<tr class="web-strat-row mode-${mode.toLowerCase()}">
       <td data-label="Strategy"><div class="web-strat-name">${esc(x.name)}
-        <small>${esc(mode)}${x.deploy_date ? " · deployed " + esc(fmtDateIST(x.deploy_date)) : ""}</small>
-        <span class="web-tag ${esc(x.section)}">${esc(sectionLabel[x.section])}</span></div></td>
-      <td data-label="Status"><span class="web-status ${esc(String(status).toLowerCase().replace(/\s+/g, "-"))}">${esc(status)}</span></td>
-      <td data-label="Positions" class="num">${esc(open)} open${closed !== null ? ` · ${esc(closed)} closed` : ""}</td>
-      <td data-label="Today P&L" class="num ${pnlCls(pnl)}"><b>${pnl == null ? "Sync pending" : signed(pnl)}</b></td>
+        <small><span class="web-mode ${mode.toLowerCase()}">${esc(mode)}</span>${x.deploy_date ? " · since " + esc(fmtDateIST(x.deploy_date)) : ""}</small></div></td>
+      <td data-label="Status"><span class="web-status-pill ${esc(String(status).toLowerCase().replace(/\s+/g, "-"))}">${esc(status)}</span></td>
+      <td data-label="Positions" class="num"><b>${esc(open)} open</b>${closed !== null ? `<small>${esc(closed)} closed</small>` : ""}</td>
+      <td data-label="Trend" class="web-trend">${sparkline(spark)}</td>
+      <td data-label="Today P&L" class="num web-row-pnl"><b class="${pnlCls(pnl)}">${pnl == null ? "Sync pending" : signed(pnl)}</b>
+        ${(real !== null || unreal !== null) ? `<small>R <span class="${pnlCls(real)}">${real === null ? "—" : signed(real)}</span> · U <span class="${pnlCls(unreal)}">${unreal === null ? "—" : signed(unreal)}</span></small>` : ""}</td>
       <td data-label="Actions"><div class="web-row-actions">
         <button class="sx-btn primary2" type="button" data-detail="${esc(x.strategy_key)}">Manage</button>
         ${settingsBtn(x)}
@@ -467,25 +477,22 @@
     if (dashView === "marketplace") { box.innerHTML = marketplaceHtml(); bindButtons(box); return; }
     if (dashView === "backtests") { box.innerHTML = backtestsHtml(); bindButtons(box); return; }
     const a = aggNorm(), list = a.list;
-    const groups = sectionOrder.filter(k => sectionOn[k]).map(k => {
+    const groups = sectionOrder.filter(k => sectionOn[k] && list.some(x => x.section === k)).map(k => {
       const rows = list.filter(x => x.section === k);
-      const pnl = a.sectionPnl[k];
       return `<div class="web-group">
-        <div class="web-group-head"><h3>${esc(sectionLabel[k])}</h3>
-          <span>${rows.length} ${rows.length === 1 ? "strategy" : "strategies"}${rows.length && a.capital !== null ? " · account capital " + inr(a.capital) + " (shared)" : ""}${pnl !== null && rows.length ? ` · P&amp;L <b class="${pnlCls(pnl)}">${signed(pnl)}</b>` : ""}</span></div>
+        <div class="web-group-head"><h3>${esc(sectionLabel[k])} <span>· ${rows.length}</span></h3></div>
         ${rows.length ? `<div class="web-table-wrap"><table class="web-table"><thead><tr>
-          <th>Strategy</th><th>Status</th><th class="num">Positions</th>
+          <th>Strategy</th><th>Status</th><th class="num">Positions</th><th>Trend</th>
           <th class="num">Today P&amp;L</th><th class="num">Actions</th></tr></thead>
           <tbody>${rows.map(stratRow).join("")}</tbody></table></div>`
-          : `<div class="web-empty">No ${esc(sectionLabel[k])} strategies on this account yet.</div>`}
+          : `<div class="web-empty">No ${esc(sectionLabel[k])} strategies yet.</div>`}
       </div>`;
     }).join("");
-    box.innerHTML = `<div class="web-panel-head"><div><h2>Deployed strategies</h2>
-      <p class="sub">Same account view for every user — only your assigned strategies are shown, grouped by type. Account capital is in the summary above; realised/unrealised detail is inside Manage.</p></div></div>
+    box.innerHTML = `<div class="web-deployed-head"><h2>Deployed strategies</h2>
       <div class="web-filters" role="group" aria-label="Strategy type">
         ${sectionOrder.map(k => `<button type="button" data-section-toggle="${k}" aria-pressed="${sectionOn[k]}" class="${sectionOn[k] ? "active" : ""}">${esc(sectionLabel[k])}</button>`).join("")}
-      </div>
-      ${groups || `<div class="web-empty">All strategy types are hidden — turn on Subscribed, Pre-Built or Own Coded above.</div>`}`;
+      </div></div>
+      ${groups || `<div class="web-empty">${list.length ? "All strategy types are hidden — turn one on above." : "No deployed strategies yet."}</div>`}`;
     box.querySelectorAll("[data-section-toggle]").forEach(b => b.onclick = () => {
       sectionOn[b.dataset.sectionToggle] = !sectionOn[b.dataset.sectionToggle]; renderSections();
     });
