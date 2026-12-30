@@ -23,8 +23,8 @@
     })();
   </script>
   <script defer src="/config.js"></script>
-  <script defer src="/customer-auth.js?v=20261230eod1"></script>
-  <script defer src="/live-ticker.js?v=20261230eod1"></script>
+  <script defer src="/customer-auth.js?v=20261230eod2"></script>
+  <script defer src="/live-ticker.js?v=20261230eod2"></script>
 
   <style>
     /* =========================================================================
@@ -1882,7 +1882,7 @@
             drawPreview(embedded.equity_shape, embedded.drawdown_shape);
           } else {
             eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Preparing blurred preview…</text>`; ddSvg.innerHTML = "";
-            if (!state.curvePreview) state.curvePreview = fetch("/curve_preview.json?v=20261230eod1", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+            if (!state.curvePreview) state.curvePreview = fetch("/curve_preview.json?v=20261230eod2", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
             state.curvePreview.then(d => { const pv = d && d.strategies && d.strategies[s.id]; drawPreview(pv && pv.equity_shape, pv && pv.drawdown_shape); });
           }
         } else {
@@ -2430,7 +2430,7 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261230eod1"></script>
-    <script defer src="/compare.js?v=20261230eod1"></script>
+    <script defer src="/space-redesign.js?v=20261230eod2"></script>
+    <script defer src="/compare.js?v=20261230eod2"></script>
   </body>
 </html>
