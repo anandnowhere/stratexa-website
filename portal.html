@@ -24,7 +24,7 @@
   </script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js?v=20261229unlockfix1"></script>
-  <script defer src="/live-ticker.js?v=20261230core1"></script>
+  <script defer src="/live-ticker.js?v=20261230live1"></script>
 
   <style>
     /* =========================================================================
@@ -755,7 +755,7 @@
             <span class="chip style-short" id="heroStyleChip">Shorting</span>
             <span class="chip" id="heroType">Non-Directional Credit</span>
             <span class="chip" id="heroUnderlying">BANKNIFTY · Monthly</span>
-            <span class="chip live" id="heroFeedBadge"><span class="dot live"></span>VERIFIED</span>
+            <span class="chip live" id="heroFeedBadge"><span class="dot live"></span>LIVE RUNNING</span>
             <span class="chip paper" id="heroAccessBadge">FREE · LAST 3 DAYS</span>
           </div>
           <h2 class="strat-hero-title" id="heroName">Bank Nifty Intraday Scalper</h2>
@@ -920,7 +920,7 @@
           </div>
           <div>
             <span class="clbl">Execution Mode</span>
-            <div class="mode-sw"><button type="button" class="active" data-mode="live">Live Execution</button><button type="button" data-mode="paper">Paper Mode · ₹1,000</button></div>
+            <div class="mode-sw"><button type="button" class="active" data-mode="live">Live Execution</button><button type="button" data-mode="paper">Live Running · ₹1,000</button></div>
           </div>
           <div id="liveLotsBlock">
             <span class="clbl">Deployment Lots</span>
@@ -964,7 +964,7 @@
       </div>
       <div class="footer-disclaimer">
         <h4>SEBI Disclaimer</h4>
-        <p>STRATEXA provides quantitative software engineering, backtesting infrastructure, and execution automation tools only. We are not a SEBI-registered investment advisor or research analyst. Historical backtests do not guarantee future returns; all trading involves market risk.</p>
+        <p>STRATEXA provides quantitative software engineering, backtesting infrastructure, and execution automation tools only. We are not a SEBI-registered investment advisor or research analyst. Live Running means live-market tracking with simulated (paper) execution; records combine gross backtest + forward tracking. Historical backtests do not guarantee future returns; all trading involves market risk.</p>
       </div>
     </div>
     <div class="footer-bottom">
@@ -1201,7 +1201,7 @@
         "Hi STRATEXA, I have completed payment for strategy deployment.",
         `Strategy: ${s.code} — ${s.name}`,
         `Market: ${isIndia(s) ? "Indian Market" : "Crypto Market"}`,
-        inv.isPaper ? "Mode: Paper Execution" : `Mode: Live Execution | Lots: ${state.lots} | ${state.firstStrategy ? "First deployment (onboarding ₹999 one-time)" : "Already onboarded (no onboarding fee)"} | Pro Care ₹1,499/mo incl. VPS, static IP & maintenance | Then ₹${inv.recurring.toLocaleString("en-IN")}/month`,
+        inv.isPaper ? "Mode: Live Running (simulated execution)" : `Mode: Live Execution | Lots: ${state.lots} | ${state.firstStrategy ? "First deployment (onboarding ₹999 one-time)" : "Already onboarded (no onboarding fee)"} | Pro Care ₹1,499/mo incl. VPS, static IP & maintenance | Then ₹${inv.recurring.toLocaleString("en-IN")}/month`,
         `Amount Paid: ₹${inv.total.toLocaleString("en-IN")}${inv.credit ? " (includes −₹99 archive credit)" : ""}`,
         ref ? `Payment Ref: ${ref}` : "Payment Ref: (please verify on Razorpay)",
         "Please initiate my deployment and confirm next steps.",
@@ -1313,14 +1313,14 @@
           : `<span class="chip style-short">Shorting</span>`;
 
         let badgeHtml = !isIndia(s)
-          ? `<span class="chip cy"><span class="dot crypto"></span>24×7</span>`
+          ? `<span class="chip cy"><span class="dot crypto"></span>Live Running · 24×7</span>`
           : (!s.has_csv
-              ? `<span class="chip paper"><span class="dot paper"></span>Paper</span>`
-              : `<span class="chip ${hasLive ? "live" : ""}"><span class="dot ${hasLive ? "live" : (market.isOpen ? "live" : "idle")}"></span>${hasLive ? "Live" : "Verified"}</span>`);
+              ? `<span class="chip live"><span class="dot live"></span>Live Running</span>`
+              : `<span class="chip ${hasLive ? "live" : ""}"><span class="dot ${hasLive ? "live" : (market.isOpen ? "live" : "idle")}"></span>Live Running</span>`);
 
         const curM = (s.monthly_returns || [])[0];
-        let pnlLbl = s.has_csv ? "Current Month · Gross" : `<span class="dot paper"></span>Paper Incubation`;
-        let pnlVal = s.has_csv ? (curM ? fmtSigned(curM.pnl, s.currency, 0) : "—") : "Live Desk";
+        let pnlLbl = "Current Month · Gross";
+        let pnlVal = curM ? fmtSigned(curM.pnl, s.currency, 0) : "—";
         let pnlCls = s.has_csv ? tone(curM ? curM.pnl : 0) : "amber";
         let pnlSub = s.has_csv ? `${s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) + " gross PnL · " : ""}${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${s.stats.sessions} sessions` : "Forward tracking active setups";
 
@@ -1332,7 +1332,7 @@
               ? `<div class="mc-daily-strip"><span>Today · ${state.liveConnected ? "Not in today's feed" : "Connecting"}</span><strong class="flat">Awaiting</strong></div>`
               : (latest
                   ? `<div class="mc-daily-strip"><span>Last session P&amp;L · ${esc(fmtDateFull(latest.date))}</span><strong class="${tone(latest.pnl)}">${fmtSigned(latest.pnl, s.currency, 2)}</strong></div>`
-                  : `<div class="mc-daily-strip"><span>${s.has_csv?"Last session":"Paper"}</span><strong class="flat">${s.has_csv?"No trade":"Paper"}</strong></div>`));
+                  : `<div class="mc-daily-strip"><span>Last session</span><strong class="flat">No trade</strong></div>`));
 
         return `
           <button type="button" class="mcard" data-open="${s.id}">
@@ -1410,12 +1410,12 @@
       document.getElementById("heroDeployBtn").textContent = `Deploy ${s.code} →`;
 
       const fb = document.getElementById("heroFeedBadge");
-      if (!isIndia(s)) { fb.className = "chip cy"; fb.innerHTML = `<span class="dot crypto"></span>24×7 FEED`; }
-      else if (!s.has_csv) { fb.className = "chip paper"; fb.innerHTML = `<span class="dot paper"></span>PAPER FEED`; }
-      else { fb.className = market.isOpen && state.liveConnected ? "chip live" : "chip"; fb.innerHTML = `<span class="dot ${market.isOpen && state.liveConnected ? "live" : "idle"}"></span>${market.isOpen && state.liveConnected ? "LIVE FEED" : "CSV VERIFIED"}`; }
+      if (!isIndia(s)) { fb.className = "chip cy"; fb.innerHTML = `<span class="dot crypto"></span>LIVE RUNNING · 24×7`; }
+      else if (!s.has_csv) { fb.className = "chip live"; fb.innerHTML = `<span class="dot live"></span>LIVE RUNNING`; }
+      else { fb.className = market.isOpen && state.liveConnected ? "chip live" : "chip"; fb.innerHTML = `<span class="dot ${market.isOpen && state.liveConnected ? "live" : "idle"}"></span>${market.isOpen && state.liveConnected ? "LIVE RUNNING" : "LIVE RUNNING · BACKTEST VERIFIED"}`; }
 
       const ab = document.getElementById("heroAccessBadge");
-      if (!s.has_csv) { ab.className = "chip paper"; ab.textContent = "LIVE INCUBATION"; }
+      if (!s.has_csv) { ab.className = "chip live"; ab.textContent = "LIVE RUNNING"; }
       else if (isUnl) { ab.className = "chip live"; ab.textContent = `✓ UNLOCKED · ${s.stats.sessions}D`; }
       else { ab.className = "chip paper"; ab.textContent = "FREE · LAST 3 DAYS"; }
 
@@ -1431,7 +1431,7 @@
         document.getElementById("kRange").textContent = `${s.stats.roc_pct >= 0 ? "+" : ""}${s.stats.roc_pct.toFixed(1)}% ROC · ${fmtD2(s.stats.date_from)}–${fmtD2(s.stats.date_to)} · ${s.stats.sessions} sessions · capital ${s.capital_label}`;
       } else {
         kG.className = "kpi-val amber"; kcG.className = "kpi kpi-amber";
-        kG.textContent = "Incubating"; document.getElementById("kRange").textContent = "Forward paper testing";
+        kG.textContent = "Live Running"; document.getElementById("kRange").textContent = "Backtest + live running";
       }
 
       const kD = document.getElementById("kMaxDD"), kcD = document.getElementById("kcDD");
@@ -1465,10 +1465,10 @@
       const sExitEl = document.getElementById("sExit");
 
       if (hasLivePos) {
-        document.getElementById("mtmDot").className = s.has_csv ? "dot live" : "dot paper";
+        document.getElementById("mtmDot").className = "dot live";
         document.getElementById("mtmEyebrow").textContent = "Current Session · Intraday MTM";
         document.getElementById("mtmHeading").textContent = `${s.code} · Live Session MTM`;
-        document.getElementById("mtmBasis").textContent = s.has_csv ? "LIVE FEED · GROSS" : "PAPER FEED · GROSS";
+        document.getElementById("mtmBasis").textContent = "LIVE RUNNING · GROSS";
         mtmEl.className = `big-mtm ${tone(lv.total)}`;
         mtmEl.innerHTML = `${fmtSigned(lv.total, s.currency, 2)}<small>${tradedToday(lv) ? "Current Session" : `No trade yet · ${esc(liveStatusLabel(lv))}`}</small>`;
         sEye.textContent = `Today Status · ${liveStatusLabel(lv)}`;
@@ -1500,15 +1500,15 @@
         sLegsEl.textContent = `0 / ${latestCsv.leg_count || (latestCsv.positions || []).length}`;
         sExitEl.innerHTML = renderExitPill("Closed for Day");
       } else {
-        document.getElementById("mtmDot").className = "dot paper";
+        document.getElementById("mtmDot").className = "dot live";
         document.getElementById("mtmEyebrow").textContent = marketClosed ? "Latest Recorded Session · Market Closed" : "Current Session · Intraday MTM";
         document.getElementById("mtmHeading").textContent = `${s.code} · Standby`;
-        document.getElementById("mtmBasis").textContent = s.has_csv ? "LIVE FEED · GROSS" : "PAPER FEED · GROSS";
+        document.getElementById("mtmBasis").textContent = "LIVE RUNNING · GROSS";
         mtmEl.className = "big-mtm flat";
         mtmEl.innerHTML = marketClosed
           ? `₹0.00<small>Armed · Waiting for entry</small>`
           : `—<small>${state.liveConnected ? "Not in today's feed yet" : "Connecting to live feed"}</small>`;
-        sEye.textContent = marketClosed ? "Live Paper Status" : "Today Status · Awaiting";
+        sEye.textContent = marketClosed ? "Live Running Status" : "Today Status · Awaiting";
         sHead.textContent = "Session Summary";
         sRealEl.className = "flat"; sRealEl.textContent = "₹0.00";
         sUnrlEl.className = "flat"; sUnrlEl.textContent = "₹0.00";
@@ -1632,7 +1632,7 @@
       } else {
         finalV = 0;
         note = !closed ? "Today · awaiting live feed points (no trade yet or feed connecting)"
-          : (s.has_csv ? "No recorded session points yet" : "Paper strategy — live session points appear during market hours");
+          : (s.has_csv ? "No recorded session points yet" : "Live Running strategy — session points appear during market hours");
       }
       const vals = [0, finalV, ...feed.map(p => p[1]), ...exits.map(p => p[1]), ...legSeq];
       let min = Math.min(...vals), max = Math.max(...vals);
@@ -1722,7 +1722,7 @@
       const s = state.byId[state.activeId]; if (!s) return;
       const eqSvg = document.getElementById("equitySvg"), ddSvg = document.getElementById("ddSvg"), tip = document.getElementById("eqTip");
       document.getElementById("curveTitle").textContent = `${s.code} · Equity Curve, Drawdown & Monthly Returns`;
-      document.getElementById("curveSpanBadge").textContent = s.has_csv ? `${fmtDateFull(s.stats.date_from)} → ${fmtDateFull(s.stats.date_to)}` : "Paper Mode";
+      document.getElementById("curveSpanBadge").textContent = s.has_csv ? `${fmtDateFull(s.stats.date_from)} → ${fmtDateFull(s.stats.date_to)}` : "Live Running";
       document.getElementById("curveSessionsBadge").textContent = s.has_csv ? `${s.stats.sessions} Sessions · ${s.stats.trades.toLocaleString("en-IN")} Legs` : "Live Tracking";
       const osEl = document.getElementById("overallSummary");
       if (osEl) {
@@ -1770,7 +1770,7 @@
           if (!state.curvePreview) state.curvePreview = fetch("/curve_preview.json").then(r => r.ok ? r.json() : null).catch(() => null);
           state.curvePreview.then(d => { const pv = d && d.strategies && d.strategies[s.id]; drawPreview(pv && pv.equity_shape, pv && pv.drawdown_shape); });
         } else {
-          eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Paper incubation bot — historical curve publishes after full Lakehouse audit.</text>`;
+          eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Live Running — historical curve publishes after full Lakehouse audit.</text>`;
           ddSvg.innerHTML = "";
         }
         if (s.has_csv) renderHeatmap(s);
@@ -1886,7 +1886,7 @@
     function renderLedger() {
       const s = state.byId[state.activeId]; if (!s) return;
       const free = document.getElementById("freeDaysContainer"), older = document.getElementById("unlockedOlderContainer"), lock = document.getElementById("lockedZone"), rib = document.getElementById("unlockedRibbon"), tools = document.getElementById("unlockedTools"), pager = document.getElementById("ledgerPager");
-      if (!s.has_csv) { free.innerHTML = `<div style="padding:28px 18px;text-align:center;color:var(--d-tx3);font-size:12px;">Live paper-incubation bot — historical CSV archive not attached yet.</div>`; older.innerHTML = ""; lock.style.display = "none"; rib.classList.remove("show"); tools.style.display = "none"; pager.style.display = "none"; return; }
+      if (!s.has_csv) { free.innerHTML = `<div style="padding:28px 18px;text-align:center;color:var(--d-tx3);font-size:12px;">Live Running — historical CSV archive not attached yet.</div>`; older.innerHTML = ""; lock.style.display = "none"; rib.classList.remove("show"); tools.style.display = "none"; pager.style.display = "none"; return; }
       free.innerHTML = (s.recent_sessions || []).slice(0, 3).map((x, i) => renderDayRow(x, i === 0, s.currency)).join("");
       if (state.unlocked[s.id]) {
         lock.style.display = "none"; rib.classList.add("show"); tools.style.display = "flex";
@@ -1959,7 +1959,7 @@
       document.getElementById("lotMinus").disabled = state.lots <= 1; document.getElementById("lotPlus").disabled = state.lots >= 10;
       document.getElementById("lotSub").textContent = inv.extraLots > 0 ? `+${inv.extraLots} extra × ₹500/mo` : "Covered in base license";
       document.getElementById("invoiceBox").innerHTML = (inv.isPaper
-        ? [`<div class="inv-l"><span>Paper Execution Mode (${esc(s.code)})</span><b>₹1,000</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`]
+        ? [`<div class="inv-l"><span>Live Running — simulated execution (${esc(s.code)})</span><b>₹1,000</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`]
         : [`<div class="inv-l"><span>Strategy License · ${esc(s.code)}</span><b>₹${inv.lic.toLocaleString("en-IN")}</b></div>`, inv.extraCost ? `<div class="inv-l"><span>Extra lots (${inv.extraLots} × ₹500)</span><b>₹${inv.extraCost.toLocaleString("en-IN")}</b></div>` : "", inv.onboarding ? `<div class="inv-l"><span>Onboarding (one-time)</span><b>₹${inv.onboarding.toLocaleString("en-IN")}</b></div>` : "", `<div class="inv-l"><span>Pro Care · VPS, static IP &amp; maintenance included</span><b>₹${inv.care.toLocaleString("en-IN")}/mo</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today (first month)</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`, `<div class="inv-l"><span>Then monthly · license + Pro Care</span><b>₹${inv.recurring.toLocaleString("en-IN")}/mo</b></div>`]).join("");
       document.getElementById("btnStartDeployPay").textContent = `Pay ₹${inv.total.toLocaleString("en-IN")} & Deploy ${s.code} →`;
     }
@@ -2029,7 +2029,7 @@
       const s = state.byId[state.activeId]; if (!s) return;
       const inv = computeInvoice(s);
       document.getElementById("dTitle").textContent = `Deploy ${s.code} — ₹${inv.total.toLocaleString("en-IN")}`;
-      document.getElementById("dSummary").textContent = `${s.name} · ${inv.isPaper ? "Paper Mode" : `Live · ${state.lots} lot(s)`}${inv.credit ? " · includes −₹99 credit" : ""}.`;
+      document.getElementById("dSummary").textContent = `${s.name} · ${inv.isPaper ? "Live Running" : `Live · ${state.lots} lot(s)`}${inv.credit ? " · includes −₹99 credit" : ""}.`;
       document.getElementById("dCopyLabel").textContent = `Amount: ₹${inv.total.toLocaleString("en-IN")} · ${s.code}`;
       document.getElementById("deployRefInput").value = ref;
       document.getElementById("btnSendDeployWa").href = buildDeployWaUrl(s, ref);
@@ -2307,7 +2307,7 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261229qrc1"></script>
-    <script defer src="/compare.js?v=20261230core1"></script>
+    <script defer src="/space-redesign.js?v=20261230live1"></script>
+    <script defer src="/compare.js?v=20261230live1"></script>
   </body>
 </html>

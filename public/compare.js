@@ -309,26 +309,26 @@
   function statusOf(it) {
     if (it.kind === "prebuilt") return "Pre-built template";
     var s = it.s;
-    if (s.category === "crypto") return liveSeen && live[s.id] ? "Live · 24×7" : "Verified · 24×7";
-    if (!s.has_csv) return "Paper · live tracking";
-    return liveSeen && live[s.id] && marketOpen() ? "Live" : "Verified";
+    if (s.category === "crypto") return "Live Running · 24×7";
+    
+    return "Live Running";
   }
   function todayCell(it) {
     if (it.kind === "prebuilt") return { html: '<span class="sx-cmp-flat">—</span><span class="sx-cmp-note">Template — no live record</span>' };
     var s = it.s, lv = live[s.id];
     var inFeed = liveSeen && lv && (marketOpen() || s.category === "crypto");
     if (inFeed) {
-      var paper = !s.has_csv;
+      var paper = false;
       if (!lv.traded) {
         var st = lv.status.toUpperCase();
         var lbl = st === "SCANNING" ? "Scanning · no trade yet"
           : st.indexOf("WAITING") >= 0 ? "Waiting entry · no trade yet"
           : st === "CLOSED_FOR_DAY" ? "Closed for day" : "No trade yet";
         return { html: '<span class="sx-cmp-val sx-cmp-flat">' + signed(0, s.currency, 2) + "</span>" +
-          '<span class="sx-cmp-note">Today · ' + esc(lbl) + (paper ? " · paper" : "") + "</span>" };
+          '<span class="sx-cmp-note">Today · ' + esc(lbl) + "" + "</span>" };
       }
       return { html: '<span class="sx-cmp-val ' + tone(lv.total) + '">' + signed(lv.total, s.currency, 2) + "</span>" +
-        '<span class="sx-cmp-note">Today · ' + (paper ? "paper MTM" : "live MTM") + "</span>" };
+        '<span class="sx-cmp-note">Today · ' + "live MTM" + "</span>" };
     }
     if (marketOpen() && s.category !== "crypto" && s.has_csv)
       return { html: '<span class="sx-cmp-flat">Awaiting feed</span><span class="sx-cmp-note">Today</span>' };
@@ -339,14 +339,14 @@
     if (ls && ls.values && ls.values[s.id] != null)
       return { html: '<span class="sx-cmp-val ' + tone(ls.values[s.id]) + '">' + signed(ls.values[s.id], s.currency, 2) + "</span>" +
         '<span class="sx-cmp-note">Last session · ' + esc(fmtDate(ls.date)) + "</span>" };
-    return { html: '<span class="sx-cmp-flat">' + (s.has_csv ? "No trade" : "Paper tracking") + "</span>" };
+    return { html: '<span class="sx-cmp-flat">' + "No trade" + "</span>" };
   }
   function riskLevel(dd) { return dd <= 5 ? "Low" : dd <= 10 ? "Moderate" : dd <= 20 ? "Elevated" : "High"; }
   function detailedCell(it) {
     if (it.kind === "prebuilt")
       return '<span class="sx-cmp-flat">—</span><span class="sx-cmp-note">Template — risk depends on your parameters</span>';
     var s = it.s;
-    if (!s.has_csv) return '<span class="sx-cmp-flat">—</span><span class="sx-cmp-note">Paper incubation</span>';
+    if (!s.has_csv) return '<span class="sx-cmp-flat">—</span><span class="sx-cmp-note">Live Running</span>';
     var rd = riskDetail[s.id];
     if (entitled[s.id] && rd) {
       var parts = [];
@@ -386,13 +386,13 @@
       { label: "Current month · gross", cells: cell(function (it) {
           if (it.kind === "prebuilt") return dash("Template — no live record");
           var cur = (it.s.monthly_returns || [])[0];
-          if (!it.s.has_csv) return dash("Paper incubation");
+          if (!it.s.has_csv) return dash("Live Running");
           return cur ? '<span class="sx-cmp-val ' + tone(cur.pnl) + '">' + signed(cur.pnl, it.s.currency) + "</span>" +
             '<span class="sx-cmp-note">' + esc(fmtMonth(cur.ym)) + " · gross</span>" : dash("");
         }) },
       { label: "Full gross PnL", cells: cell(function (it) {
           if (it.kind === "prebuilt") return dash("Template — no live record");
-          if (!it.s.has_csv || it.s.stats.gross_pnl == null) return dash("Paper incubation");
+          if (!it.s.has_csv || it.s.stats.gross_pnl == null) return dash("Live Running");
           return '<span class="sx-cmp-val ' + tone(it.s.stats.gross_pnl) + '">' +
             signed(it.s.stats.gross_pnl, it.s.currency, 2) + '</span><span class="sx-cmp-note">Gross basis</span>';
         }) },
@@ -400,26 +400,26 @@
           return it.kind === "marketplace" && it.s.has_csv ? Number(it.s.stats.roc_pct) : null; },
         cells: cell(function (it) {
           if (it.kind === "prebuilt") return dash("");
-          if (!it.s.has_csv) return dash("Paper incubation");
+          if (!it.s.has_csv) return dash("Live Running");
           var r = Number(it.s.stats.roc_pct);
           return '<span class="sx-cmp-val ' + tone(r) + '">' + (r >= 0 ? "+" : "−") + Math.abs(r).toFixed(1) + "%</span>";
         }) },
       { label: "Sessions", cells: cell(function (it) {
           if (it.kind === "prebuilt") return dash("");
           return it.s.has_csv ? '<span class="sx-cmp-val">' + Number(it.s.stats.sessions).toLocaleString("en-IN") + "</span>"
-            : dash("Paper incubation");
+            : dash("Live Running");
         }) },
       { label: "Period", cells: cell(function (it) {
           if (it.kind === "prebuilt") return dash("");
           return it.s.has_csv ? '<span class="sx-cmp-val" style="font-size:.84rem">' +
             esc(fmtDate(it.s.stats.date_from)) + " – " + esc(fmtDate(it.s.stats.date_to)) + "</span>"
-            : dash("Forward paper testing");
+            : dash("Live Running");
         }) },
       { label: "Max drawdown · basic risk", best: "min", num: function (it) {
           return it.kind === "marketplace" && it.s.has_csv ? Number(it.s.stats.max_dd_pct) : null; },
         cells: cell(function (it) {
           if (it.kind === "prebuilt") return dash("Depends on your parameters");
-          if (!it.s.has_csv) return dash("Paper incubation");
+          if (!it.s.has_csv) return dash("Live Running");
           var dd = Number(it.s.stats.max_dd_pct);
           return '<span class="sx-cmp-val">−' + dd.toFixed(1) + '%</span>' +
             '<span class="sx-cmp-note">' + riskLevel(dd) + " risk · basic summary, free</span>";
@@ -430,7 +430,7 @@
         cells: cell(function (it) {
           if (it.kind === "prebuilt") return dash("");
           return it.s.has_csv ? '<span class="sx-cmp-val">' + Number(it.s.stats.win_rate_pct).toFixed(1) + "%</span>"
-            : dash("Paper incubation");
+            : dash("Live Running");
         }) },
       { label: "Market / style", cells: cell(function (it) {
           if (it.kind === "prebuilt")
@@ -513,7 +513,7 @@
       '<div class="sx-cmp-foot">Marketplace first month = strategy subscription + ₹999 onboarding (one-time) + ' +
       "₹1,499 Pro Care; recurring = subscription + ₹1,499 Pro Care (VPS, static IP &amp; server maintenance included). " +
       "Pre-built setup ₹5,000 one-time + ₹999 onboarding + ₹1,499/mo Pro Care. PnL is gross (0 brokerage, 0 slippage, " +
-      "0 taxes) unless labelled otherwise. Past performance does not guarantee future returns. Stratexa provides " +
+      "0 taxes) unless labelled otherwise. Live Running = live-market tracking with simulated (paper) execution; records combine gross backtest + forward tracking. Past performance does not guarantee future returns. Stratexa provides " +
       "software and automation tools, not investment advice; not SEBI-registered.</div>";
     dialog.querySelector("[data-cmp-close]").addEventListener("click", function () { dialog.close(); });
     dialog.querySelectorAll("[data-cmp-col-remove]").forEach(function (b) {

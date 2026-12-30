@@ -161,7 +161,7 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
             "total_pnl": round(sum(v for v in values.values() if v is not None), 2),
             "values": values,
             "note": "Last completed session per strategy from recorded history; "
-                    "null = no recorded trade that session. Paper excluded.",
+                    "null = no recorded trade that session.",
         }
     return out
 

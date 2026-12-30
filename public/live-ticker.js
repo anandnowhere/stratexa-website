@@ -188,7 +188,7 @@
   function marketOpen(){const d=istNow(),day=d.getDay(),mins=d.getHours()*60+d.getMinutes();return day>=1&&day<=5&&mins>=555&&mins<930;}
   // Headline = top performer only (Ganapathy: aggregate MTM adds no customer
   // value). Every strategy still scrolls below with its own PnL, losers included.
-  // Paper strategies compete on equal footing and are labelled Paper when top.
+  // All strategies are Live Running (live-market tracking, simulated execution) and compete on equal footing.
   function topPerformer(values,traded){
     let best=null;
     strategies.forEach(s=>{
@@ -196,7 +196,7 @@
       const v=values[s.id];
       if(v===null||v===undefined||traded[s.id]===false)return;
       const n=Number(v);
-      if(!best||n>best.value)best={id:s.id,code:s.code,value:n,paper:!s.has_csv};
+      if(!best||n>best.value)best={id:s.id,code:s.code,value:n,paper:false};
     });
     return best;
   }
@@ -208,8 +208,8 @@
     const base=mobile?(st.mode==="live"?"LIVE":st.mode==="final"?"TODAY FINAL":"LAST SESSION "+dateShort.toUpperCase())
       :(st.mode==="live"?"LIVE · TODAY":st.mode==="final"?"CLOSED · TODAY FINAL · "+fmtDate(st.date):st.mode==="last"?"LAST SESSION · "+fmtDate(st.date):"CLOSED · LAST SESSION");
     const arrow=top?(top.value>0?"▲":top.value<0?"▼":"•"):"";
-    cap.innerHTML=`<span class="sx-t-dot" style="background:${st.mode==="live"?"#10b981":"#64748b"}"></span><span>${base}</span>`+(top?`<span>· TOP ${top.code}${top.paper?" · Paper":""}</span><span class="sx-t-mtm ${top.value>=0?"sx-t-up":"sx-t-dn"}">${arrow} ${fmtSigned(top.value,"INR")}</span>`:"");
-    cap.title=top?`Top performer ${st.mode==="live"?"today":"last session"}: ${top.code}${top.paper?" (Paper)":""} ${fmtSigned(top.value,"INR")} · all strategies scroll below`:"";
+    cap.innerHTML=`<span class="sx-t-dot" style="background:${st.mode==="live"?"#10b981":"#64748b"}"></span><span>${base}</span>`+(top?`<span>· TOP ${top.code}</span><span class="sx-t-mtm ${top.value>=0?"sx-t-up":"sx-t-dn"}">${arrow} ${fmtSigned(top.value,"INR")}</span>`:"");
+    cap.title=top?`Top performer ${st.mode==="live"?"today":"last session"}: ${top.code} ${fmtSigned(top.value,"INR")} · all strategies scroll below`:"";
     window.__sxSession={mode:st.mode,date:st.date,label:st.label,top,values,traded};
     const totEl=document.getElementById("sx-t-tot");
     if(totEl){const d=istNow();totEl.textContent=d.toLocaleTimeString("en-GB",{hour12:false})+" IST";}
@@ -223,7 +223,7 @@
     const buildItem = (s) => {
       const hasVal = values[s.id]!==null && values[s.id]!==undefined;
       const valNum = hasVal ? Number(values[s.id]) : 0;
-      const valStr = hasVal ? (traded[s.id]===false ? "No trade" : fmtSigned(valNum, s.currency)+(s.has_csv?"":" · Paper"))
+      const valStr = hasVal ? (traded[s.id]===false ? "No trade" : fmtSigned(valNum, s.currency))
         : (st.mode==="live" ? "Awaiting" : "No trade");
       const cls = hasVal&&traded[s.id]!==false ? (valNum > 0 ? "sx-t-up" : (valNum < 0 ? "sx-t-dn" : "")) : "";
       const arrow = hasVal&&traded[s.id]!==false ? (valNum > 0 ? "▲" : (valNum < 0 ? "▼" : "•")) : "";
