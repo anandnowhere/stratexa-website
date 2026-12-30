@@ -17,7 +17,7 @@
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
   <script defer src="/customer-auth.js?v=20261229phonegate1"></script>
-  <script defer src="/live-ticker.js?v=20261230core1"></script>
+  <script defer src="/live-ticker.js?v=20261230live1"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
@@ -226,8 +226,8 @@
     <link rel="stylesheet" href="/space-redesign.css?v=20261229qrc1" />
     <link rel="stylesheet" href="/user-dashboard.css?v=20261229phonegate1" />
     <link rel="stylesheet" href="/compare.css?v=20261229mkt1" />
-    <script defer src="/compare.js?v=20261230core1"></script>
-    <script defer src="/user-dashboard.js?v=20261230core1"></script>
+    <script defer src="/compare.js?v=20261230live1"></script>
+    <script defer src="/user-dashboard.js?v=20261230live1"></script>
   </head>
 <body>
 <header class="navbar" id="main-header">
@@ -312,7 +312,7 @@
     <div class="web-main">
     <div class="web-reminder" id="reminderBanner">
       <b>Reminder</b>
-      <span>New to Stratexa? Book a free consultation to choose a proven strategy or automate your own rules — paper-test first, then deploy.</span>
+      <span>New to Stratexa? Book a free consultation to choose a proven strategy or automate your own rules — forward-test first, then deploy.</span>
       <a href="/index.html#consultation">Book consultation →</a>
       <button type="button" id="reminderClose" aria-label="Dismiss reminder">×</button>
     </div>
@@ -362,7 +362,7 @@
           <div class="web-card"><span class="web-tag own">Support</span><h3>Talk to Stratexa</h3><p>Questions on deployment, settings or square-off? Message us on WhatsApp or email hello@stratexa.in.</p>
           <div class="sx-actions"><a class="sx-btn primary2" href="https://wa.me/919150087233" target="_blank" rel="noopener">WhatsApp support</a><a class="sx-btn" href="mailto:hello@stratexa.in">Email</a></div></div>
         </div>
-        <p class="fine">First month = strategy subscription + ₹999 onboarding + ₹1,499 Pro Care. Paper-test before live deployment; past performance does not guarantee future results.</p>
+        <p class="fine">First month = strategy subscription + ₹999 onboarding + ₹1,499 Pro Care. Forward-test before live deployment; past performance does not guarantee future results.</p>
       </section>
       <section data-dpanel="desk" class="hidden" id="deskSection">
                 <div id="deskFull"><p class="empty">Loading desk verifications…</p></div>
@@ -429,7 +429,7 @@
       <h2>Welcome to Stratexa</h2>
       <p class="lead2">What would you like to do first? You can change your mind any time from the dashboard.</p>
       <div class="web-choice-grid">
-        <button class="web-choice" type="button" data-onboard="custom"><b>Automate my strategy</b><span>Bring your own rules — consultation, fixed quote, paper-test, then deploy.</span></button>
+        <button class="web-choice" type="button" data-onboard="custom"><b>Automate my strategy</b><span>Bring your own rules — consultation, fixed quote, forward-test, then deploy.</span></button>
         <button class="web-choice" type="button" data-onboard="backtests"><b>See backtests</b><span>Current-month results free; full history and detailed risk unlock for ₹99.</span></button>
         <button class="web-choice" type="button" data-onboard="explore"><b>Explore strategies</b><span>Live Marketplace, pre-built templates and live P&amp;L before you subscribe.</span></button>
         <button class="web-choice" type="button" data-onboard="tour"><b>Show my dashboard</b><span>A quick tour of Deployed, strategy detail, positions and controls.</span></button>
@@ -517,6 +517,6 @@
     try{await loadDashboard()}catch{}});
 })();
 </script>
-    <script defer src="/space-redesign.js?v=20261229qrc1"></script>
+    <script defer src="/space-redesign.js?v=20261230live1"></script>
   </body>
 </html>

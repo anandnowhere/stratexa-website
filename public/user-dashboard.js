@@ -533,7 +533,7 @@
         <span class="web-kpi-sub">${esc(list.length ? (a.capital_source || "Shared across live strategies") : "No deployed strategies yet")}</span></div>
       <div class="web-kpi accent-pnl"><div class="web-kpi-top"><small>${esc(sess.kpi)}</small>${kpiIcon("pnl")}</div>
         <div class="web-kpi-pnl"><b class="${pnlCls(a.pnl)}">${a.pnl === null ? (list.length ? "Sync pending" : "—") : signed(a.pnl)}</b>${sparkline(a.spark,"kpi-spark")}</div>
-        <span class="web-kpi-sub"><span class="${pnlCls(a.pnl_pct)}">${pct(a.pnl_pct)}</span> · Live <b class="${pnlCls(a.live_pnl)}">${dashOr(a.live_pnl, signed)}</b> · Paper <b class="${pnlCls(a.paper_pnl)}">${dashOr(a.paper_pnl, signed)}</b></span></div>
+        <span class="web-kpi-sub"><span class="${pnlCls(a.pnl_pct)}">${pct(a.pnl_pct)}</span> · Live Running</span></div>
       <div class="web-kpi accent-margin"><div class="web-kpi-top"><small>Margin available</small>${kpiIcon("margin")}</div>
         <b>${dashOr(a.margin_avail, inr)}</b>
         <span class="web-kpi-sub">${!list.length ? "Deploy a strategy to begin" : a.margin_avail === null ? "Live margin unavailable" : a.peak_margin !== null ? "Peak today " + inr(a.peak_margin) : "Available to deploy"}</span></div>
@@ -575,12 +575,12 @@
     const open = num(x.open_positions) ?? 0;
     const closed = num(x.closed_positions_count);
     const status = x.status || "Deployed";
-    const mode = x.mode === "LIVE" ? "Live" : "Paper";
+    const mode = "Live Running";
     const real = realisedOf(x), unreal = unrealisedOf(x);
     const spark = x.intraday_spark || snapOf(x).intraday_spark || snapOf(x).mtm_series || snapOf(x).intraday_series;
-    return `<tr class="web-strat-row mode-${mode.toLowerCase()}">
+    return `<tr class="web-strat-row mode-live">
       <td data-label="Strategy"><div class="web-strat-name">${esc(x.name)}
-        <small><span class="web-mode ${mode.toLowerCase()}">${esc(mode)}</span>${x.deploy_date ? " · since " + esc(fmtDateIST(x.deploy_date)) : ""}</small></div></td>
+        <small><span class="web-mode live">${esc(mode)}</span>${x.deploy_date ? " · since " + esc(fmtDateIST(x.deploy_date)) : ""}</small></div></td>
       <td data-label="Status"><span class="web-status-pill ${esc(String(status).toLowerCase().replace(/\s+/g, "-"))}">${esc(status)}</span></td>
       <td data-label="Positions" class="num"><b>${esc(open)} open</b>${closed !== null ? `<small>${esc(closed)} closed</small>` : ""}</td>
       <td data-label="Trend" class="web-trend">${sparkline(spark)}</td>
@@ -647,7 +647,7 @@
     paid: "Paid", provisioning: "Provisioning — desk-assisted", deployed: "Deployed",
     cancelled: "Cancelled", failed: "Failed" };
   const REQUEST_STATUS = { new: "Received", consultation: "Consultation", quoted: "Quoted",
-    paper_testing: "Paper testing", in_development: "In development", deployed: "Deployed",
+    paper_testing: "Forward testing", in_development: "In development", deployed: "Deployed",
     closed: "Closed", rejected: "Closed" };
   const paiseInr = v => { const n = num(v); return n === null ? "—" : inr(n / 100); };
   function ordersStripHtml() {
@@ -709,16 +709,15 @@
       renderMarketGrid();
     else updateMarketLive();
   }
-  const isPaperMkt = s => s.category === "paper" || !s.has_csv;
-  const modeLabelMkt = s => s.category === "crypto" ? "LIVE · 24×7"
-    : isPaperMkt(s) ? "PAPER" : "LIVE";
+  const isPaperMkt = s => false; /* Live Running presentation for all 19; internal mode unchanged */
+  const modeLabelMkt = s => s.category === "crypto" ? "LIVE RUNNING · 24×7" : "LIVE RUNNING";
   function pnlFor(s) {
     const lv = market.live[s.id], today = istNowParts().date;
     if (market.liveSeen && lv && (marketOpenIST() || s.category === "crypto" ||
         (market.liveDate === today && lv.traded))) {
       const label = marketOpenIST() || s.category === "crypto" ? "Today" : "Today final";
       return { value: lv.traded ? lv.total : 0, label,
-               note: lv.traded ? (isPaperMkt(s) ? "paper MTM" : "live MTM")
+               note: lv.traded ? "live MTM"
                                : humanStatus(lv.status) || "No trade yet",
                status: lv.status };
     }
@@ -730,16 +729,15 @@
     if (recent && num(recent.pnl) !== null)
       return { value: Number(recent.pnl), label: "Last session",
                note: recent.date || fmtDateIST(recent.iso_date), status: "" };
-    return { value: null, label: isPaperMkt(s) ? "Paper" : "Last session",
-             note: isPaperMkt(s) ? "paper tracking" : "no recorded trade", status: "" };
+    return { value: null, label: "Last session", note: "no recorded trade", status: "" };
   }
   const moneyCur = (v, cur) => { const n = num(v); if (n === null) return "—";
     if (cur === "USD") return (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US",
       { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return signed(n); };
   function riskOf(s) {
-    if (isPaperMkt(s) || num((s.stats || {}).max_dd_pct) === null)
-      return { label: "Paper incubation", level: 0, dd: null };
+    if (num((s.stats || {}).max_dd_pct) === null)
+      return { label: "Live Running", level: 0, dd: null };
     const dd = Number(s.stats.max_dd_pct);
     return { dd, level: dd <= 5 ? 1 : dd <= 10 ? 2 : dd <= 20 ? 3 : 4,
              label: dd <= 5 ? "Low" : dd <= 10 ? "Moderate" : dd <= 20 ? "Elevated" : "High" };
@@ -772,8 +770,7 @@
                label: `Last session · ${recent.date || ""} · ` +
                  (/reconstruct/i.test(recent.mtm_source || "") ? "reconstructed minute MTM"
                                                                : "recorded minute MTM") };
-    return { values: [], label: isPaperMkt(s) ? "Paper tracking — intraday curve pending"
-                                               : "Intraday curve pending" };
+    return { values: [], label: "Intraday curve pending" };
   }
   async function fetchIntradayTop(list) {
     const base = (window.StratexaCustomer && window.StratexaCustomer.apiBase) ||
@@ -815,7 +812,7 @@
           .includes(f.q.toLowerCase())) return false;
       if (f.underlying !== "all" && s.underlying !== f.underlying) return false;
       if (f.style !== "all" && s.style !== f.style) return false;
-      if (f.mode !== "all" && modeLabelMkt(s).split(" ")[0] !== f.mode) return false;
+      if (f.mode !== "all" && modeLabelMkt(s).split(" ")[0] !== f.mode) return false; /* LIVE matches LIVE RUNNING */
       if (f.risk !== "all" && riskOf(s).label !== f.risk) return false;
       return true;
     });
@@ -841,7 +838,7 @@
     const pnl = pnlFor(s), risk = riskOf(s), badge = deployedBadge(s);
     const st = s.stats || {}, cur = asArr(s.monthly_returns)[0];
     const spark = sparkFor(s), unlocked = unlockedFor(s);
-    const period = st.date_from ? `${fmtDateIST(st.date_from)} – ${fmtDateIST(st.date_to)}` : "Forward paper testing";
+    const period = st.date_from ? `${fmtDateIST(st.date_from)} – ${fmtDateIST(st.date_to)}` : "Live Running";
     return `<article class="mkt-card" data-cmp-card data-mkt-card="${esc(s.id)}">
       <div class="mkt-card-top"><span class="mkt-code">${esc(s.code)}</span>
         <span class="web-mode ${modeLabelMkt(s).startsWith("LIVE") ? "live" : "paper"}">${esc(modeLabelMkt(s))}</span>
@@ -854,14 +851,14 @@
       <div class="mkt-sparkbox" data-mkt-spark="${esc(s.id)}">${sparkline(spark.values, "mkt-spark")}<small>${esc(spark.label)}</small></div>
       <dl class="mkt-stats">
         <div><dt>Current month</dt><dd class="${cur ? pnlCls(cur.pnl) : ""}">${cur ? moneyCur(cur.pnl, s.currency) : "—"}</dd></div>
-        <div><dt>Gross / ROC</dt><dd>${st.gross_pnl != null && !isPaperMkt(s) ? moneyCur(st.gross_pnl, s.currency) + " · " + pct(st.roc_pct) : "Paper incubation"}</dd></div>
+        <div><dt>Gross / ROC</dt><dd>${st.gross_pnl != null && !isPaperMkt(s) ? moneyCur(st.gross_pnl, s.currency) + " · " + pct(st.roc_pct) : "—"}</dd></div>
         <div><dt>Sessions</dt><dd>${st.sessions ? Number(st.sessions).toLocaleString("en-IN") : "—"}<small>${esc(period)}</small></dd></div>
         <div><dt>Capital</dt><dd>${esc(s.capital_label || inr(s.capital_inr))}<small>${esc(s.base_lots)} base lot${s.base_lots > 1 ? "s" : ""}</small></dd></div>
       </dl>
       <div class="mkt-risk"><span>Basic risk · ${esc(risk.label)}${risk.dd !== null ? " · max DD −" + Number(risk.dd).toFixed(1) + "%" : ""}</span>
         <span class="mkt-risk-meter" aria-hidden="true">${[1, 2, 3, 4].map(i =>
           `<i class="${risk.level >= i ? "on lvl" + risk.level : ""}"></i>`).join("")}</span>
-        ${isPaperMkt(s) ? "" : unlocked
+        ${unlocked
           ? `<span class="mkt-unlocked">Detailed risk unlocked</span>`
           : `<a class="mkt-lock" href="/portal.html?strategy=${encodeURIComponent(s.id)}&intent=unlock#history">🔒 Detailed risk · ₹99 unlock</a>`}
       </div>
@@ -886,9 +883,9 @@
           <td class="num"><b class="${pnlCls(pnl.value)}" data-mkt-pnl="${esc(s.id)}">${pnl.value === null ? "—" : moneyCur(pnl.value, s.currency)}</b>
             <small data-mkt-pnl-note="${esc(s.id)}">${esc(pnl.label)} · ${esc(pnl.note)}</small></td>
           <td class="num ${cur ? pnlCls(cur.pnl) : ""}">${cur ? moneyCur(cur.pnl, s.currency) : "—"}</td>
-          <td class="num">${st.gross_pnl != null && !isPaperMkt(s) ? moneyCur(st.gross_pnl, s.currency) + " · " + pct(st.roc_pct) : "Paper"}</td>
+          <td class="num">${st.gross_pnl != null && !isPaperMkt(s) ? moneyCur(st.gross_pnl, s.currency) + " · " + pct(st.roc_pct) : "—"}</td>
           <td class="num">${esc(s.capital_label || inr(s.capital_inr))}</td>
-          <td>${esc(risk.label)}${risk.dd !== null ? " · −" + Number(risk.dd).toFixed(1) + "%" : ""}${!isPaperMkt(s) && unlockedFor(s) ? `<br><span class="mkt-unlocked">✓ Detailed risk unlocked</span>` : ""}</td>
+          <td>${esc(risk.label)}${risk.dd !== null ? " · −" + Number(risk.dd).toFixed(1) + "%" : ""}${unlockedFor(s) ? `<br><span class="mkt-unlocked">✓ Detailed risk unlocked</span>` : ""}</td>
           <td class="num">${inr(s.monthly_license)}</td>
           <td>${compareToggleHtml(s.id, s.code)}</td>
           <td><div class="web-row-actions"><a class="sx-btn" href="/portal.html?strategy=${encodeURIComponent(s.id)}">Metrics</a>
@@ -940,9 +937,9 @@
               [["all", "Buy + Short"], ["buy", "Buying"], ["short", "Shorting"]])}
         ${sel("mktRisk", "Basic risk", f.risk,
               [["all", "All risk levels"], ["Low", "Low"], ["Moderate", "Moderate"],
-               ["Elevated", "Elevated"], ["High", "High"], ["Paper incubation", "Paper"]])}
-        ${sel("mktMode", "Live / Paper", f.mode,
-              [["all", "Live + Paper"], ["LIVE", "Live"], ["PAPER", "Paper"]])}
+               ["Elevated", "Elevated"], ["High", "High"]])}
+        ${sel("mktMode", "Mode", f.mode,
+              [["all", "Live Running"], ["LIVE", "Live Running"]])}
         ${sel("mktSort", "Sort by", f.sort,
               [["today", "Today / last P&L"], ["month", "Current month"],
                ["gross", "Gross P&L"], ["price", "Price (low first)"],
@@ -957,7 +954,7 @@
       <p class="fine">First month = monthly license + ₹999 one-time onboarding (once per customer) +
         ₹1,499 Pro Care (VPS, static IP &amp; maintenance included). Recurring = license + ₹1,499 Pro Care.
         P&amp;L is gross, before charges, unless labelled otherwise. Provisioning after payment is
-        desk-assisted and tracked in Reports. Past performance does not guarantee future returns.</p>`;
+        desk-assisted and tracked in Reports. Live Running = live-market tracking with simulated (paper) execution; records combine gross backtest + forward tracking. Past performance does not guarantee future returns.</p>`;
   }
   function bindMarketplace(box) {
     const retry = $("mktRetry");
@@ -1029,7 +1026,7 @@
   function myRequestsHtml() {
     const reqs = requestsList();
     if (!reqs.length) return `<p class="empty">No custom strategy requests yet. Submit your rules
-      above and track consultation, quote and paper-testing status here.</p>`;
+      above and track consultation, quote and forward-testing status here.</p>`;
     return `<div class="web-table-wrap"><table class="web-table" style="min-width:640px">
       <thead><tr><th>Request</th><th>Underlying</th><th>Status</th><th>Submitted</th><th>Desk note</th></tr></thead>
       <tbody>${reqs.map(r => `<tr><td><div class="web-strat-name">#${esc(r.id)} ${esc(r.strategy_name)}</div></td>
@@ -1071,7 +1068,7 @@
     box.innerHTML = `
       <div id="createOrdersStrip">${ordersStripHtml()}</div>
       <div class="web-panel"><h2>Automate your own strategy</h2>
-        <p class="sub">Share your rules for a free consultation and fixed quote. Paper-test first,
+        <p class="sub">Share your rules for a free consultation and fixed quote. Forward-test first,
           then deploy with full code ownership. Never enter broker passwords, API keys or PINs here —
           the desk will guide secure broker linking after you approve the quote.</p>
         <form id="customForm" class="sx-form-grid">
@@ -1453,7 +1450,7 @@
         <h1>${esc(x.name)}</h1>
         <div class="web-detail-meta">
           <span class="web-status ${esc(String(x.status || "Deployed").toLowerCase().replace(/\s+/g, "-"))}">${esc(x.status || "Deployed")}</span>
-          <span>${esc(x.mode === "LIVE" ? "Live" : "Paper")}</span>
+          <span>Live Running</span>
           <span>${esc(sectionLabel[x.section] || "Subscribed")}</span>
           ${x.deploy_date ? `<span>Deployed ${esc(fmtDateIST(x.deploy_date))}</span>` : ""}
           ${spot !== null ? `<span>Spot ${esc(spot.toLocaleString("en-IN"))}</span>` : ""}
@@ -1578,7 +1575,7 @@
     }
     if (detailTab === "description") {
       const rows = [["Type", sectionLabel[x.section]],
-        ["Execution", x.mode === "LIVE" ? "Live" : "Paper"], ["Status", x.status || "Deployed"],
+        ["Execution", "Live Running"], ["Status", x.status || "Deployed"],
         ["Session date", x.session_date ? fmtDateIST(x.session_date) : "—"],
         ["Account capital (shared)", x.capital_inr != null ? inr(x.capital_inr) : "—"],
         ["Capital source", capitalSourceOf(x) || "Account capital"],
@@ -1780,7 +1777,7 @@
       <aside class="web-drawer" role="dialog" aria-modal="true" aria-label="${esc(symbol)} position">
         <div class="web-drawer-head"><div>
           <small>${esc(x.name)} · ${esc(sectionLabel[x.section] || "")}</small>
-          <h2>${esc(symbol)}</h2><span style="color:var(--mut)">${esc(x.mode === "LIVE" ? "Live" : "Paper")} · ${esc(sectionLabel[x.section] || "Subscribed")}</span></div>
+          <h2>${esc(symbol)}</h2><span style="color:var(--mut)">Live Running · ${esc(sectionLabel[x.section] || "Subscribed")}</span></div>
           <button class="web-close" type="button" data-close-drawer aria-label="Close">×</button></div>
         <div class="web-drawer-kpis">
           <div><small>Net position</small><b>${esc(net)}</b><span>${net === 0 ? "flat" : net > 0 ? "long" : "short"}</span></div>
@@ -1932,7 +1929,7 @@
         <div class="web-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
           <div class="web-kpi"><small>Backtest reports</small><b>${items.length}</b><span>${fileCount} downloadable files</span></div>
           <div class="web-kpi"><small>Payments tracked</small><b>${payments.length}</b><span>Verified by the Stratexa backend</span></div>
-          <div class="web-kpi"><small>Deployed strategies</small><b>${a.strategy_count}</b><span>${a.live_count} live · ${a.paper_count} paper</span></div>
+          <div class="web-kpi"><small>Deployed strategies</small><b>${a.strategy_count}</b><span>Live Running</span></div>
         </div>
         <div class="web-panel"><h2>Backtests &amp; reports</h2>
         ${items.length ? `<div class="web-table-wrap" style="margin-top:14px"><table class="web-table" style="min-width:720px">
@@ -1988,7 +1985,7 @@
     const plan = pick(prof, ["plan", "plan_name", "subscription_plan"]) ||
       (a.strategy_count ? "Deployed customer" : "Free account");
     const services = asArr(prof.services).map(v => typeof v === "string" ? v
-      : `${v.name || v.strategy_key}${v.mode ? " (" + (v.mode === "LIVE" ? "Live" : "Paper") + ")" : ""}`);
+      : `${v.name || v.strategy_key}${v.mode ? " (Live Running)" : ""}`);
     const initials = name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "S";
     const infoRow = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
     box.innerHTML = `
@@ -2023,10 +2020,10 @@
           </div>
           <div><h3>Strategies &amp; capital</h3><div class="web-summary-rows">
             ${infoRow("Strategies", `${a.strategy_count} (${a.bySection.subscribed} Subscribed · ${a.bySection.prebuilt} Pre-Built · ${a.bySection.own} Own Coded)`)}
-            ${infoRow("Live / Paper", `${a.live_count} / ${a.paper_count}`)}
+            ${infoRow("Mode", "Live Running")}
             ${infoRow("Account capital (shared)", dashOr(a.capital, inr))}
             ${infoRow("Capital source", esc(a.capital_source || "Account capital") + (a.capital_as_of ? " · " + esc(fmtIST(a.capital_as_of)) : ""))}
-            ${infoRow("Today P&amp;L", `<span class="${pnlCls(a.pnl)}">${dashOr(a.pnl, signed)}</span> <small>Live ${dashOr(a.live_pnl, signed)} · Paper ${dashOr(a.paper_pnl, signed)}</small>`)}
+            ${infoRow("Today P&amp;L", `<span class="${pnlCls(a.pnl)}">${dashOr(a.pnl, signed)}</span> <small>Live Running</small>`)}
             ${infoRow("Margin available / used", `${dashOr(a.margin_avail, inr)} / ${dashOr(a.margin_used, inr)}`)}
             ${infoRow("Plan / services", esc(plan) + (services.length ? "<br><small>" + esc(services.join(", ")) + "</small>" : "") + (prof.plan_note ? "<br><small>" + esc(prof.plan_note) + "</small>" : ""))}
           </div>

@@ -104,9 +104,9 @@
       <li><strong>2 · Pay</strong><span>License/setup via Razorpay; payment is verified server-side.</span></li>
       <li><strong>3 · Broker API + IP whitelist</strong><span>Desk-assisted today: we confirm broker API access and static-IP whitelisting with you.</span></li>
       <li><strong>4 · VPS + dashboard link</strong><span>Your server slot is queued after payment verification and linked to your dashboard; provisioning is desk-assisted until full automation is enabled.</span></li>
-      <li><strong>5 · First session</strong><span>Paper/watch first if you prefer, then live with square-off control in your dashboard.</span></li>
+      <li><strong>5 · First session</strong><span>Forward-test first if you prefer, then deploy with square-off control in your dashboard.</span></li>
      </ol>
-     <div class="sx-risk"><strong>Risk, plainly:</strong> Past performance does not guarantee future returns. Published records are gross (0 brokerage, 0 slippage, 0 taxes) unless labelled otherwise; basic risk and overall returns are free, while worst day/month ₹ and exact history are in the ₹99 unlock. You keep square-off / kill-switch control. Stratexa provides software and automation tools, not investment advice, and is not a SEBI-registered investment advisor or research analyst.</div></section>`}
+     <div class="sx-risk"><strong>Risk, plainly:</strong> Past performance does not guarantee future returns. Live Running records use live-market tracking with simulated (paper) execution, combining gross backtest + forward tracking; published records are gross (0 brokerage, 0 slippage, 0 taxes) unless labelled otherwise; basic risk and overall returns are free, while worst day/month ₹ and exact history are in the ₹99 unlock. You keep square-off / kill-switch control. Stratexa provides software and automation tools, not investment advice, and is not a SEBI-registered investment advisor or research analyst.</div></section>`}
    if(location.pathname.endsWith('pricing.html')){
      const main=document.querySelector('main');
      if(main){const wrap=document.createElement('div');wrap.className='container';
@@ -157,7 +157,7 @@
      if(sel){sel.innerHTML=list.map(x=>`<option value="${x.monthly_license}">${x.code} — ${money(x.monthly_license)}/month</option>`).join('');if(window.__sxCalcUpd)window.__sxCalcUpd();}
      const renderRisk=()=>{const rv=document.getElementById('sxRiskVals');if(!rv)return;
        const code=(document.getElementById('heroCode')||{}).textContent;const st=list.find(x=>x.code===code)||list[0];if(!st)return;
-       const dd=Number(st.stats.max_dd_pct||0);const lvl=!st.has_csv?'Paper':dd<=5?'Low':dd<=10?'Moderate':dd<=20?'Elevated':'High';
+       const dd=Number(st.stats.max_dd_pct||0);const lvl=dd<=5?'Low':dd<=10?'Moderate':dd<=20?'Elevated':'High';
        const cur=(st.monthly_returns||[])[0];
        const row=(k,v,icon)=>`<div class="sx-risk-row"><span><i aria-hidden="true">${icon}</i>${k}</span><b>${v}</b></div>`;
        const meterPct=st.has_csv?Math.min(100,Math.max(0,dd/25*100)):0; // 0–25% scale, capped
@@ -242,7 +242,7 @@
        rows.map(s=>{const has=totals[s.id]!==null&&totals[s.id]!==undefined;const v=has?Number(totals[s.id]):null;
          return `<a class="sx-market-row" href="/portal.html?strategy=${encodeURIComponent(s.id)}" title="${s.code} — ${subtitle(s)}"><span class="sx-row-main"><strong>${s.code}</strong><small>${subtitle(s)}</small></span><span class="sx-row-mtm ${v===null?'':v>=0?'sx-pos':'sx-neg'}">${v===null?(s.has_csv?(sess.mode==='live'?'Awaiting':'No trade'):'Paper'):(sess.mode==='live'&&sess.traded&&sess.traded[s.id]===false?'No trade':fmt(v)+(s.has_csv?'':' · Paper'))}</span></a>`}).join('')+
        `<a class="sx-panel-open" href="/portal.html">Open the Live Marketplace <span aria-hidden="true">→</span></a>
-        <p class="sx-panel-foot">Gross basis (0 brokerage, 0 slippage, 0 taxes) · past performance ≠ future returns</p>`;
+        <p class="sx-panel-foot">Live Running · simulated execution · gross basis (0 brokerage, 0 slippage, 0 taxes) · past performance ≠ future returns</p>`;
    }
    function renderLiveBar(){
      const sess=window.__sxSession||{};const totals=sess.values||window.__sxLiveTotals||{};
@@ -257,7 +257,7 @@
      // Headline is the top performer, never an aggregate across strategies.
      const topEl2=document.getElementById('sxTopMtm');
      const top=sess.top||null;
-     if(topEl2&&top){topEl2.textContent=top.code+(top.paper?' · Paper':'')+' '+(top.value>0?'▲ ':top.value<0?'▼ ':'')+fmt(top.value);topEl2.className='sx-mono '+(top.value>=0?'sx-pos':'sx-neg');}
+     if(topEl2&&top){topEl2.textContent=top.code+' '+(top.value>0?'▲ ':top.value<0?'▼ ':'')+fmt(top.value);topEl2.className='sx-mono '+(top.value>=0?'sx-pos':'sx-neg');}
      const feed=document.getElementById('sxFeedNote');
      if(feed&&window.__sxLivePayload)feed.textContent=open?'Live positions feed connected':'Live positions feed connected · showing last completed session';
      const topEl=document.getElementById('sxTopPerformers');
