@@ -66,8 +66,6 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
     for strat in out.get("strategies", []):
         rows = strat.get("monthly_returns") or []
         strat["monthly_returns"] = [r for r in rows if r.get("ym") == ym]
-        strat["locked_months_count"] = max(0, len(rows) - len(strat["monthly_returns"]))
-        strat["monthly_history_locked"] = strat["locked_months_count"] > 0
         # Month identifiers only (no values) so the matrix can show every
         # year row with earlier months locked. Preserve when re-redacting
         # an already-public summary.
@@ -78,6 +76,10 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
         else:
             strat.setdefault("locked_months", [])
             strat.setdefault("monthly_years", [ym[:4]] if strat["monthly_returns"] else [])
+        # Retained on re-redaction too: identifiers in locked_months are the
+        # count, even when rows were already current-month only.
+        strat["locked_months_count"] = len(strat.get("locked_months") or [])
+        strat["monthly_history_locked"] = strat["locked_months_count"] > 0
         # Basic risk/overall aggregate stays free (exact gross_pnl, max_dd_pct, roc, win rate, current month);
         # detailed risk is ₹99-entitled only and must not leak publicly.
         stats = strat.get("stats") or {}
@@ -147,6 +149,7 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
     # Server-persisted last completed session (public free sample values only)
     # so ticker/LiveBar/cards never show all-₹0 outside market hours.
     inr = [s for s in out.get("strategies", []) if s.get("has_csv")
+           and s.get("category") != "paper"
            and s.get("currency") != "USD" and s.get("recent_sessions")]
     if inr:
         date = max(s["recent_sessions"][0].get("iso_date", "") for s in inr)
