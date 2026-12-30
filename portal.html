@@ -23,7 +23,7 @@
     })();
   </script>
   <script defer src="/config.js"></script>
-  <script defer src="/customer-auth.js?v=20261230month1"></script>
+  <script defer src="/customer-auth.js?v=20261230mtmcolor1"></script>
   <script defer src="/live-ticker.js?v=20261230live1"></script>
 
   <style>
@@ -1575,6 +1575,26 @@
       }
       return d;
     }
+    // Split series at zero crossings: green above 0, red below.
+    function signSegments(feed, sx, sy, zy, uC, dC, width) {
+      const aug=[];
+      feed.forEach((pt,i)=>{
+        if(i>0){const a=feed[i-1],b=pt;
+          if((a[1]>0&&b[1]<0)||(a[1]<0&&b[1]>0)){const f=a[1]/(a[1]-b[1]);aug.push([a[0]+(b[0]-a[0])*f,0]);}}
+        aug.push([pt[0],pt[1]]);
+      });
+      const runs=[];let cur=[],curSign=null;
+      const sign=v=>v<0?-1:1;
+      aug.forEach(pt=>{const s=sign(pt[1]);
+        if(curSign===null||s===curSign||pt[1]===0){cur.push(pt);if(pt[1]!==0)curSign=s;}
+        else{runs.push([curSign,cur]);cur=[cur[cur.length-1],pt];curSign=s;}});
+      if(cur.length)runs.push([curSign??1,cur]);
+      return runs.filter(r=>r[1].length>1).map(([s,run])=>{
+        const pts=run.map(q=>[sx(q[0]),sy(q[1])]),c=s>=0?uC:dC,line=monotonePath(pts);
+        const area=`${line} L${pts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${pts[0][0].toFixed(1)},${zy.toFixed(1)} Z`;
+        return `<path d="${area}" fill="${c}" opacity="0.10"/><path d="${line}" fill="none" stroke="${c}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      }).join("");
+    }
     function renderMtmChart(s, lv) {
       const wrap = document.getElementById("mtmChartWrap");
       const market = getMarketStatus(), closed = isIndia(s) && !market.isOpen;
@@ -1653,24 +1673,16 @@
       const fmtT = t => `${String(Math.floor(t/60)).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`;
       let body = "", xLabels = "";
       if (mode === "live") {
-        const pts = feed.map(p => [sx(p[0]), sy(p[1])]);
-        const line = monotonePath(pts);
-        const area = pts.length > 1 ? `${line} L${pts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${pts[0][0].toFixed(1)},${zy.toFixed(1)} Z` : "";
-        body = `${area ? `<path d="${area}" fill="${finalV >= 0 ? uC : dC}" opacity="0.10"/>` : ""}
-          ${pts.length > 1 ? `<path d="${line}" fill="none" stroke="${endC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
+        body = `${signSegments(feed, sx, sy, zy, uC, dC, 2.6)}
           ${feed.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="7" fill="transparent"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
           ${exits.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="4" fill="none" stroke="${mC}" stroke-width="1.4" opacity="0.75"><title>Leg exit ${fmtT(p[0])} IST · realised ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
           ${feed.length ? `<circle cx="${sx(feed.at(-1)[0]).toFixed(1)}" cy="${sy(finalV).toFixed(1)}" r="4.5" fill="${endC}" stroke="var(--d-surface)" stroke-width="1.5"/>` : ""}
           ${feed.length ? `<text x="${sx(feed.at(-1)[0]).toFixed(1)}" y="${(sy(finalV) - 10).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="${feed.at(-1)[0] > 850 ? "end" : "middle"}">${fmtSigned(finalV, s.currency)}</text>` : ""}`;
         xLabels = ticks.map(([t, l], i) => `<line x1="${sx(t).toFixed(1)}" y1="${PT}" x2="${sx(t).toFixed(1)}" y2="${H - PB}" stroke="${gC}"/><text x="${sx(t).toFixed(1)}" y="${H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
       } else if (mode === "mtm") {
-        const pts = feed.map(p => [sx(p[0]), sy(p[1])]);
-        const line = monotonePath(pts);
-        const area = `${line} L${pts.at(-1)[0].toFixed(1)},${zy.toFixed(1)} L${pts[0][0].toFixed(1)},${zy.toFixed(1)} Z`;
         const peak = feed.reduce((a, p) => p[1] > a[1] ? p : a, feed[0]);
         const trough = feed.reduce((a, p) => p[1] < a[1] ? p : a, feed[0]);
-        body = `<path d="${area}" fill="${endC}" opacity="0.10"/>
-          <path d="${line}" fill="none" stroke="${endC}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+        body = `${signSegments(feed, sx, sy, zy, uC, dC, 2.6)}
           ${feed.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="7" fill="transparent"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
           ${[peak, trough, feed.at(-1)].map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="${p === feed.at(-1) ? 5 : 3}" fill="${p[1] >= 0 ? uC : dC}" stroke="var(--d-surface)" stroke-width="1.5"><title>${fmtT(p[0])} IST · MTM ${fmtSigned(p[1], s.currency, 2)}</title></circle>`).join("")}
           <text x="${sx(feed.at(-1)[0]).toFixed(1)}" y="${(sy(finalV) + (finalV >= 0 ? -12 : 20)).toFixed(1)}" fill="${endC}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="end">FINAL ${fmtT(feed.at(-1)[0])} · ${fmtSigned(finalV, s.currency)}</text>`;
@@ -1678,7 +1690,7 @@
       } else if (mode === "legs") {
         let d = `M${PL},${zy.toFixed(1)}`, prevV = 0;
         legSeq.forEach((v, i) => { d += ` L${legX(i).toFixed(1)},${sy(prevV).toFixed(1)} L${legX(i).toFixed(1)},${sy(v).toFixed(1)}`; prevV = v; });
-        body = `<path d="${d}" fill="none" stroke="${endC}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+        body = `${legSeq.map((v,i)=>{const pv=i?legSeq[i-1]:0,x0=i?legX(i-1):PL;return `<path d="M${x0.toFixed(1)},${sy(pv).toFixed(1)} L${legX(i).toFixed(1)},${sy(pv).toFixed(1)} L${legX(i).toFixed(1)},${sy(v).toFixed(1)}" fill="none" stroke="${v>=0?uC:dC}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>`;}).join("")}
           ${legSeq.map((v, i) => `<circle cx="${legX(i).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="${i === legSeq.length - 1 ? 5.5 : 4}" fill="${v >= 0 ? uC : dC}" stroke="var(--d-surface)" stroke-width="2"><title>After leg ${i + 1} · cumulative realised ${fmtSigned(v, s.currency, 2)}</title></circle>
           ${(legSeq.length <= 8 || i === legSeq.length - 1) ? `<text x="${legX(i).toFixed(1)}" y="${(sy(v) + (v >= 0 ? -10 : 18)).toFixed(1)}" fill="${v >= 0 ? uC : dC}" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="${i === legSeq.length - 1 ? "end" : "middle"}">${fmtSigned(v, s.currency)}</text>` : ""}`).join("")}`;
         xLabels = legSeq.map((v, i) => (legSeq.length <= 12 || i === 0 || i === legSeq.length - 1) ? `<text x="${legX(i).toFixed(1)}" y="${H - 8}" fill="${mC}" font-size="10" font-family="JetBrains Mono, monospace" text-anchor="middle">Leg ${i + 1}</text>` : "").join("");
