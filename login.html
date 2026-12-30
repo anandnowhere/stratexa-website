@@ -16,7 +16,7 @@
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-M3LCVRSQTK');</script>
   <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');</script>
   <script defer src="/config.js"></script>
-  <script defer src="/customer-auth.js?v=20261229phonegate1"></script>
+  <script defer src="/customer-auth.js?v=20261230otp1"></script>
   <script defer src="/live-ticker.js?v=20261230live1"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -262,8 +262,9 @@
           <div id="nameRow" class="hidden"><label for="name">Full name</label><input id="name" autocomplete="name"></div>
           <div id="usernameRow" class="hidden"><label for="username">Choose a username</label><input id="username" autocomplete="username" minlength="3" maxlength="80" placeholder="your_username"></div>
           <label for="email" id="emailLabel">Username or email</label><input id="email" type="text" autocomplete="username" required>
-          <div id="phoneRow" class="hidden"><label for="phone">Phone (WhatsApp) <span style="color:var(--bad)">*</span></label><input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210"><p class="fine" style="margin-top:7px">Required. After signup you’ll verify this number on WhatsApp — no OTP is sent to you.</p></div>
-          <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required>
+          <div id="phoneRow" class="hidden"><label for="phone">Phone (WhatsApp) <span style="color:var(--bad)">*</span></label><input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210"><p class="fine" style="margin-top:7px">Required. We’ll email you a signup OTP first; WhatsApp phone verification is only needed before a purchase.</p></div>
+          <div id="otpRow" class="hidden"><label for="otp">Email OTP (6 digits)</label><input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456"><p class="fine" style="margin-top:7px" id="otpNote">We emailed a code to you. It expires in 10 minutes.</p><button class="google" id="resendOtpBtn" type="button" style="margin-top:8px">Resend OTP</button> <button class="google" id="changeEmailBtn" type="button" style="margin-top:8px">Change details</button></div>
+          <div id="passwordRow"><label for="password" id="passwordLabel">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required></div>
           <a class="sx-forgot" href="#" id="forgotLink">Forgot password?</a>
           <button class="primary" id="submitBtn" type="submit">Sign in</button>
         </form>
@@ -469,17 +470,23 @@
     location.href=safeNext;return true;
   };
   function loadDashboard(){return window.SXDashboard.load();}
-  function setMode(m){mode=m;const reg=m==="register";$("email").type=reg?"email":"text";$("email").autocomplete=reg?"email":"username";$("emailLabel").textContent=reg?"Email":"Username or email";$("tabLogin").classList.toggle("active",!reg);$("tabRegister").classList.toggle("active",reg);["nameRow","usernameRow","phoneRow"].forEach(id=>$(id).classList.toggle("hidden",!reg));$("forgotLink").classList.toggle("hidden",reg);$("phone").required=reg;$("submitBtn").textContent=reg?"Create account":"Sign in";$("password").autocomplete=reg?"new-password":"current-password";$("authForm").classList.remove("hidden");$("resetForm").classList.add("hidden")}
+  let otpStep=false,resendTimer=null;
+  function setMode(m){mode=m;otpStep=false;const reg=m==="register";$("email").type=reg?"email":"text";$("email").autocomplete=reg?"email":"username";$("emailLabel").textContent=reg?"Email":"Username or email";$("tabLogin").classList.toggle("active",!reg);$("tabRegister").classList.toggle("active",reg);["nameRow","usernameRow","phoneRow"].forEach(id=>$(id).classList.toggle("hidden",!reg));$("otpRow").classList.add("hidden");$("passwordRow").classList.toggle("hidden",reg);$("password").required=!reg;$("forgotLink").classList.toggle("hidden",reg);$("phone").required=reg;$("submitBtn").textContent=reg?"Email me an OTP":"Sign in";$("password").autocomplete=reg?"new-password":"current-password";$("passwordLabel").textContent=reg?"Set a password":"Password";$("authForm").classList.remove("hidden");$("resetForm").classList.add("hidden")}
+  function startResendCooldown(sec){const b=$("resendOtpBtn");let left=sec||60;b.disabled=true;b.textContent=`Resend OTP (${left}s)`;clearInterval(resendTimer);resendTimer=setInterval(()=>{left--;if(left<=0){clearInterval(resendTimer);b.disabled=false;b.textContent="Resend OTP"}else b.textContent=`Resend OTP (${left}s)`},1000)}
+  async function requestOtp(){const r=await window.StratexaCustomer.signupOtpRequest($("name").value.trim(),$("email").value.trim(),$("username").value.trim(),$("phone").value.trim());otpStep=true;$("otpRow").classList.remove("hidden");$("passwordRow").classList.remove("hidden");$("password").required=true;$("submitBtn").textContent="Verify OTP & create account";$("otpNote").textContent=`OTP sent to ${$("email").value.trim()} — expires in 10 minutes. Check spam if needed.`;startResendCooldown(r.resend_after_seconds||60);$("otp").focus();show(r.message||"OTP sent. Enter the 6-digit code and set your password.",true)}
+  $("resendOtpBtn").onclick=async()=>{try{await requestOtp()}catch(err){show(err.status===404?"Email OTP signup is being activated — please try Google sign-in or contact hello@stratexa.in.":err.message)}};
+  $("changeEmailBtn").onclick=()=>setMode("register");
   $("tabLogin").onclick=()=>setMode("login");$("tabRegister").onclick=()=>setMode("register");
   function show(text,ok){const m=$("msg");m.textContent=text;m.className="msg show "+(ok?"ok":"err")}
   $("authForm").addEventListener("submit",async e=>{
     e.preventDefault();const btn=$("submitBtn");btn.disabled=true;
     try{
       if(mode==="register"&&!$("phone").value.trim()){show("WhatsApp phone number is required to create an account.");btn.disabled=false;return}
-      if(mode==="register")await window.StratexaCustomer.register($("name").value.trim(),$("email").value.trim(),$("password").value,$("username").value.trim(),$("phone").value.trim());
+      if(mode==="register"&&!otpStep){await requestOtp();return}
+      if(mode==="register")await window.StratexaCustomer.signupOtpVerify($("name").value.trim(),$("email").value.trim(),$("username").value.trim(),$("phone").value.trim(),$("password").value,$("otp").value.trim());
       else await window.StratexaCustomer.login($("email").value.trim(),$("password").value);
       show("Signed in.",true);await loadDashboard();
-    }catch(err){show(err.status?err.message:"Customer backend is not reachable yet. Please try again after go-live, or email hello@stratexa.in.");}
+    }catch(err){show(err.status===404&&mode==="register"?"Email OTP signup is being activated — please try Google sign-in or contact hello@stratexa.in.":err.status?err.message:"Customer backend is not reachable. Please try again, or email hello@stratexa.in.");}
     finally{btn.disabled=false}
   });
   $("forgotLink").onclick=e=>{e.preventDefault();$("authForm").classList.add("hidden");$("resetForm").classList.remove("hidden");const v=$("email").value.trim();if(v.includes("@"))$("resetEmail").value=v;$("resetEmail").focus()};
