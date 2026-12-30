@@ -58,7 +58,7 @@ class SquareOffIn(BaseModel):
 class GoogleIn(BaseModel): credential: str = Field(min_length=10, max_length=5000)
 class ResetRequestIn(BaseModel): email: EmailStr
 class ResetConfirmIn(BaseModel): token: str = Field(min_length=10, max_length=500); password: str = Field(min_length=8, max_length=200)
-class UnlockOrderIn(BaseModel): strategy_id: str = Field(min_length=1, max_length=80); amount_paise: int = 9900
+class UnlockOrderIn(BaseModel): strategy_id: str = Field(min_length=1, max_length=80); amount_paise: int = 24900
 class UnlockVerifyIn(BaseModel):
     strategy_id: str = Field(min_length=1, max_length=80); razorpay_payment_id: str = Field(min_length=4, max_length=100)
     razorpay_order_id: str | None = None; razorpay_signature: str | None = None
@@ -79,7 +79,7 @@ class AdminPhoneConfirmIn(BaseModel):
 class AdminPhoneRejectIn(BaseModel):
     customer_id: int | None = None; customer_email: EmailStr | None = None; reason: str = Field(default="", max_length=200)
 class AdminConfirmIn(BaseModel):
-    customer_email: EmailStr; strategy_id: str; razorpay_payment_id: str; amount_paise: int = 9900
+    customer_email: EmailStr; strategy_id: str; razorpay_payment_id: str; amount_paise: int = 24900
 class OrderQuoteIn(BaseModel):
     kind: str = Field(max_length=20); strategy_id: str = Field(min_length=1, max_length=120)
     lots: int = Field(default=1, ge=1, le=100)
@@ -424,7 +424,7 @@ def build_statistics(daily, *, basis, capital=None, runs=None, monthly_override=
         out.update(extra)
     return out
 def locked_statistics(strat, *, current_ym, basis, cost_lab=None):
-    """₹99-locked teaser: sessions/period/current month only. No detailed
+    """₹249-locked teaser: sessions/period/current month only. No detailed
     risk (worst day/month, drawdown, streaks, curves) leaks here."""
     monthly = _normalize_monthly(strat.get("monthly_returns"))
     current = next((m for m in monthly if m["ym"] == current_ym), None)
@@ -432,7 +432,7 @@ def locked_statistics(strat, *, current_ym, basis, cost_lab=None):
     sessions = int(_num(stats.get("sessions")) or 0) or None
     period = {"from": monthly[0]["ym"] if monthly else None,
               "to": monthly[-1]["ym"] if monthly else None}
-    return {"available": False, "locked": True, "unlock_price_inr": 99, "basis": basis,
+    return {"available": False, "locked": True, "unlock_price_inr": 249, "basis": basis,
             "source": "locked_report", "entitled": False,
             "report_strategy_id": strat.get("id"), "report_code": strat.get("code"),
             "period": period, "sessions": sessions, "runs": sessions,
@@ -443,9 +443,9 @@ def locked_statistics(strat, *, current_ym, basis, cost_lab=None):
             "metrics": {k: None for k in _METRIC_KEYS},
             "daily": [], "monthly": [current] if current else [], "current_month": current,
             "calendar": [], "distribution": [], "rolling_sharpe": [], "weekday": [],
-            "risk_flags": ["Detailed statistics unlock with the ₹99 history unlock."],
+            "risk_flags": ["Detailed statistics unlock with the ₹249 history unlock."],
             "cost_lab": cost_lab or {"available": False, "reason": "Cost detail is part of the locked history."},
-            "reason": "Detailed history and risk statistics are locked. Unlock for ₹99 to view them."}
+            "reason": "Detailed history and risk statistics are locked. Unlock for ₹249 to view them."}
 def unavailable_statistics(*, basis, reason, cost_lab=None, extra=None):
     out = {"available": False, "locked": False, "unlock_price_inr": None, "basis": basis,
            "source": None, "period": {"from": None, "to": None}, "sessions": 0, "runs": 0,
@@ -834,8 +834,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if row and (row["is_admin"] or str(row["email"]).lower() in s.admin_emails): return row
         err(403, "Admin access required")
     def entitlements_for(customer_id: int):
-        rows = db.all("""SELECT strategy_id,kind,payment_id,created_at FROM entitlements
-                         WHERE customer_id=? AND revoked_at IS NULL ORDER BY created_at""", (customer_id,))
+        # amount_paise = what they actually paid (₹99 grandfathered / ₹249
+        # new) so deployment credit matches; entitlement itself never
+        # re-checks amount.
+        rows = db.all("""SELECT e.strategy_id,e.kind,e.payment_id,e.created_at,
+                         p.amount_paise FROM entitlements e
+                         LEFT JOIN payments p ON p.id=e.payment_id
+                         WHERE e.customer_id=? AND e.revoked_at IS NULL
+                         ORDER BY e.created_at""", (customer_id,))
         return [dict(r) for r in rows]
     def has_entitlement(customer_id: int, strategy_id: str) -> bool:
         # Accept strategy code or internal id interchangeably when report data resolves it.
@@ -1436,7 +1442,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 extra={"entitled":entitled,"report_locked":bool(strat and not entitled),
                        "report_strategy_id":strat.get("id") if strat else None,
                        "report_code":strat.get("code") if strat else None,
-                       "unlock_price_inr":99 if strat and not entitled else None})
+                       "unlock_price_inr":249 if strat and not entitled else None})
         elif strat and entitled:
             try: history=reports.history(strat["id"])
             except PrivateDataUnavailable: history=None
@@ -1465,7 +1471,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if strat:
             reports_list.append({"strategy_id":strat.get("id"),"code":strat.get("code"),
                 "name":_clean_customer_str(str(strat.get("name") or "")),"entitled":entitled,"locked":not entitled,
-                "unlock_price_inr":None if entitled else 99,"source":"report_store"})
+                "unlock_price_inr":None if entitled else 249,"source":"report_store"})
         candles=snap.get("candles") or []
         synced=snap.get("source")=="central_portal_sync"
         intraday=portal_intraday(row["id"], strategy_key, snap.get("session_date"))
@@ -1697,7 +1703,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/customer/strategies/{strategy_id}/current-trades")
     async def current_trades(strategy_id: str, request: Request):
         """Full current/last-session legs, public (Ganapathy 2026-12-30).
-        Historical legs/reports stay ₹99. Raw legs come from loopback only;
+        Historical legs/reports stay ₹249. Raw legs come from loopback only;
         spot/order/broker/logic are stripped by parse_current_trades."""
         if strategy_id not in intraday_mod.KNOWN_STRATEGIES:
             err(404, "Unknown strategy")
@@ -1724,7 +1730,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         row = current_customer(request)
         gate = phone_gate(row)
         if gate: return gate
-        if body.amount_paise != s.unlock_amount_paise: err(400, "Unlock amount must be ₹99")
+        if body.amount_paise != s.unlock_amount_paise: err(400, "Unlock amount must be ₹249")
         if has_entitlement(row["id"], body.strategy_id): return {"status": "already_unlocked", "strategy_id": body.strategy_id}
         if not s.razorpay_configured: err(503, "Razorpay checkout is not configured yet")
         receipt = f"unlock_{row['id']}_{secrets.token_hex(6)}"
@@ -1824,13 +1830,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try: payment = await RazorpayClient(s).fetch_payment(body.razorpay_payment_id)
         except Exception: err(502, "Could not verify payment with Razorpay")
         notes = payment.get("notes") or {}
-        if payment.get("status") != "captured" or int(payment.get("amount", 0)) != s.unlock_amount_paise or payment.get("currency") != "INR":
-            err(402, "Payment is not a captured ₹99 unlock payment")
+        paid = int(payment.get("amount", 0))
+        order_id_pre = body.razorpay_order_id or payment.get("order_id")
+        local = db.one("SELECT * FROM payments WHERE razorpay_order_id=?",
+                       (order_id_pre,)) if order_id_pre else None
+        # Grandfather in-flight ₹99 orders created before the ₹249 change:
+        # only when a matching server order row for ₹99 exists.
+        legacy_ok = paid == 9900 and local is not None and int(local["amount_paise"]) == 9900 \
+            and local["customer_id"] == row["id"] and local["strategy_id"] == body.strategy_id
+        if payment.get("status") != "captured" or payment.get("currency") != "INR" \
+                or (paid != s.unlock_amount_paise and not legacy_ok):
+            err(402, "Payment is not a captured ₹249 unlock payment")
         if notes.get("customer_id") and str(notes["customer_id"]) != str(row["id"]): err(409, "Payment belongs to another account")
         if notes.get("strategy_id") and notes["strategy_id"] != body.strategy_id: err(409, "Payment belongs to another strategy")
         if notes.get("purpose") and notes["purpose"] != "unlock": err(409, "Payment is not a history-unlock payment")
         order_id = body.razorpay_order_id or payment.get("order_id")
-        pid = record_captured_payment(row["id"], body.strategy_id, body.razorpay_payment_id, order_id, s.unlock_amount_paise, row["email"])
+        pid = record_captured_payment(row["id"], body.strategy_id, body.razorpay_payment_id, order_id, paid, row["email"])
         return {"status": "unlocked", "strategy_id": body.strategy_id, "payment_id": pid}
     @app.post("/webhooks/razorpay")
     async def razorpay_webhook(request: Request):
@@ -2139,7 +2154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/reports/{strategy_id}/files/{kind}")
     def report_file(strategy_id: str, kind: str, request: Request):
         row = current_customer(request)
-        if kind not in {"pdf", "csv"}: err(404, "Unknown report file type")
+        if kind not in {"pdf", "csv", "trades"}: err(404, "Unknown report file type")
         try: strat = reports.strategy(strategy_id)
         except PrivateDataUnavailable:
             return JSONResponse({"status": "private_data_unavailable",

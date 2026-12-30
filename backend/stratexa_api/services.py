@@ -133,7 +133,7 @@ def parse_current_trades(data: dict, strategy_id: str) -> dict | None:
     open_raw = [p for p in open_raw if isinstance(p, dict) and p.get("active") is not False]
     closed_raw = [p for p in closed_raw if isinstance(p, dict)]
     # Public window: current session + previous 2 trading sessions only.
-    # Older legs stay behind the ₹99 history unlock, never in this payload.
+    # Older legs stay behind the ₹249 history unlock, never in this payload.
     dates = sorted({_leg_date(p, session) for p in closed_raw if _leg_date(p, session) <= session},
                    reverse=True)
     if session not in dates and open_raw:
@@ -184,7 +184,7 @@ def parse_current_trades(data: dict, strategy_id: str) -> dict | None:
             "legs": legs, "open_count": len(open_raw), "closed_count": len(closed),
             "realised_pnl": realised, "unrealised_pnl": unrealised,
             "gross_pnl": round(realised + unrealised, 2),
-            "basis": "Gross before brokerage/slippage/taxes · today + past 2 sessions public · full history ₹99"}
+            "basis": "Gross before brokerage/slippage/taxes · today + past 2 sessions public · full history ₹249"}
 
 IST = ZoneInfo("Asia/Kolkata")
 REPORT_MAX_BYTES = 64 * 1024 * 1024
@@ -256,7 +256,12 @@ def validate_pdf_bytes(data: bytes) -> tuple[bool, str]:
 def validate_report_bytes(kind: str, data: bytes) -> tuple[bool, str]:
     if len(data) > REPORT_MAX_BYTES:
         return False, "report_too_large"
-    return validate_pdf_bytes(data) if kind == "pdf" else validate_csv_bytes(data)
+    if kind == "pdf":
+        return validate_pdf_bytes(data)
+    if kind == "trades":
+        from .trade_report import validate_trade_csv_bytes
+        return validate_trade_csv_bytes(data)
+    return validate_csv_bytes(data)
 
 def validate_report_file(path: Path, kind: str) -> tuple[bool, str]:
     try:
@@ -395,14 +400,15 @@ class ManifestStore:
                 return entry
         return None
     def get_customer_file(self, strategy_id_or_code: str, kind: str) -> LatestReport | None:
-        if kind not in {"pdf", "csv"}:
+        if kind not in {"pdf", "csv", "trades"}:
             return None
         entry = self.resolve_entry(strategy_id_or_code)
         if not entry or entry.get("status") != "OK":
             return None
         if not (entry.get("leak_scan") or {}).get("passed"):
             return None
-        key = "customer_pdf" if kind == "pdf" else "customer_day_csv"
+        key = {"pdf": "customer_pdf", "csv": "customer_day_csv",
+               "trades": "customer_trade_csv"}[kind]
         raw_path = (entry.get("paths") or {}).get(key)
         fmeta = (entry.get("files") or {}).get(key) or {}
         if not raw_path or fmeta.get("private"):
@@ -414,6 +420,15 @@ class ManifestStore:
         expected = fmeta.get("sha256")
         if expected and _sha256_file(path) != expected:
             return None
+        if kind == "trades":
+            from .trade_report import trade_csv_gross, validate_trade_csv_bytes
+            data = path.read_bytes()
+            if not validate_trade_csv_bytes(data)[0]:
+                return None
+            metrics = entry.get("metrics") or {}
+            gross = metrics.get("gross_pnl", metrics.get("total_gross_pnl"))
+            if gross is not None and abs(trade_csv_gross(data) - float(gross)) > 0.01:
+                return None
         updated = None
         raw_updated = entry.get("report_updated_at_ist")
         if raw_updated:
@@ -472,7 +487,7 @@ class ReportStore:
         favour of the newest older valid file; None means the caller
         falls back to the generated day-level interim report."""
         if kind not in {"pdf", "csv"} or not record:
-            return None
+            return None  # trades: manifest-only, never legacy dir guessing
         files_dir = self._guard_path(Path(self.s.files_dir))
         for path in candidate_report_files(files_dir, strat, record, kind):
             if self._is_valid(path, kind):
@@ -507,8 +522,8 @@ class ReportStore:
                 return None
             record = {"strategy_id": sid, "sessions": []}
             data = dict(record)
-            latest = {k: self.latest_report(sid, k) for k in ("pdf", "csv")}
-            for kind in ("pdf", "csv"):
+            latest = {k: self.latest_report(sid, k) for k in ("pdf", "csv", "trades")}
+            for kind in ("pdf", "csv", "trades"):
                 found = latest[kind]
                 data[f"has_{kind}_file"] = bool(found)
                 data[f"has_{kind}"] = bool(found)
@@ -523,15 +538,15 @@ class ReportStore:
             return data
         record = json.loads(p.read_text())
         # Never hand back public download URLs; files are served entitled-only
-        # via /reports/{id}/files/{pdf,csv}. Expose availability + freshness.
+        # via /reports/{id}/files/{pdf,csv,trades}. Expose availability + freshness.
         data = dict(record)
         data.pop("pdf_url", None); data.pop("pdf_file", None)
         data.pop("csv_url", None); data.pop("csv_file", None)
         gen = bool(data.get("sessions") or (strat and strat.get("monthly_returns")))
-        latest = {k: (self.latest_report(sid, k) or self._latest(strat, record, k)) for k in ("pdf", "csv")}
-        for kind in ("pdf", "csv"):
+        latest = {k: (self.latest_report(sid, k) or self._latest(strat, record, k)) for k in ("pdf", "csv", "trades")}
+        for kind in ("pdf", "csv", "trades"):
             found = latest[kind]
-            data[f"has_{kind}_file"] = bool(found or gen)
+            data[f"has_{kind}_file"] = bool(found or (gen and kind != "trades"))
             data[f"has_{kind}"] = data[f"has_{kind}_file"]
             data[f"{kind}_updated_at"] = found.updated_at_iso if found else None
             data[f"{kind}_updated_at_human"] = found.updated_at_human if found else None
@@ -597,6 +612,18 @@ class ReportStore:
         if not sessions and not strat.get("monthly_returns"):
             return None
         code = str(strat.get("code") or strat.get("id") or "strategy")
+        if kind == "trades":
+            legs = []
+            for sess in sessions:
+                for leg in sess.get("positions") or sess.get("legs") or []:
+                    if isinstance(leg, dict):
+                        legs.append({**leg, "entry_date": leg.get("entry_date")
+                                     or sess.get("iso_date") or sess.get("date")})
+            if not legs:
+                return None
+            from .trade_report import generate_customer_trade_csv
+            data, meta = generate_customer_trade_csv(legs)
+            return (data, f"{code}_Full_Trades.csv") if meta["leak_scan_passed"] else None
         if kind == "csv":
             return self._report_csv(code, sessions), f"{code}_Daywise_Report.csv"
         if kind == "pdf":

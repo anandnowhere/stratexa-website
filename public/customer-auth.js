@@ -52,7 +52,7 @@
     strategySettings: (key) => api(`/customer/strategies/${encodeURIComponent(key)}/settings`),
     updateStrategySettings: (key, settings) => post(`/customer/strategies/${encodeURIComponent(key)}/settings`, { settings, confirm: true }),
     entitlements: () => api("/customer/entitlements"),
-    createUnlockOrder: (strategyId) => post("/payments/unlock-order", { strategy_id: strategyId, amount_paise: 9900 }),
+    createUnlockOrder: (strategyId) => post("/payments/unlock-order", { strategy_id: strategyId, amount_paise: 24900 }),
     verifyUnlock: (strategyId, paymentId, orderId, signature) => post("/payments/unlock-verify", {
       strategy_id: strategyId, razorpay_payment_id: paymentId,
       razorpay_order_id: orderId || null, razorpay_signature: signature || null }),

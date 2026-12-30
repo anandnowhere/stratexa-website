@@ -2,7 +2,7 @@
    Public data only: /portal_summary.json (basic risk aggregates) plus the
    shared live feed event from live-ticker.js. Detailed risk (worst day/month
    ₹, max drawdown ₹, consecutive losses) is shown only when the signed-in
-   account is ₹99-entitled for that strategy, fetched from the backend
+   account is ₹249-entitled for that strategy, fetched from the backend
    full-report endpoint; otherwise it stays locked with no values in the DOM. */
 (function () {
   "use strict";
@@ -360,10 +360,10 @@
     }
     if (entitled[s.id])
       return '<span class="sx-cmp-locked">Unlocked</span><span class="sx-cmp-note">See View Metrics &amp; Trades for full detail</span>';
-    return '<span class="sx-cmp-locked">🔒 Locked · ₹99 unlock</span>' +
+    return '<span class="sx-cmp-locked">🔒 Locked · ₹249 unlock</span>' +
       '<span class="sx-cmp-note">Worst day/month ₹, max drawdown ₹, consecutive losses. ' +
       '<a href="/portal.html?strategy=' + encodeURIComponent(s.id) + '&intent=unlock#history">Unlock ' +
-      esc(s.code) + " · ₹99</a></span>";
+      esc(s.code) + " · ₹249</a></span>";
   }
   function rowsFor(list) {
     function cell(fn) { return list.map(fn); }
@@ -494,7 +494,7 @@
       "<p>Side by side on published, gross-basis numbers. Basic risk is free; " +
       (list.length && list.every(function (it) { return it.kind === "prebuilt" || !it.s.has_csv || entitled[it.s.id]; })
         ? "detailed risk is unlocked for your account on the strategies below. "
-        : "detailed risk stays in the ₹99 unlock unless already unlocked for your account. ") +
+        : "detailed risk stays in the ₹249 unlock unless already unlocked for your account. ") +
       "Select up to " + MAX + " strategies.</p></div>" +
       '<div class="sx-cmp-head-actions">' +
       (list.length < MAX

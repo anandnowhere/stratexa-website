@@ -82,7 +82,7 @@ detail tabs, responsive stacking (no mobile-app/bottom-nav shell).
   `daily_pnl`/`daily_history`/`history` (de-duped by date) or `trades`
   (summed per day), in that priority so sources never double-count; or,
   when the strategy maps to a private report (`strategy_key` or snapshot
-  `report_strategy_id`/`code`) and the customer holds the ₹99 entitlement,
+  `report_strategy_id`/`code`) and the customer holds the ₹249 entitlement,
   from entitled report history/equity/monthly/stats. Shape:
   `{available, locked, unlock_price_inr, basis ("Gross, before charges"
   unless the snapshot states one), period, sessions, runs, grade,
@@ -98,7 +98,7 @@ detail tabs, responsive stacking (no mobile-app/bottom-nav shell).
   >=25%, neutral 10 when capital unknown); A>=80, B>=65, C>=50, D>=35,
   else E. `cost_lab` is available only when the snapshot carries
   fills/costs/charges fields — never estimated.
-- Locked statistics: report exists, no ₹99 entitlement, and no own daily
+- Locked statistics: report exists, no ₹249 entitlement, and no own daily
   series → `{available: false, locked: true, unlock_price_inr: 99}` with
   only public-safe basics (sessions, period, current-month P&L); detailed
   risk (worst day/month, drawdown, streaks, curves) is null/empty. Own
@@ -120,7 +120,7 @@ detail tabs, responsive stacking (no mobile-app/bottom-nav shell).
   P&L from the `sx:live-data` feed, real sparklines (recorded intraday for
   visible top cards, else labelled last-session MTM), grid/table toggle,
   search + underlying/style/risk/live-paper filters, sorting, Compare up
-  to 4 (shared `sx-compare-v1` selection with portal/strategies), ₹99
+  to 4 (shared `sx-compare-v1` selection with portal/strategies), ₹249
   detailed-risk lock preserved, deployed/provisioning badges, Subscribe
   modal with server-side quote + Razorpay checkout. Live refresh updates
   PnL strips in place, preserving filters/compare/scroll.
@@ -135,7 +135,7 @@ detail tabs, responsive stacking (no mobile-app/bottom-nav shell).
 ## Phone verification (purchase-only) + Stratexa Desk confirmation
 
 - Browsing public pages and viewing the dashboard are never blocked by phone
-  verification. The gate applies only to purchase actions: ₹99 history unlock,
+  verification. The gate applies only to purchase actions: ₹249 history unlock,
   marketplace subscribe and pre-built deploy checkout.
 - Customer flow: at checkout, enter WhatsApp number → website shows a 6-digit
   code → customer sends that code from their own WhatsApp number to Stratexa

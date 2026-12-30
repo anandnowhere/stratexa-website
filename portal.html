@@ -23,7 +23,7 @@
     })();
   </script>
   <script defer src="/config.js"></script>
-  <script defer src="/customer-auth.js?v=20261230sess1"></script>
+  <script defer src="/customer-auth.js?v=20261230full249"></script>
   <script defer src="/live-ticker.js?v=20261230sess1"></script>
 
   <style>
@@ -828,7 +828,7 @@
         </table>
       </div>
       <div class="tfoot">
-        <span id="todayFoot">Full trades for today + past 2 sessions are public. Full history &amp; backtest report: ₹99 unlock.</span>
+        <span id="todayFoot">Full trades for today + past 2 sessions are public. Full history &amp; backtest report: ₹249 unlock.</span>
         <span class="num" id="todayMeta">STRATEXA Proprietary Tick Lakehouse</span>
       </div>
     </section>
@@ -876,7 +876,8 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <span id="reportUpdated" style="display:none;align-self:center;font-size:11px;color:var(--d-tx3);"></span>
             <a class="act act-sm" id="btnDlPdf" href="#" target="_blank" rel="noopener"><i class="fa-regular fa-file-pdf"></i> PDF Report</a>
-            <a class="act act-sm" id="btnDlCsv" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-csv"></i> Full CSV</a>
+            <a class="act act-sm" id="btnDlCsv" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-file-csv"></i> Day-wise CSV</a>
+            <a class="act act-sm" id="btnDlTrades" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-list-check"></i> Full Trades CSV</a>
             <a class="act act-sm" id="btnUnlockWaDeliver" href="#" target="_blank" rel="noopener noreferrer" style="color:#16a34a;border-color:rgba(34,197,94,0.4);"><i class="fa-brands fa-whatsapp"></i> Get on WhatsApp</a>
           </div>
         </div>
@@ -891,14 +892,14 @@
           <div class="lock-glass">
             <div class="lock-card">
               <span class="eyebrow amber"><i class="fa-solid fa-lock"></i> Historical Archive · Locked</span>
-              <h3 id="lockTitle">Unlock Full History · ₹99</h3>
+              <h3 id="lockTitle">Unlock Full History · ₹249</h3>
               <p id="lockBody">You're viewing the latest 3 sessions free.</p>
               <ul class="perks">
                 <li><i class="fa-solid fa-check"></i><span>Instant access to every session &amp; leg with exit reasons (no timestamps)</span></li>
-                <li><i class="fa-solid fa-check"></i><span>PDF report card &amp; full historical CSV ledger download</span></li>
-                <li><i class="fa-solid fa-check"></i><span><strong>₹99 credited 100%</strong> toward deploying this strategy</span></li>
+                <li><i class="fa-solid fa-check"></i><span>PDF summary + day-wise CSV + <strong>full trade-by-trade CSV</strong> (instrument, expiry, entry/exit prices, P&amp;L, generic exit reason)</span></li>
+                <li><i class="fa-solid fa-check"></i><span><strong>₹249 credited 100%</strong> toward deploying this strategy</span></li>
               </ul>
-              <button type="button" class="act act-primary" id="btnOpenUnlock" style="width:100%;">Unlock Strategy · ₹99 →</button>
+              <button type="button" class="act act-primary" id="btnOpenUnlock" style="width:100%;">Unlock Strategy · ₹249 →</button>
               <div class="lock-fine">Unlocks immediately after payment · razorpay.me/@stratexa</div>
             </div>
           </div>
@@ -980,16 +981,16 @@
     </div>
   </footer>
 
-  <!-- MODAL 1: ₹99 Unlock -->
+  <!-- MODAL 1: ₹249 Unlock -->
   <dialog class="pmodal" id="unlockDialog">
     <div class="mhead"><span class="eyebrow amber"><i class="fa-solid fa-unlock-keyhole"></i> Historical Archive Unlock</span><button type="button" class="mclose" data-close="unlockDialog">×</button></div>
     <div class="mbody">
-      <h3 id="uTitle">Unlock APEX · ₹99</h3>
+      <h3 id="uTitle">Unlock APEX · ₹249</h3>
       <p id="uDesc"></p>
       <div class="mstep">
-        <span class="st">Step 1 · Complete ₹99 Payment</span>
-        <div class="copy-row"><span>Amount: <strong>₹99</strong> &nbsp;·&nbsp; Ref: <strong id="uNote">APEX Archive</strong></span><button type="button" class="act act-sm" id="btnCopyUnlock">Copy Note</button></div>
-        <button type="button" class="act act-primary" id="btnPayUnlock" style="width:100%;"><i class="fa-solid fa-bolt"></i> Pay ₹99 on Razorpay →</button>
+        <span class="st">Step 1 · Complete ₹249 Payment</span>
+        <div class="copy-row"><span>Amount: <strong>₹249</strong> &nbsp;·&nbsp; Ref: <strong id="uNote">APEX Archive</strong></span><button type="button" class="act act-sm" id="btnCopyUnlock">Copy Note</button></div>
+        <button type="button" class="act act-primary" id="btnPayUnlock" style="width:100%;"><i class="fa-solid fa-bolt"></i> Pay ₹249 on Razorpay →</button>
       </div>
       <div class="mstep">
         <span class="st">Step 2 · Unlock &amp; Trigger Auto-Delivery on WhatsApp</span>
@@ -1239,7 +1240,7 @@
       const extraCost = isPaper ? 0 : extraLots * 500;
       const onboarding = isPaper ? 0 : (state.firstStrategy ? 999 : 0);
       const care = isPaper ? 0 : 1499;
-      const credit = state.unlocked[s.id] ? 99 : 0;
+      const _ent = state.unlocked[s.id]; const credit = _ent ? ((_ent.amount_paise ? _ent.amount_paise / 100 : (_ent.created_at && _ent.created_at < "2026-12-31" ? 99 : 249))) : 0;
       return { isPaper, extraLots, lic, extraCost, onboarding, care, credit, recurring: lic + extraCost + care, total: lic + extraCost + onboarding + care - credit };
     }
 
@@ -1250,7 +1251,7 @@
         `Strategy: ${s.code} — ${s.name}`,
         `Market: ${isIndia(s) ? "Indian Market" : "Crypto Market"}`,
         inv.isPaper ? "Mode: Live Running (simulated execution)" : `Mode: Live Execution | Lots: ${state.lots} | ${state.firstStrategy ? "First deployment (onboarding ₹999 one-time)" : "Already onboarded (no onboarding fee)"} | Pro Care ₹1,499/mo incl. VPS, static IP & maintenance | Then ₹${inv.recurring.toLocaleString("en-IN")}/month`,
-        `Amount Paid: ₹${inv.total.toLocaleString("en-IN")}${inv.credit ? " (includes −₹99 archive credit)" : ""}`,
+        `Amount Paid: ₹${inv.total.toLocaleString("en-IN")}${inv.credit ? " (includes −₹${inv.credit} archive credit)" : ""}`,
         ref ? `Payment Ref: ${ref}` : "Payment Ref: (please verify on Razorpay)",
         "Please initiate my deployment and confirm next steps.",
       ].join("\n"))}`;
@@ -1261,7 +1262,7 @@
         "STRATEXA-REPORT-PAID",
         `Strategy: ${s.code}`,
         `Name: ${s.name}`,
-        "Amount: ₹99",
+        "Amount: ₹249",
         `Payment Ref: ${ref || "PENDING"}`,
         "Request: Deliver CSV & PDF Report Card",
       ].join("\n"))}`;
@@ -1492,7 +1493,7 @@
         kD.className = `kpi-val ${dt}`;
         kcD.className = `kpi kpi-${dt}`;
         kD.textContent = `−${s.stats.max_dd_pct.toFixed(1)}%`;
-        document.getElementById("kDDAmt").textContent = s.stats.max_dd != null ? fmtMoney(-s.stats.max_dd, s.currency) : (isUnl ? "Full drawdown detail unlocked" : "₹ detail in ₹99 unlock");
+        document.getElementById("kDDAmt").textContent = s.stats.max_dd != null ? fmtMoney(-s.stats.max_dd, s.currency) : (isUnl ? "Full drawdown detail unlocked" : "₹ detail in ₹249 unlock");
       } else {
         kD.className = "kpi-val flat"; kcD.className = "kpi kpi-cyan";
         kD.textContent = "—"; document.getElementById("kDDAmt").textContent = "Pending audit";
@@ -1798,7 +1799,7 @@
         const tot = (ct.session_totals || {})[state.tradeDate] || ct;
         head.innerHTML = `<tr><th>Entry Date</th><th>Instrument</th><th>Expiry</th><th>Side</th><th class="r">Qty</th><th class="r">Entry Price</th><th class="r">Exit / LTP</th><th class="r">Realised</th><th class="r">Unrealised</th><th class="r">Gross P&amp;L</th><th>Status</th><th>Reason</th></tr>`;
         document.getElementById("todayMeta").textContent = `${s.code} · ${fmtDateFull(state.tradeDate)} · full trades (today + past 2 sessions public)`;
-        document.getElementById("todayFoot").textContent = "Gross before charges. Full history & backtest report: ₹99 unlock.";
+        document.getElementById("todayFoot").textContent = "Gross before charges. Full history & backtest report: ₹249 unlock.";
         const px = v => v == null ? "—" : fmtMoney(v, s.currency, 2);
         tb.innerHTML = (legs.length ? legs.map(l => `<tr><td class="num">${esc(fmtDateFull(l.entry_date))}</td><td class="inst">${esc(l.instrument)}</td><td class="num">${esc(l.expiry || "—")}</td><td><span class="stag ${l.side === "BUY" ? "buy" : "sell"}">${esc(l.side)}</span></td><td class="r num">${esc(l.qty)}</td><td class="r num">${px(l.entry_price)}</td><td class="r num">${px(l.status === "Open" ? l.ltp : l.exit_price)}</td><td class="r num ${tone(l.realised_pnl)}">${fmtSigned(l.realised_pnl, s.currency, 2)}</td><td class="r num ${tone(l.unrealised_pnl)}">${fmtSigned(l.unrealised_pnl, s.currency, 2)}</td><td class="r num ${tone(l.gross_pnl)}"><strong>${fmtSigned(l.gross_pnl, s.currency, 2)}</strong></td><td>${renderExitPill(l.status === "Open" ? "Open Position" : "Closed")}</td><td>${esc(l.exit_reason)}</td></tr>`).join("")
           : `<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--d-tx3);">${tot.no_trade ? `No Trade · ${esc(fmtDateFull(state.tradeDate))}` : `No ${state.todayFilter} legs this session.`}</td></tr>`)
@@ -1812,7 +1813,7 @@
         sess.kind === "today-final" ? `${s.code} · Today Final · ${fmtDateFull(sess.date)}` :
         sess.kind === "last" ? `Latest recorded session (${fmtDateFull(sess.date)}) · Market standby`
         : `${s.code} · Today · ${lv.inFeed ? liveStatusLabel(lv) : "Awaiting feed"}`;
-      document.getElementById("todayFoot").textContent = "Loading full trades (today + past 2 sessions)… Full history & backtest report: ₹99 unlock.";
+      document.getElementById("todayFoot").textContent = "Loading full trades (today + past 2 sessions)… Full history & backtest report: ₹249 unlock.";
       let row;
       if (sess.kind === "today-final" || sess.kind === "last") {
         const sv = sessionValues(s, sess, lv);
@@ -1837,7 +1838,7 @@
         if (s.has_csv && s.stats && s.stats.roc_pct != null) {
           const fmtD = d => { const p = String(d || "").split("-"); const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(p[1]) - 1]; return mn && p[0] ? `${mn} ${p[0]}` : ""; };
           const roc = Number(s.stats.roc_pct);
-          osEl.innerHTML = `<strong>${esc(s.code)} Overall ${s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) + " gross PnL · " : ""}${roc >= 0 ? "+" : ""}${roc.toFixed(1)}% ROC</strong><span>${fmtD(s.stats.date_from)}–${fmtD(s.stats.date_to)}</span><span>${Number(s.stats.sessions).toLocaleString("en-IN")} sessions</span><span>capital ${esc(s.capital_label)}</span><span>gross basis (0 brokerage/slippage/taxes)</span><span>max DD ${Number(s.stats.max_dd_pct).toFixed(1)}%</span><span>${state.unlocked[s.id] ? "✓ Full monthly &amp; equity history unlocked" : "Exact monthly &amp; equity values in ₹99 unlock"}</span><small>Past performance ≠ future returns.</small>`;
+          osEl.innerHTML = `<strong>${esc(s.code)} Overall ${s.stats.gross_pnl != null ? fmtSigned(s.stats.gross_pnl, s.currency, 2) + " gross PnL · " : ""}${roc >= 0 ? "+" : ""}${roc.toFixed(1)}% ROC</strong><span>${fmtD(s.stats.date_from)}–${fmtD(s.stats.date_to)}</span><span>${Number(s.stats.sessions).toLocaleString("en-IN")} sessions</span><span>capital ${esc(s.capital_label)}</span><span>gross basis (0 brokerage/slippage/taxes)</span><span>max DD ${Number(s.stats.max_dd_pct).toFixed(1)}%</span><span>${state.unlocked[s.id] ? "✓ Full monthly &amp; equity history unlocked" : "Exact monthly &amp; equity values in ₹249 unlock"}</span><small>Past performance ≠ future returns.</small>`;
           osEl.style.display = "flex";
         } else osEl.style.display = "none";
       }
@@ -1864,7 +1865,7 @@
             eqSvg.innerHTML = `<defs><filter id="eqBlur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="4"/></filter></defs>
               <g filter="url(#eqBlur)" opacity="${light ? "0.95" : "0.85"}"><path d="${eqPath} L${splitX},196 L${PL2},196 Z" fill="${emC}" fill-opacity="${light ? "0.28" : "0.20"}"/><path d="${eqPath}" fill="none" stroke="${emC}" stroke-width="${light ? "4" : "3.4"}" stroke-linejoin="round" stroke-linecap="round"/></g>
               <line x1="${splitX}" y1="14" x2="${splitX}" y2="198" stroke="${zC}" stroke-dasharray="4 4"/>
-              <text x="${(PL2 + splitX) / 2}" y="104" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">🔒 Full equity history — ₹99 unlock</text>
+              <text x="${(PL2 + splitX) / 2}" y="104" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">🔒 Full equity history — ₹249 unlock</text>
               <text x="${(PL2 + splitX) / 2}" y="126" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">Blurred preview · exact values hidden</text>
               <path d="${smoothPath(segPts)}" fill="none" stroke="${curTone}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
               <circle cx="${segPts.at(-1)[0].toFixed(1)}" cy="${segPts.at(-1)[1].toFixed(1)}" r="4" fill="${curTone}"/>
@@ -1874,7 +1875,7 @@
               <text x="${W2 - PR2}" y="214" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${monthLabel} · FREE</text>`;
             ddSvg.innerHTML = `<defs><filter id="ddBlur" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>
               <g filter="url(#ddBlur)" opacity="${light ? "0.95" : "0.85"}"><path d="${ddPath} L${splitX},10 L${PL2},10 Z" fill="${rdC}" fill-opacity="${light ? "0.24" : "0.18"}"/><path d="${ddPath}" fill="none" stroke="${rdC}" stroke-width="${light ? "3.4" : "2.8"}" stroke-linejoin="round" stroke-linecap="round"/></g>
-              <text x="${(PL2 + splitX) / 2}" y="42" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">🔒 Drawdown detail in ₹99 unlock · max DD ${s.stats.max_dd_pct.toFixed(1)}% free</text>`;
+              <text x="${(PL2 + splitX) / 2}" y="42" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">🔒 Drawdown detail in ₹249 unlock · max DD ${s.stats.max_dd_pct.toFixed(1)}% free</text>`;
           };
           const embedded = s.curve_preview || {};
           if ((embedded.equity_shape || []).length > 1) {
@@ -1953,9 +1954,9 @@
         h += `<div class="hy">${y}</div>`; let fy = 0;
         for (let mi = 1; mi <= 12; mi++) {
           const ym = `${y}-${String(mi).padStart(2, "0")}`, r = byYm[ym];
-          if (!r && !entitled && lockedSet.has(ym)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
+          if (!r && !entitled && lockedSet.has(ym)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹249" aria-label="Locked month">🔒</div>`;
           else if (!r) h += `<div class="cell empty">—</div>`;
-          else if (!visible(r)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹99" aria-label="Locked month">🔒</div>`;
+          else if (!visible(r)) h += `<div class="cell empty" title="Locked — sign in and unlock full history for ₹249" aria-label="Locked month">🔒</div>`;
           else { fy += Number(r.pnl || 0); const a = Math.min(light ? 0.36 : 0.62, (light ? 0.08 : 0.14) + (Math.abs(r.pnl) / maxAbs) * (light ? 0.28 : 0.48)); h += `<div class="cell" style="background:${r.pnl >= 0 ? `rgba(16,185,129,${a.toFixed(2)})` : `rgba(244,63,94,${a.toFixed(2)})`};" title="${ym}: ${fmtSigned(r.pnl, s.currency)} · ${r.days} sessions · ${r.days ? Math.round(r.wins / r.days * 100) : 0}% WR">${fmtCompact(r.pnl, s.currency)}</div>`; }
         }
         h += entitled ? `<div class="cell fy ${tone(fy)}">${fmtCompact(fy, s.currency)}</div>` : `<div class="cell empty" title="Year total locked with earlier months">🔒</div>`;
@@ -2008,13 +2009,16 @@
         document.getElementById("unlockedRibbonText").innerHTML = `<i class="fa-solid fa-circle-check"></i> ${esc(s.code)} unlocked · ${s.stats.sessions} verified sessions`;
         const full = state.historyCache[s.id];
         if (!full) { const u=document.getElementById("reportUpdated"); if(u) u.style.display="none"; older.innerHTML = `<div style="padding:20px;text-align:center;color:var(--d-em-hi);font:12px var(--f-mono);">Loading full verified ledger…</div>`; pager.style.display = "none"; ensureHistoryLoaded(s.id); return; }
-        const pdfB = document.getElementById("btnDlPdf"), csvB = document.getElementById("btnDlCsv");
+        const pdfB = document.getElementById("btnDlPdf"), csvB = document.getElementById("btnDlCsv"), tradesB = document.getElementById("btnDlTrades");
         const waB = document.getElementById("btnUnlockWaDeliver");
         pdfB.style.display = full.has_pdf_file ? "inline-flex" : "none";
         pdfB.dataset.kind = "pdf"; csvB.dataset.kind = "csv";
         if (full.has_pdf_file) pdfB.href = window.StratexaCustomer.reportFileUrl(s.id, "pdf");
         csvB.style.display = full.has_csv_file ? "inline-flex" : "none";
         if (full.has_csv_file) csvB.href = window.StratexaCustomer.reportFileUrl(s.id, "csv");
+        tradesB.dataset.kind = "trades";
+        tradesB.style.display = full.has_trades_file ? "inline-flex" : "none";
+        if (full.has_trades_file) tradesB.href = window.StratexaCustomer.reportFileUrl(s.id, "trades");
         const updEl = document.getElementById("reportUpdated");
         if (updEl) {
           const human = full.report_updated_at_human || (full.report_updated_at
@@ -2052,9 +2056,9 @@
             <span class="br-legs">${r.legs}</span>
             <span class="br-pnl ${r.cls}">${r.amt}</span>
           </div>`).join("");
-        document.getElementById("lockTitle").textContent = `Unlock ${s.code} ${s.name} · ₹99`;
+        document.getElementById("lockTitle").textContent = `Unlock ${s.code} ${s.name} · ₹249`;
         document.getElementById("lockBody").innerHTML = `Last <strong>3 sessions free</strong>. Unlock all <strong>${s.stats.sessions} verified sessions</strong> (${esc(fmtDateFull(s.stats.date_from))} → ${esc(fmtDateFull(s.stats.date_to))}) for <strong>${esc(s.code)}</strong> only.`;
-        document.getElementById("btnOpenUnlock").textContent = `Unlock ${s.code} · ₹99 →`;
+        document.getElementById("btnOpenUnlock").textContent = `Unlock ${s.code} · ₹249 →`;
       }
     }
 
@@ -2074,8 +2078,8 @@
       document.getElementById("lotMinus").disabled = state.lots <= 1; document.getElementById("lotPlus").disabled = state.lots >= 10;
       document.getElementById("lotSub").textContent = inv.extraLots > 0 ? `+${inv.extraLots} extra × ₹500/mo` : "Covered in base license";
       document.getElementById("invoiceBox").innerHTML = (inv.isPaper
-        ? [`<div class="inv-l"><span>Live Running — simulated execution (${esc(s.code)})</span><b>₹1,000</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`]
-        : [`<div class="inv-l"><span>Strategy License · ${esc(s.code)}</span><b>₹${inv.lic.toLocaleString("en-IN")}</b></div>`, inv.extraCost ? `<div class="inv-l"><span>Extra lots (${inv.extraLots} × ₹500)</span><b>₹${inv.extraCost.toLocaleString("en-IN")}</b></div>` : "", inv.onboarding ? `<div class="inv-l"><span>Onboarding (one-time)</span><b>₹${inv.onboarding.toLocaleString("en-IN")}</b></div>` : "", `<div class="inv-l"><span>Pro Care · VPS, static IP &amp; maintenance included</span><b>₹${inv.care.toLocaleString("en-IN")}/mo</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹99</b></div>` : "", `<div class="inv-l tot"><span>Due today (first month)</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`, `<div class="inv-l"><span>Then monthly · license + Pro Care</span><b>₹${inv.recurring.toLocaleString("en-IN")}/mo</b></div>`]).join("");
+        ? [`<div class="inv-l"><span>Live Running — simulated execution (${esc(s.code)})</span><b>₹1,000</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹${inv.credit}</b></div>` : "", `<div class="inv-l tot"><span>Due today</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`]
+        : [`<div class="inv-l"><span>Strategy License · ${esc(s.code)}</span><b>₹${inv.lic.toLocaleString("en-IN")}</b></div>`, inv.extraCost ? `<div class="inv-l"><span>Extra lots (${inv.extraLots} × ₹500)</span><b>₹${inv.extraCost.toLocaleString("en-IN")}</b></div>` : "", inv.onboarding ? `<div class="inv-l"><span>Onboarding (one-time)</span><b>₹${inv.onboarding.toLocaleString("en-IN")}</b></div>` : "", `<div class="inv-l"><span>Pro Care · VPS, static IP &amp; maintenance included</span><b>₹${inv.care.toLocaleString("en-IN")}/mo</b></div>`, inv.credit ? `<div class="inv-l cr"><span>Archive credit (${esc(s.code)})</span><b>−₹${inv.credit}</b></div>` : "", `<div class="inv-l tot"><span>Due today (first month)</span><b>₹${inv.total.toLocaleString("en-IN")}</b></div>`, `<div class="inv-l"><span>Then monthly · license + Pro Care</span><b>₹${inv.recurring.toLocaleString("en-IN")}/mo</b></div>`]).join("");
       document.getElementById("btnStartDeployPay").textContent = `Pay ₹${inv.total.toLocaleString("en-IN")} & Deploy ${s.code} →`;
     }
 
@@ -2098,7 +2102,7 @@
         await ensureHistoryLoaded(id);
         if (state.view === "detail" && state.activeId === id) renderDetailAll();
         renderMarketplaceGrid();
-        showToast(`${s.code} unlocked · full history visible · ₹99 credit applied`);
+        showToast(`${s.code} unlocked · full history visible · ₹249 credit applied`);
       } catch (e) {
         showToast(e && e.status === 401 ? "Sign in first — unlocks are tied to your customer account." : "Payment not verified yet. Unlock activates after backend Razorpay verification.");
         if (e && e.status === 401) goLoginForUnlock(id, "Sign in first — unlocks are tied to your customer account.");
@@ -2123,19 +2127,19 @@
       let me = null;
       try { me = await window.StratexaCustomer.me(); }
       catch (e) {
-        if (e && e.status === 401) { goLoginForUnlock(s.id, `Sign in to unlock ${s.code} — we'll bring you straight back to the ₹99 checkout.`); return; }
+        if (e && e.status === 401) { goLoginForUnlock(s.id, `Sign in to unlock ${s.code} — we'll bring you straight back to the ₹249 checkout.`); return; }
         showToast("Could not check your account. Please try again."); return;
       }
       if (me && me.phone_verification_required) {
-        goLoginForUnlock(s.id, `Verify your WhatsApp number first — then ${s.code} ₹99 checkout resumes automatically.`);
+        goLoginForUnlock(s.id, `Verify your WhatsApp number first — then ${s.code} ₹249 checkout resumes automatically.`);
         return;
       }
       await launchPayment("unlock");
     }
     function openUnlockModal() {
       const s = state.byId[state.activeId]; if (!s) return;
-      document.getElementById("uTitle").textContent = `Unlock ${s.code} · ₹99`;
-      document.getElementById("uDesc").textContent = `All ${s.stats.sessions} verified sessions (${fmtDateFull(s.stats.date_from)} → ${fmtDateFull(s.stats.date_to)}), exit reasons, PDF & CSV for ${s.name}. 100% credited on deployment.`;
+      document.getElementById("uTitle").textContent = `Unlock ${s.code} · ₹249`;
+      document.getElementById("uDesc").textContent = `All ${s.stats.sessions} verified sessions (${fmtDateFull(s.stats.date_from)} → ${fmtDateFull(s.stats.date_to)}), full trade-by-trade CSV, day-wise CSV & PDF summary for ${s.name}. 100% credited on deployment.`;
       document.getElementById("uNote").textContent = `${s.code} Archive`;
       document.getElementById("unlockRefInput").value = ""; document.getElementById("unlockErr").style.display = "none";
       document.getElementById("unlockDialog").showModal();
@@ -2144,7 +2148,7 @@
       const s = state.byId[state.activeId]; if (!s) return;
       const inv = computeInvoice(s);
       document.getElementById("dTitle").textContent = `Deploy ${s.code} — ₹${inv.total.toLocaleString("en-IN")}`;
-      document.getElementById("dSummary").textContent = `${s.name} · ${inv.isPaper ? "Live Running" : `Live · ${state.lots} lot(s)`}${inv.credit ? " · includes −₹99 credit" : ""}.`;
+      document.getElementById("dSummary").textContent = `${s.name} · ${inv.isPaper ? "Live Running" : `Live · ${state.lots} lot(s)`}${inv.credit ? " · includes −₹${inv.credit} credit" : ""}.`;
       document.getElementById("dCopyLabel").textContent = `Amount: ₹${inv.total.toLocaleString("en-IN")} · ${s.code}`;
       document.getElementById("deployRefInput").value = ref;
       document.getElementById("btnSendDeployWa").href = buildDeployWaUrl(s, ref);
@@ -2152,13 +2156,13 @@
     }
     async function launchPayment(purpose) {
       const s = state.byId[state.activeId]; if (!s) return;
-      const isU = purpose === "unlock", amt = isU ? 99 : computeInvoice(s).total;
+      const isU = purpose === "unlock", amt = isU ? 249 : computeInvoice(s).total;
       let unlockOrder = null;
       if (isU) {
         try { unlockOrder = await window.StratexaCustomer.createUnlockOrder(s.id); }
         catch (e) {
-          if (e && e.status === 401) { goLoginForUnlock(s.id, `Sign in to unlock ${s.code} — we'll bring you straight back to the ₹99 checkout.`); return; }
-          if (e && e.status === 403) { goLoginForUnlock(s.id, `Verify your WhatsApp number first — then ${s.code} ₹99 checkout resumes automatically.`); return; }
+          if (e && e.status === 401) { goLoginForUnlock(s.id, `Sign in to unlock ${s.code} — we'll bring you straight back to the ₹249 checkout.`); return; }
+          if (e && e.status === 403) { goLoginForUnlock(s.id, `Verify your WhatsApp number first — then ${s.code} ₹249 checkout resumes automatically.`); return; }
           if (e && e.status === 503) { showToast("Razorpay checkout is being configured. No payment was taken."); return; }
           showToast("Could not start checkout. No payment was taken."); return;
         }
@@ -2380,7 +2384,7 @@
 
     document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.close)?.close()));
     document.querySelectorAll("dialog.pmodal").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
-    ["btnDlPdf", "btnDlCsv"].forEach(bid => document.getElementById(bid).addEventListener("click", async e => {
+    ["btnDlPdf", "btnDlCsv", "btnDlTrades"].forEach(bid => document.getElementById(bid).addEventListener("click", async e => {
       e.preventDefault();
       const btn = e.currentTarget, kind = btn.dataset.kind || (bid === "btnDlPdf" ? "pdf" : "csv");
       const label = btn.innerHTML; btn.innerHTML = "Preparing…"; btn.style.pointerEvents = "none";
@@ -2395,7 +2399,7 @@
         const url = URL.createObjectURL(blob);
         if (kind === "pdf") window.open(url, "_blank", "noopener");
         else { const a = document.createElement("a"); a.href = url;
-          a.download = `${(state.byId[state.activeId] || {}).code || "strategy"}_Trades.csv`;
+          a.download = `${(state.byId[state.activeId] || {}).code || "strategy"}_${kind === "trades" ? "Full_Trades" : "Daywise_Report"}.csv`;
           document.body.appendChild(a); a.click(); a.remove(); }
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       } catch { showToast("Download failed — please retry, or contact hello@stratexa.in."); }
@@ -2403,7 +2407,7 @@
     }));
     document.getElementById("btnOpenUnlock").addEventListener("click", startUnlock);
     document.getElementById("btnPayUnlock").addEventListener("click", () => launchPayment("unlock"));
-    document.getElementById("btnCopyUnlock").addEventListener("click", () => { navigator.clipboard?.writeText(`${state.byId[state.activeId].code} Archive - Rs 99`).catch(() => {}); showToast("Copied payment note!"); });
+    document.getElementById("btnCopyUnlock").addEventListener("click", () => { navigator.clipboard?.writeText(`${state.byId[state.activeId].code} Archive - Rs 249`).catch(() => {}); showToast("Copied payment note!"); });
     document.getElementById("unlockRefInput").addEventListener("keydown", e => {
       if (e.key === "Enter") { e.preventDefault(); document.getElementById("btnConfirmUnlock").click(); }
     });
@@ -2426,7 +2430,7 @@
 
     bootstrap();
   </script>
-    <script defer src="/space-redesign.js?v=20261230sess1"></script>
-    <script defer src="/compare.js?v=20261230sess1"></script>
+    <script defer src="/space-redesign.js?v=20261230full249"></script>
+    <script defer src="/compare.js?v=20261230full249"></script>
   </body>
 </html>

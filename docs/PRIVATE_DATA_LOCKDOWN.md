@@ -109,7 +109,7 @@ unpublish copies already fetched, cached, or present in earlier commits.
 Erasing them from git history would require a history rewrite + force-push
 (and would still not recall external copies) — that is a separate owner
 decision and is explicitly **not** done here. Treat previously published
-monthly history/report values as already disclosed; the ₹99 lock protects
+monthly history/report values as already disclosed; the ₹249 lock protects
 future/updated data and convenience of access, not secrecy of the old values.
 The same applies to the stripped business-ops seed records and billing PDFs:
 rotate the old ops passcode and consider customer notification/legal advice

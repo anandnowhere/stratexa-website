@@ -128,7 +128,7 @@ def test_subscription_order_verify_provisioning_and_onboarding_once(client, sett
         dup = c.post("/customer/orders", json={"kind": "marketplace",
                                                "strategy_id": "strat_2", "confirm": True})
         assert dup.status_code == 409
-        # Subscription entitlement does NOT unlock detailed history (₹99 gate intact)
+        # Subscription entitlement does NOT unlock detailed history (₹249 gate intact)
         ents = c.get("/customer/entitlements").json()["entitlements"]
         assert [(e["strategy_id"], e["kind"]) for e in ents] == [("strat_2", "subscription")]
         assert c.get("/reports/APEX").status_code == 403
