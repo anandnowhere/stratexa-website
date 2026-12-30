@@ -107,9 +107,14 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
             # Leg-level detail (instrument/strike/expiry/prices/spot) reveals
             # strategy logic; public summary keeps counts/aggregates only.
             positions = [p for p in (sess.get("positions") or []) if isinstance(p, dict)]
-            sess["positions_count"] = len(positions)
-            sess["winning_legs"] = sum(1 for p in positions if float(p.get("pnl") or 0) > 0)
-            sess["losing_legs"] = sum(1 for p in positions if float(p.get("pnl") or 0) < 0)
+            if positions:
+                sess["positions_count"] = len(positions)
+                sess["winning_legs"] = sum(1 for p in positions if float(p.get("pnl") or 0) > 0)
+                sess["losing_legs"] = sum(1 for p in positions if float(p.get("pnl") or 0) < 0)
+            else:  # re-redacting an already-public summary: keep aggregates
+                sess.setdefault("positions_count", 0)
+                sess.setdefault("winning_legs", 0)
+                sess.setdefault("losing_legs", 0)
             sess["positions"] = []
             sess.pop("exit_reason", None)
             # mtm_series: reconstructed minute MTM for the free recent-3
