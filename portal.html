@@ -1785,8 +1785,9 @@
             const mk = (arr, top, height, invert) => arr && arr.length > 1 ? smoothPath(arr.map((v, i) => [PL2 + (i / (arr.length - 1)) * (splitX - PL2), top + (invert ? v : 1 - v) * height])) : "";
             const eqPath = mk(shape, 22, 168, false), ddPath = mk(ddShape, 10, 44, true);
             const curV = cur ? Number(cur.pnl || 0) : 0, curTone = curV >= 0 ? emC : rdC;
-            const recent = (s.recent_sessions || []).slice().reverse();
-            let acc = 0; const segVals = [0]; recent.forEach(r => { acc += Number(r.pnl || 0); segVals.push(acc); });
+            const daily = (s.current_month_daily || []).filter(r => cur && String(r.date || "").startsWith(cur.ym));
+            let acc = 0; const segVals = [0]; daily.forEach(r => { acc = r.cumulative_pnl != null ? Number(r.cumulative_pnl) : acc + Number(r.pnl || 0); segVals.push(acc); });
+            const monthLabel = cur ? new Date(cur.ym + "-02T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "";
             const sMin = Math.min(...segVals, 0), sMax = Math.max(...segVals, 0), sSpan = (sMax - sMin) || 1;
             const segPts = segVals.map((v, i) => [splitX + 14 + (i / Math.max(1, segVals.length - 1)) * (W2 - PR2 - splitX - 28), 36 + ((sMax - v) / sSpan) * 128]);
             eqSvg.innerHTML = `<defs><filter id="eqBlur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="5"/></filter></defs>
@@ -1796,10 +1797,10 @@
               <text x="${(PL2 + splitX) / 2}" y="126" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">Blurred preview · exact values hidden</text>
               <path d="${smoothPath(segPts)}" fill="none" stroke="${curTone}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
               <circle cx="${segPts.at(-1)[0].toFixed(1)}" cy="${segPts.at(-1)[1].toFixed(1)}" r="4" fill="${curTone}"/>
-              <text x="${(splitX + W2 - PR2) / 2}" y="24" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle">CURRENT MONTH</text><text x="${(splitX + W2 - PR2) / 2}" y="38" fill="${mC}" font-size="8.5" font-family="JetBrains Mono, monospace" text-anchor="middle">last 3 sessions</text>
+              <text x="${(splitX + W2 - PR2) / 2}" y="24" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="middle">${monthLabel.toUpperCase()}</text><text x="${(splitX + W2 - PR2) / 2}" y="38" fill="${mC}" font-size="8.5" font-family="JetBrains Mono, monospace" text-anchor="middle">${daily.length} sessions · from 1st</text>
               <text x="${(splitX + W2 - PR2) / 2}" y="196" fill="${curTone}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="middle">${cur ? fmtSigned(curV, s.currency) : "—"}</text>
               <text x="${PL2}" y="214" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace">HISTORY (LOCKED)</text>
-              <text x="${W2 - PR2}" y="214" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${cur ? cur.ym : ""} · FREE</text>`;
+              <text x="${W2 - PR2}" y="214" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${monthLabel} · FREE</text>`;
             ddSvg.innerHTML = `<defs><filter id="ddBlur" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>
               <g filter="url(#ddBlur)" opacity="0.75"><path d="${ddPath}" fill="none" stroke="${rdC}" stroke-width="2.4"/></g>
               <text x="${(PL2 + splitX) / 2}" y="42" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">🔒 Drawdown detail in ₹99 unlock · max DD ${s.stats.max_dd_pct.toFixed(1)}% free</text>`;
