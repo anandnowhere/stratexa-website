@@ -41,6 +41,25 @@ class RedactTest(unittest.TestCase):
         self.assertEqual(sess["winning_legs"], 1)
         self.assertEqual(sess["losing_legs"], 0)
 
+    def test_reredact_retains_locked_count_and_excludes_paper_last_session(self):
+        once = redact_summary(SUMMARY, "2026-12")
+        twice = redact_summary(once, "2026-12")
+        strat = twice["strategies"][0]
+        self.assertEqual(strat["locked_months"], ["2026-11"])
+        self.assertEqual(strat["locked_months_count"], 1)
+        self.assertTrue(strat["monthly_history_locked"])
+        paper = {"strategies": [
+            {"id": "strat_2", "category": "core", "has_csv": True, "currency": "INR",
+             "monthly_returns": [{"ym": "2026-12", "pnl": 2}],
+             "recent_sessions": [{"iso_date": "2026-12-24", "pnl": 2055.0, "positions": []}]},
+            {"id": "strat_4l", "category": "paper", "has_csv": True, "currency": "INR",
+             "monthly_returns": [{"ym": "2026-12", "pnl": 3}],
+             "recent_sessions": [{"iso_date": "2026-12-29", "pnl": -3203.2, "positions": []}]},
+        ]}
+        out = redact_summary(paper, "2026-12")
+        self.assertEqual(out["last_session"]["date"], "2026-12-24")
+        self.assertEqual(out["last_session"]["values"], {"strat_2": 2055.0})
+
 
 class CheckTest(unittest.TestCase):
     def _tree(self, files):
