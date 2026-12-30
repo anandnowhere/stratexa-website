@@ -1860,8 +1860,9 @@
             const monthLabel = cur ? new Date(cur.ym + "-02T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "";
             const sMin = Math.min(...segVals, 0), sMax = Math.max(...segVals, 0), sSpan = (sMax - sMin) || 1;
             const segPts = segVals.map((v, i) => [splitX + 14 + (i / Math.max(1, segVals.length - 1)) * (W2 - PR2 - splitX - 28), 36 + ((sMax - v) / sSpan) * 128]);
-            eqSvg.innerHTML = `<defs><filter id="eqBlur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="5"/></filter></defs>
-              <g filter="url(#eqBlur)" opacity="0.75"><path d="${eqPath}" fill="none" stroke="${emC}" stroke-width="3" stroke-linejoin="round"/><path d="${eqPath} L${splitX},196 L${PL2},196 Z" fill="${emC}" fill-opacity="0.16"/></g>
+            const light = document.documentElement.getAttribute("data-theme") === "light";
+            eqSvg.innerHTML = `<defs><filter id="eqBlur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+              <g filter="url(#eqBlur)" opacity="${light ? "0.95" : "0.85"}"><path d="${eqPath} L${splitX},196 L${PL2},196 Z" fill="${emC}" fill-opacity="${light ? "0.28" : "0.20"}"/><path d="${eqPath}" fill="none" stroke="${emC}" stroke-width="${light ? "4" : "3.4"}" stroke-linejoin="round" stroke-linecap="round"/></g>
               <line x1="${splitX}" y1="14" x2="${splitX}" y2="198" stroke="${zC}" stroke-dasharray="4 4"/>
               <text x="${(PL2 + splitX) / 2}" y="104" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">🔒 Full equity history — ₹99 unlock</text>
               <text x="${(PL2 + splitX) / 2}" y="126" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">Blurred preview · exact values hidden</text>
@@ -1871,13 +1872,18 @@
               <text x="${(splitX + W2 - PR2) / 2}" y="196" fill="${curTone}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" text-anchor="middle">${cur ? fmtSigned(curV, s.currency) : "—"}</text>
               <text x="${PL2}" y="214" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace">HISTORY (LOCKED)</text>
               <text x="${W2 - PR2}" y="214" fill="${mC}" font-size="9.5" font-family="JetBrains Mono, monospace" text-anchor="end">${monthLabel} · FREE</text>`;
-            ddSvg.innerHTML = `<defs><filter id="ddBlur" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>
-              <g filter="url(#ddBlur)" opacity="0.75"><path d="${ddPath}" fill="none" stroke="${rdC}" stroke-width="2.4"/></g>
+            ddSvg.innerHTML = `<defs><filter id="ddBlur" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>
+              <g filter="url(#ddBlur)" opacity="${light ? "0.95" : "0.85"}"><path d="${ddPath} L${splitX},10 L${PL2},10 Z" fill="${rdC}" fill-opacity="${light ? "0.24" : "0.18"}"/><path d="${ddPath}" fill="none" stroke="${rdC}" stroke-width="${light ? "3.4" : "2.8"}" stroke-linejoin="round" stroke-linecap="round"/></g>
               <text x="${(PL2 + splitX) / 2}" y="42" fill="${mC}" font-size="10.5" font-family="JetBrains Mono, monospace" text-anchor="middle">🔒 Drawdown detail in ₹99 unlock · max DD ${s.stats.max_dd_pct.toFixed(1)}% free</text>`;
           };
-          eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Preparing blurred preview…</text>`; ddSvg.innerHTML = "";
-          if (!state.curvePreview) state.curvePreview = fetch("/curve_preview.json").then(r => r.ok ? r.json() : null).catch(() => null);
-          state.curvePreview.then(d => { const pv = d && d.strategies && d.strategies[s.id]; drawPreview(pv && pv.equity_shape, pv && pv.drawdown_shape); });
+          const embedded = s.curve_preview || {};
+          if ((embedded.equity_shape || []).length > 1) {
+            drawPreview(embedded.equity_shape, embedded.drawdown_shape);
+          } else {
+            eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Preparing blurred preview…</text>`; ddSvg.innerHTML = "";
+            if (!state.curvePreview) state.curvePreview = fetch("/curve_preview.json").then(r => r.ok ? r.json() : null).catch(() => null);
+            state.curvePreview.then(d => { const pv = d && d.strategies && d.strategies[s.id]; drawPreview(pv && pv.equity_shape, pv && pv.drawdown_shape); });
+          }
         } else {
           eqSvg.innerHTML = `<text x="480" y="114" fill="${mC}" font-size="13" font-family="Inter, sans-serif" text-anchor="middle">Live Running — historical curve publishes after full Lakehouse audit.</text>`;
           ddSvg.innerHTML = "";
