@@ -104,11 +104,14 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
         for sess in recent:
             if not isinstance(sess, dict):
                 continue
-            for pos in sess.get("positions") or []:
-                if isinstance(pos, dict):
-                    # Spot in/out reveals strategy logic; never public.
-                    pos.pop("spot_at_entry", None)
-                    pos.pop("spot_at_exit", None)
+            # Leg-level detail (instrument/strike/expiry/prices/spot) reveals
+            # strategy logic; public summary keeps counts/aggregates only.
+            positions = [p for p in (sess.get("positions") or []) if isinstance(p, dict)]
+            sess["positions_count"] = len(positions)
+            sess["winning_legs"] = sum(1 for p in positions if float(p.get("pnl") or 0) > 0)
+            sess["losing_legs"] = sum(1 for p in positions if float(p.get("pnl") or 0) < 0)
+            sess["positions"] = []
+            sess.pop("exit_reason", None)
             # mtm_series: reconstructed minute MTM for the free recent-3
             # sample only. Keep only well-formed series ending at session P&L.
             sess.pop("exit_points", None)
@@ -193,8 +196,12 @@ def _json_violations(rel: str, data, ym: str, trail: str = "") -> list[str]:
                     problems.append(f"{rel}: curve preview shape not normalized/downsampled at {where}")
             elif key == "sessions" and isinstance(value, list) and len(value) > 3:
                 problems.append(f"{rel}: full session history ({len(value)} sessions) at {where}")
-            elif key in {"spot_at_entry", "spot_at_exit"}:
-                problems.append(f"{rel}: spot in/out leaked publicly at {where}")
+            elif key in {"spot_at_entry", "spot_at_exit", "spot", "instrument",
+                         "strike", "symbol", "trading_symbol", "expiry",
+                         "entry_price", "exit_price", "entry_time", "exit_time",
+                         "order_id", "order_type", "qty", "open_legs",
+                         "closed_positions"} and value not in (None, [], ""):
+                problems.append(f"{rel}: leg detail {key} leaked publicly at {where}")
             elif key == "mtm_series" and isinstance(value, list):
                 prev = -1; bad = len(value) < 2
                 for x in value:

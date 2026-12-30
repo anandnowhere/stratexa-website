@@ -687,26 +687,21 @@
       strat_11: "strategy_12", strat_btc: "strategy_btc" };
     Object.entries(map).forEach(([id, key]) => {
       const sd = d[key]; if (!sd) return;
-      const closed = asArr(sd.closed_positions)
-        .filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === market.liveDate);
-      const real = closed.reduce((a, p) => a + Number(p.pnl || 0), 0);
-      const total = real + Number(sd.pnl || 0);
+      const real = Number(sd.realized_pnl != null ? sd.realized_pnl : 0);
+      const total = Number(sd.total_mtm != null ? sd.total_mtm : real + Number(sd.unrealized_pnl != null ? sd.unrealized_pnl : (sd.pnl || 0)));
       market.live[id] = { total, status: String(sd.status || ""),
-        traded: closed.length > 0 || asArr(sd.positions).length > 0 ||
-                Math.abs(total) > 0 || sd.trade_taken === true };
+        traded: sd.traded_today === true || Number(sd.open_positions_count || 0) > 0 ||
+                Number(sd.closed_positions_count || 0) > 0 || Math.abs(total) > 0 };
     });
     const smap = { big_candle_itm1_h400: "strat_bc", opt_orb30_step2010: "strat_orb",
       short_4lot_r2_notp: "strat_4l", hw_buy_ce: "strat_hw", decay_momentum: "strat_dm" };
     asArr(d.standalone_bots).forEach(bot => {
       const id = smap[bot.id]; if (!id) return;
-      const closed = asArr(bot.closed_positions)
-        .filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === market.liveDate);
-      const real = Number(bot.realized_today != null ? bot.realized_today
-        : closed.reduce((a, p) => a + Number(p.pnl || 0), 0));
-      const total = real + Number(bot.unrealized || 0);
+      const real = Number(bot.realized_today != null ? bot.realized_today : (bot.realized_pnl || 0));
+      const total = Number(bot.total_mtm != null ? bot.total_mtm : real + Number(bot.unrealized || 0));
       market.live[id] = { total, status: String(bot.status || ""),
-        traded: closed.length > 0 || asArr(bot.open_legs).length > 0 ||
-                Math.abs(total) > 0 || bot.trade_taken === true };
+        traded: bot.traded_today === true || Number(bot.open_positions_count || 0) > 0 ||
+                Number(bot.closed_positions_count || 0) > 0 || Math.abs(total) > 0 };
     });
     /* First live payload: re-sort the grid once (toolbar/filters/compare
        and scroll are preserved); later ticks update PnL strips in place. */
