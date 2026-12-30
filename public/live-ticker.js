@@ -267,20 +267,18 @@
     Object.entries(CORE_MAP).forEach(([id, key]) => {
       const sd = payload[key];
       if (!sd) return;
-      const real = (Array.isArray(sd.closed_positions) ? sd.closed_positions : [])
-        .filter(p => String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso)
-        .reduce((a, p) => a + Number(p.pnl || 0), 0);
-      next[id] = real + Number(sd.pnl || 0);
-      const closedToday=(Array.isArray(sd.closed_positions)?sd.closed_positions:[]).some(p=>String(p.exit_time||p.entry_time||"").slice(0,10)===todayIso);
-      liveTraded[id]=closedToday||(Array.isArray(sd.positions)&&sd.positions.length>0)||Math.abs(Number(sd.pnl||0))>0;
+      const real = Number(sd.realized_pnl != null ? sd.realized_pnl : 0);
+      const unrl = Number(sd.unrealized_pnl != null ? sd.unrealized_pnl : (sd.pnl || 0));
+      next[id] = Number(sd.total_mtm != null ? sd.total_mtm : real + unrl);
+      liveTraded[id]=sd.traded_today===true||Number(sd.open_positions_count||0)>0||Number(sd.closed_positions_count||0)>0||Math.abs(next[id])>0;
     });
     if (Array.isArray(payload.standalone_bots)) {
       payload.standalone_bots.forEach(bot => {
         const id = STANDALONE_MAP[bot.id];
         if (!id) return;
-        const real = Number(bot.realized_today != null ? bot.realized_today : 0);
-        next[id] = real + Number(bot.unrealized || 0);
-        liveTraded[id]=Math.abs(real)>0||Math.abs(Number(bot.unrealized||0))>0||(Array.isArray(bot.open_legs)&&bot.open_legs.length>0)||(Array.isArray(bot.closed_positions)&&bot.closed_positions.some(p=>String(p.exit_time||p.entry_time||"").slice(0,10)===todayIso));
+        const real = Number(bot.realized_today != null ? bot.realized_today : (bot.realized_pnl || 0));
+        next[id] = Number(bot.total_mtm != null ? bot.total_mtm : real + Number(bot.unrealized || 0));
+        liveTraded[id]=bot.traded_today===true||Number(bot.open_positions_count||0)>0||Number(bot.closed_positions_count||0)>0||Math.abs(next[id])>0;
       });
     }
     liveTotals = next;

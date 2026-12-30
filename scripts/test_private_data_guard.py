@@ -15,7 +15,7 @@ SUMMARY = {"strategies": [{
     "stats": {"gross_pnl": 1237669.5, "roc_pct": 247.53},
     "recent_sessions": [{"iso_date": "2026-12-24", "pnl": 2055.0, "leg_count": 8,
                          "mtm_series": [[555, 0], [570, 100.0], [910, 2055.0]],
-                         "positions": [{"instrument": "X", "spot_at_entry": 1, "spot_at_exit": 2}]},
+                         "positions": [{"instrument": "X", "expiry": "2026-12-29", "entry_price": 1, "exit_price": 2, "spot_at_entry": 1, "spot_at_exit": 2, "pnl": 5}]},
                         {}, {}, {}],
     "pdf_url": "/reports/x.pdf",
 }]}
@@ -36,8 +36,10 @@ class RedactTest(unittest.TestCase):
         sess = strat["recent_sessions"][0]
         self.assertEqual(sess["mtm_series"][-1], [910, 2055.0])
         self.assertEqual(sess["mtm_source"], "Reconstructed from historical market prices")
-        self.assertNotIn("spot_at_entry", sess["positions"][0])
-        self.assertNotIn("spot_at_exit", sess["positions"][0])
+        self.assertEqual(sess["positions"], [])
+        self.assertEqual(sess["positions_count"], 1)
+        self.assertEqual(sess["winning_legs"], 1)
+        self.assertEqual(sess["losing_legs"], 0)
 
 
 class CheckTest(unittest.TestCase):
@@ -60,10 +62,12 @@ class CheckTest(unittest.TestCase):
     def test_spot_and_bad_mtm_series_fail(self):
         bad = {"strategies": [{"recent_sessions": [{"pnl": 1, "leg_count": 1,
                 "mtm_series": [[999, 1]],
-                "positions": [{"spot_at_entry": 1}]}]}]}
+                "positions": [{"instrument": "X", "expiry": "2026-12-29",
+                               "entry_price": 1, "exit_price": 2,
+                               "spot_at_entry": 1}]}]}]}
         root = self._tree({"portal_summary.json": json.dumps(bad)})
         problems = check_tree(root, "2026-12")
-        self.assertTrue(any("spot" in p for p in problems), problems)
+        self.assertTrue(any("leg detail" in p for p in problems), problems)
         self.assertTrue(any("mtm_series" in p for p in problems), problems)
 
     def test_redacted_passes(self):

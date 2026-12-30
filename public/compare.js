@@ -107,24 +107,21 @@
       strat_11:"strategy_12", strat_btc:"strategy_btc" };
     Object.keys(map).forEach(function (id) {
       var sd = d[map[id]]; if (!sd) return;
-      var closed = (Array.isArray(sd.closed_positions) ? sd.closed_positions : [])
-        .filter(function (p) { return String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso; });
-      var real = closed.reduce(function (a, p) { return a + Number(p.pnl || 0); }, 0);
-      live[id] = { total: real + Number(sd.pnl || 0), status: String(sd.status || ""),
-        traded: closed.length > 0 || (Array.isArray(sd.positions) && sd.positions.length > 0) ||
-          Math.abs(real + Number(sd.pnl || 0)) > 0 || sd.trade_taken === true };
+      var real = Number(sd.realized_pnl != null ? sd.realized_pnl : 0);
+      var total = Number(sd.total_mtm != null ? sd.total_mtm : real + Number(sd.unrealized_pnl != null ? sd.unrealized_pnl : (sd.pnl || 0)));
+      live[id] = { total: total, status: String(sd.status || ""),
+        traded: sd.traded_today === true || Number(sd.open_positions_count || 0) > 0 ||
+          Number(sd.closed_positions_count || 0) > 0 || Math.abs(total) > 0 };
     });
     var smap = { big_candle_itm1_h400:"strat_bc", opt_orb30_step2010:"strat_orb",
       short_4lot_r2_notp:"strat_4l", hw_buy_ce:"strat_hw", decay_momentum:"strat_dm" };
     if (Array.isArray(d.standalone_bots)) d.standalone_bots.forEach(function (bot) {
       var id = smap[bot.id]; if (!id) return;
-      var closed = (bot.closed_positions || [])
-        .filter(function (p) { return String(p.exit_time || p.entry_time || "").slice(0, 10) === todayIso; });
-      var real = Number(bot.realized_today != null ? bot.realized_today
-        : closed.reduce(function (a, p) { return a + Number(p.pnl || 0); }, 0));
-      var total = real + Number(bot.unrealized || 0);
+      var real = Number(bot.realized_today != null ? bot.realized_today : (bot.realized_pnl || 0));
+      var total = Number(bot.total_mtm != null ? bot.total_mtm : real + Number(bot.unrealized || 0));
       live[id] = { total: total, status: String(bot.status || ""),
-        traded: closed.length > 0 || (bot.open_legs || []).length > 0 || Math.abs(total) > 0 || bot.trade_taken === true };
+        traded: bot.traded_today === true || Number(bot.open_positions_count || 0) > 0 ||
+          Number(bot.closed_positions_count || 0) > 0 || Math.abs(total) > 0 };
     });
     if (dialog && dialog.open) renderTable();
   });
