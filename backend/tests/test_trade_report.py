@@ -56,3 +56,15 @@ def test_manifest_trades_parity_gate(tmp_path):
     manifest(999.00)  # parity mismatch: never served
     assert ManifestStore(root / "manifest.json").get_customer_file(
         "strat_4l", "trades") is None
+
+
+def test_generic_target_exit_reason_passes_leak_scan():
+    rows = [dict(ROWS[0], exit_reason="Target hit at 50 pts")]
+    data, meta = generate_customer_trade_csv(rows)
+    assert meta["leak_scan_passed"], meta
+    parsed = list(csv.DictReader(io.StringIO(data.decode())))
+    assert parsed[0]["exit_reason"] == "Target"
+    assert validate_trade_csv_bytes(data) == (True, "ok")
+    # Non-generic reason text / target logic still rejected.
+    bad = data.replace(b",Target\n", b",Target 50 rule\n")
+    assert not validate_trade_csv_bytes(bad)[0]
