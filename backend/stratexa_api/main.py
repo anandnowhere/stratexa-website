@@ -11,7 +11,7 @@ from pydantic import BaseModel, EmailStr, Field
 from .config import Settings
 from .db import Database
 from .security import hash_password, verify_password, new_token, token_hash, hmac_sha256_hex
-from .services import EmailService, LiveFeed, PrivateDataUnavailable, RazorpayClient, ReportStore, filter_live_for_strategies, verify_google_id_token
+from .services import EmailService, LiveFeed, PrivateDataUnavailable, RazorpayClient, ReportStore, filter_live_for_strategies, parse_current_trades, verify_google_id_token
 from . import catalog as catalog_mod
 from . import intraday as intraday_mod
 from . import portal_sync as portal_sync_mod
@@ -1619,6 +1619,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         data, meta = await live_feed.get()
         if data is None: return JSONResponse({"status": "unavailable", "strategies": {}, **meta}, status_code=503)
         return {**meta, **filter_live_for_strategies(data, ids)}
+
+    @app.get("/public/strategies/{strategy_id}/current-trades")
+    @app.get("/customer/strategies/{strategy_id}/current-trades")
+    async def current_trades(strategy_id: str, request: Request):
+        """Full current/last-session legs, public (Ganapathy 2026-12-30).
+        Historical legs/reports stay ₹99. Raw legs come from loopback only;
+        spot/order/broker/logic are stripped by parse_current_trades."""
+        if strategy_id not in intraday_mod.KNOWN_STRATEGIES:
+            err(404, "Unknown strategy")
+        try:
+            cache = getattr(app.state, "internal_feed_cache", None)
+            if cache and time.time() - cache[0] < 5:
+                data = cache[1]
+            else:
+                async with httpx.AsyncClient(timeout=8) as c:
+                    r = await c.get(s.internal_feed_url, headers={"Accept": "application/json"})
+                if r.status_code != 200: raise RuntimeError(f"internal feed HTTP {r.status_code}")
+                data = r.json(); app.state.internal_feed_cache = (time.time(), data)
+        except Exception:
+            return JSONResponse({"error": "Current trades are temporarily unavailable",
+                                 "strategy_id": strategy_id, "legs": []}, status_code=503)
+        out = parse_current_trades(data, strategy_id)
+        if out is None:
+            return JSONResponse({"error": "Strategy not in current feed",
+                                 "strategy_id": strategy_id, "legs": []}, status_code=503)
+        return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
     @app.post("/payments/unlock-order")
     async def unlock_order(body: UnlockOrderIn, request: Request):

@@ -85,6 +85,107 @@ def filter_live_for_strategies(data: dict, strategy_ids: list[str]) -> dict:
         elif sid in data: out["strategies"][sid] = data[sid]
     return out
 
+
+# --- Authenticated current-session trades (free login, not public) ---
+_STANDALONE_FEED_IDS = {v: k for k, v in STRATEGY_FEED_KEYS.items()
+                        if k in {"strat_bc", "strat_orb", "strat_4l", "strat_hw", "strat_dm"}}
+def _f(v):
+    try:
+        x = float(str(v).replace(",", "")); return x if x == x and abs(x) != float("inf") else None
+    except (TypeError, ValueError): return None
+def _generic_reason(raw, is_open):
+    if is_open: return "Open"
+    r = str(raw or "").lower()
+    if "trail" in r or "tsl" in r: return "Trailing"
+    if "target" in r or re.search(r"\btp\b", r) or "profit" in r: return "Target"
+    if "adjust" in r or "roll" in r or "hedge" in r or "revers" in r or "flip" in r: return "Adjustment"
+    if "square" in r or "eod" in r: return "Square-off"
+    if "time" in r or "expir" in r or "session" in r: return "Time Exit"
+    if "stop" in r or re.search(r"\bsl\b", r) or "risk" in r or "loss" in r: return "Stop Loss"
+    return "Square-off"
+def _clean_instrument(v):
+    s = re.sub(r"\b(Fyers|Shoonya|Finvasia)\b", "", str(v or ""), flags=re.I)
+    s = re.sub(r"\b(?:C-)?FN\d{5,}\b", "", s)
+    s = re.sub(r"\b\d{1,2}:\d{2}(:\d{2})?\b", "", s)
+    return re.sub(r"\s{2,}", " ", s).strip(" |-") or "—"
+def _leg_date(p, session):
+    for k in ("entry_time", "entry_date", "date", "exit_time", "exit_date"):
+        d = str(p.get(k) or "")[:10]
+        if re.fullmatch(r"20\d{2}-\d{2}-\d{2}", d): return d
+    return session
+def parse_current_trades(data: dict, strategy_id: str) -> dict | None:
+    """Allowlisted current/last-session legs from the internal feed.
+    Strips spot, order/trade ids, broker, client and rule text."""
+    if not isinstance(data, dict): return None
+    sd = None
+    key = STRATEGY_FEED_KEYS.get(strategy_id, strategy_id)
+    if isinstance(data.get(key), dict): sd = data[key]
+    elif isinstance(data.get(strategy_id), dict): sd = data[strategy_id]
+    else:
+        for bot in data.get("standalone_bots") or []:
+            if isinstance(bot, dict) and _STANDALONE_FEED_IDS.get(str(bot.get("id"))) == strategy_id:
+                sd = bot; break
+    if sd is None: return None
+    session = str(sd.get("session_date") or data.get("session_date")
+                  or str(data.get("last_update") or "")[:10] or "")[:10]
+    open_raw = sd.get("positions") or sd.get("open_legs") or sd.get("open_positions") or []
+    closed_raw = sd.get("closed_positions") or sd.get("closed_legs") or []
+    open_raw = [p for p in open_raw if isinstance(p, dict) and p.get("active") is not False]
+    closed_raw = [p for p in closed_raw if isinstance(p, dict)]
+    # Public window: current session + previous 2 trading sessions only.
+    # Older legs stay behind the ₹99 history unlock, never in this payload.
+    dates = sorted({_leg_date(p, session) for p in closed_raw if _leg_date(p, session) <= session},
+                   reverse=True)
+    if session not in dates and open_raw:
+        dates = [session] + dates
+    sessions = dates[:3]
+    if not sessions:
+        sessions = [session]
+    session = sessions[0]
+    closed = [p for p in closed_raw if _leg_date(p, session) in sessions]
+    legs = []
+    for p, is_open in [(p, True) for p in open_raw] + [(p, False) for p in closed]:
+        side = str(p.get("side") or p.get("order_type") or "SELL").upper()
+        side = "BUY" if "BUY" in side else "SELL"
+        qty = _f(p.get("qty") if p.get("qty") is not None else p.get("quantity")) or 1
+        entry = _f(p.get("entry_price") if p.get("entry_price") is not None else p.get("entry"))
+        exit_px = None if is_open else _f(p.get("exit_price") if p.get("exit_price") is not None else p.get("exit"))
+        ltp = _f(p.get("current_price") if p.get("current_price") is not None else p.get("ltp")) if is_open else exit_px
+        pnl = _f(p.get("pnl") if p.get("pnl") is not None else p.get("unrealized_pnl"))
+        if pnl is None and entry is not None and ltp is not None:
+            pnl = (entry - ltp) * qty if side == "SELL" else (ltp - entry) * qty
+        pnl = round(pnl or 0.0, 2)
+        legs.append({
+            "entry_date": _leg_date(p, session),
+            "instrument": _clean_instrument(p.get("instrument") or p.get("tsym") or p.get("symbol") or sd.get("name")),
+            "expiry": str(p.get("expiry") or p.get("expiry_date") or "—")[:20],
+            "side": side, "qty": int(qty) if float(qty).is_integer() else qty,
+            "entry_price": entry, "exit_price": exit_px, "ltp": ltp,
+            "realised_pnl": pnl if not is_open else 0.0,
+            "unrealised_pnl": pnl if is_open else 0.0,
+            "gross_pnl": pnl,
+            "status": "Open" if is_open else "Closed",
+            "exit_reason": _generic_reason(p.get("exit_reason") or p.get("reason"), is_open),
+        })
+    realised = round(sum(l["realised_pnl"] for l in legs), 2)
+    unrealised = round(sum(l["unrealised_pnl"] for l in legs), 2)
+    session_totals = {}
+    for d in sessions:
+        dl = [l for l in legs if l["entry_date"] == d]
+        session_totals[d] = {
+            "realised_pnl": round(sum(l["realised_pnl"] for l in dl), 2),
+            "unrealised_pnl": round(sum(l["unrealised_pnl"] for l in dl), 2),
+            "gross_pnl": round(sum(l["gross_pnl"] for l in dl), 2),
+            "open_count": sum(1 for l in dl if l["status"] == "Open"),
+            "closed_count": sum(1 for l in dl if l["status"] == "Closed")}
+    return {"strategy_id": strategy_id, "session_date": session, "sessions": sessions,
+            "session_totals": session_totals,
+            "currency": sd.get("currency") or "INR", "status": sd.get("status") or "",
+            "legs": legs, "open_count": len(open_raw), "closed_count": len(closed),
+            "realised_pnl": realised, "unrealised_pnl": unrealised,
+            "gross_pnl": round(realised + unrealised, 2),
+            "basis": "Gross before brokerage/slippage/taxes · today + past 2 sessions public · full history ₹99"}
+
 IST = ZoneInfo("Asia/Kolkata")
 REPORT_MAX_BYTES = 64 * 1024 * 1024
 _FILENAME_DATE_RE = re.compile(

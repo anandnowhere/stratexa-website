@@ -52,6 +52,7 @@
     reportFileUrl: (strategyId, kind) =>
       `${apiBase}/reports/${encodeURIComponent(strategyId)}/files/${kind}`,
     live: () => api("/customer/live"),
+    currentTrades: async (strategyId) => { const r = await fetch(`${apiBase}/public/strategies/${encodeURIComponent(strategyId)}/current-trades`, { cache: "no-store" }); if (!r.ok) throw Object.assign(new Error(`Request failed (${r.status})`), { status: r.status }); return r.json(); },
     phoneStart: (phone) => post("/customer/phone/start", { phone }),
     phoneStatus: () => api("/customer/phone/status"),
     adminPhonePending: () => api("/admin/phone-verifications"),
