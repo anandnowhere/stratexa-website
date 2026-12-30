@@ -508,10 +508,11 @@
     const W=96,H=30,pad=3; let min=Math.min(...pts,0),max=Math.max(...pts,0);
     if(min===max){min-=1;max+=1;}
     const X=i=>pad+(W-2*pad)*i/(pts.length-1), Y=v=>pad+(H-2*pad)*(max-v)/(max-min);
-    const line=pts.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
-    const area=`${line} L${X(pts.length-1).toFixed(1)},${Y(0).toFixed(1)} L${X(0).toFixed(1)},${Y(0).toFixed(1)} Z`;
     const tone=pts[pts.length-1]>=0?"pos":"neg";
-    return `<svg class="web-spark ${tone} ${cls||""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Intraday P&L trend, ${pts.length} recorded points"><path class="spark-area" d="${area}"/><path class="spark-line" d="${line}"/><circle cx="${X(pts.length-1).toFixed(1)}" cy="${Y(pts[pts.length-1]).toFixed(1)}" r="2.4"/></svg>`;
+    const aug=[];pts.forEach((v,i)=>{if(i>0){const a=pts[i-1];if((a>0&&v<0)||(a<0&&v>0))aug.push([i-1+a/(a-v),0]);}aug.push([i,v]);});
+    const runs=[];let cur=[],cs=null;aug.forEach(q=>{const s=q[1]<0?-1:1;if(cs===null||s===cs||q[1]===0){cur.push(q);if(q[1]!==0)cs=s;}else{runs.push([cs,cur]);cur=[cur[cur.length-1],q];cs=s;}});if(cur.length)runs.push([cs??1,cur]);
+    const segs=runs.filter(r=>r[1].length>1).map(([s,run])=>{const c=s>=0?"#10b981":"#e11d48";const line=run.map((q,i)=>`${i?"L":"M"}${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`).join(" ");const area=`${line} L${X(run.at(-1)[0]).toFixed(1)},${Y(0).toFixed(1)} L${X(run[0][0]).toFixed(1)},${Y(0).toFixed(1)} Z`;return `<path d="${area}" fill="${c}" opacity="0.12"/><path d="${line}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;}).join("");
+    return `<svg class="web-spark ${tone} ${cls||""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Intraday P&L trend, ${pts.length} recorded points">${segs}<circle cx="${X(pts.length-1).toFixed(1)}" cy="${Y(pts[pts.length-1]).toFixed(1)}" r="2.4" fill="${tone==="pos"?"#10b981":"#e11d48"}"/></svg>`;
   }
   const kpiIcon = kind => `<span class="web-kpi-icon ${kind}" aria-hidden="true">${{
     capital:'<svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z"/><path d="M4 10h16M8 15h3"/></svg>',
