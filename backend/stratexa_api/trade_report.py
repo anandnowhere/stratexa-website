@@ -17,6 +17,10 @@ _FORBIDDEN = ("spot", "order_id", "trade_id", "client", "broker", "fyers",
               "shoonya", "finvasia", "target", "stop_loss", "sl_trigger",
               "threshold", "entry_time", "exit_time")
 _CLOCK = re.compile(r"\b\d{1,2}:\d{2}(:\d{2})?\b")
+# Exact generic labels _generic_reason may emit. "Target" is a label only
+# (no level/logic); it must not trip the forbidden-token scan below.
+_ALLOWED_EXIT_REASONS = {"Open", "Trailing", "Target", "Adjustment",
+                         "Square-off", "Time Exit", "Stop Loss"}
 
 def _date(v) -> str:
     d = str(v or "")[:10]
@@ -98,16 +102,23 @@ def validate_trade_csv_bytes(data: bytes) -> tuple[bool, str]:
     rows = list(csv.reader(io.StringIO(text)))
     if not rows or rows[0] != TRADE_CSV_HEADERS:
         return False, "trade_csv_header_not_allowlist"
-    low = text.lower()
-    for tok in _FORBIDDEN:
-        if tok in low:
-            return False, f"forbidden_trade_csv_token:{tok}"
+    reason_idx = TRADE_CSV_HEADERS.index("exit_reason")
     for row in rows[1:]:
         if len(row) != len(TRADE_CSV_HEADERS):
             return False, "trade_csv_row_width"
+        if row[reason_idx] not in _ALLOWED_EXIT_REASONS:
+            return False, "non_generic_exit_reason_in_trade_csv"
         for cell in row:
             if _CLOCK.search(cell):
                 return False, "clock_time_in_trade_csv"
+    # Scan everything except the validated generic exit_reason cells, so a
+    # bare "Target" label passes while target levels/logic elsewhere fail.
+    scrubbed = "\n".join(",".join(
+        "" if i == reason_idx else cell for i, cell in enumerate(row))
+        for row in rows).lower()
+    for tok in _FORBIDDEN:
+        if tok in scrubbed:
+            return False, f"forbidden_trade_csv_token:{tok}"
     return True, "ok"
 
 def trade_csv_gross(data: bytes) -> float:
