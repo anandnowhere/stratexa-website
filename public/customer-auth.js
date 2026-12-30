@@ -15,7 +15,12 @@
     let data = null;
     try { data = await res.json(); } catch { /* non-JSON error body */ }
     if (!res.ok) {
-      const err = new Error((data && (data.error || data.message)) || `Request failed (${res.status})`);
+      const detail = data && data.detail;
+      const msg = (data && (data.error || data.message)) ||
+        (detail && !Array.isArray(detail) && (detail.error || detail.message)) ||
+        (Array.isArray(detail) ? detail.map(d => d.msg || d.message).filter(Boolean).join(". ") : "") ||
+        `Request failed (${res.status})`;
+      const err = new Error(msg);
       err.status = res.status;
       err.data = data;
       throw err;
@@ -29,6 +34,10 @@
     apiBase,
     register: (name, email, password, username, phone) =>
       post("/auth/register", { name, email, password, username: username || "", phone: phone || "" }),
+    signupOtpRequest: (name, email, username, phone) =>
+      post("/auth/signup/otp/request", { name, email, username: username || "", phone: phone || "" }),
+    signupOtpVerify: (name, email, username, phone, password, code) =>
+      post("/auth/signup/otp/verify", { name, email, username: username || "", phone: phone || "", password, code }),
     login: (identifier, password) => post("/auth/login", { identifier, password }),
     google: (credential) => post("/auth/google", { credential }),
     logout: () => post("/auth/logout"),

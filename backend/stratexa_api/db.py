@@ -147,6 +147,11 @@ class Database:
              phone TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at TEXT NOT NULL,
              attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, confirmed_at TEXT,
              method TEXT NOT NULL DEFAULT 'whatsapp_manual', rejected_at TEXT)""")
+            self._conn.execute("""CREATE TABLE IF NOT EXISTS email_otps(
+             id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, purpose TEXT NOT NULL DEFAULT 'signup',
+             code_hash TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+             expires_at TEXT NOT NULL, created_at TEXT NOT NULL, consumed_at TEXT)""")
+            self._conn.execute("CREATE INDEX IF NOT EXISTS idx_email_otps_email ON email_otps(email,purpose,created_at)")
             pv_cols={r[1] for r in self._conn.execute("PRAGMA table_info(phone_verifications)")}
             if "rejected_at" not in pv_cols:
                 self._conn.execute("ALTER TABLE phone_verifications ADD COLUMN rejected_at TEXT")

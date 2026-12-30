@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, EmailStr, Field
@@ -23,6 +24,12 @@ def err(status: int, message: str): raise HTTPException(status, detail={"error":
 class RegisterIn(BaseModel):
     name: str = Field(default="", max_length=120); email: EmailStr; password: str = Field(min_length=8, max_length=200)
     username: str = Field(default="", max_length=80); phone: str = Field(default="", max_length=40)
+class SignupOtpRequestIn(BaseModel):
+    name: str = Field(default="", max_length=120); email: EmailStr
+    username: str = Field(default="", max_length=80); phone: str = Field(default="", max_length=40)
+class SignupOtpVerifyIn(SignupOtpRequestIn):
+    password: str = Field(min_length=8, max_length=200)
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 class LoginIn(BaseModel):
     email: EmailStr | None = None; username: str | None = Field(default=None, max_length=80)
     identifier: str | None = Field(default=None, max_length=160); password: str = Field(max_length=200)
@@ -596,6 +603,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Admin-Key"])
     buckets: dict[str, deque] = defaultdict(deque)
 
+    @app.exception_handler(RequestValidationError)
+    async def validation_exc(_, exc: RequestValidationError):
+        msgs = []
+        for e in exc.errors():
+            field = str(e["loc"][-1]) if e.get("loc") else "field"
+            if field == "email": msgs.append("Enter a valid email address")
+            elif field == "password": msgs.append("Password must be at least 8 characters")
+            elif field == "code": msgs.append("Enter the 6-digit OTP")
+            elif field == "phone": msgs.append("A valid WhatsApp phone number is required")
+            else: msgs.append(f"{field}: {e.get('msg','invalid')}")
+        return JSONResponse({"error": ". ".join(dict.fromkeys(msgs))}, status_code=422)
     @app.exception_handler(HTTPException)
     async def http_exc(_, exc: HTTPException):
         detail = exc.detail if isinstance(exc.detail, dict) else {"error": str(exc.detail)}
@@ -935,14 +953,69 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "razorpay_configured": s.razorpay_configured, "email_configured": s.email_configured,
                 "private_data_available": reports.available()}
 
-    @app.post("/auth/register")
-    def register(body: RegisterIn, response: Response):
-        email = body.email.lower(); username = body.username.strip() or None
-        phone = normalize_phone(body.phone)
+    def _validate_signup(email, username, phone_raw):
+        phone = normalize_phone(phone_raw)
         if not phone: err(422, "A valid WhatsApp phone number is required to create an account")
         if username and not re.fullmatch(r"[A-Za-z0-9_.-]{3,80}", username): err(422, "Username must be 3-80 letters, numbers, dot, dash or underscore")
-        if db.one("SELECT id FROM customers WHERE email=?", (email,)): err(409, "An account with this email already exists")
+        if db.one("SELECT id FROM customers WHERE email=?", (email,)): err(409, "An account with this email already exists. Please sign in instead.")
         if username and db.one("SELECT id FROM customers WHERE lower(username)=lower(?)", (username,)): err(409, "That username is already taken")
+        return phone
+    @app.post("/auth/signup/otp/request")
+    def signup_otp_request(body: SignupOtpRequestIn, request: Request):
+        email = str(body.email).lower(); username = body.username.strip() or None
+        _validate_signup(email, username, body.phone)
+        if not s.email_configured: err(503, "Email OTP is not configured yet. Please continue with Google or contact hello@stratexa.in.")
+        last = db.one("SELECT created_at FROM email_otps WHERE email=? AND purpose='signup' ORDER BY id DESC", (email,))
+        if last:
+            age = (now() - datetime.fromisoformat(last["created_at"].replace("Z", "+00:00"))).total_seconds()
+            if age < 60: err(429, f"Please wait {int(60-age)} seconds before requesting another OTP")
+        hour_ago = iso(now() - timedelta(hours=1))
+        sent = db.one("SELECT COUNT(*) c FROM email_otps WHERE email=? AND purpose='signup' AND created_at>?", (email, hour_ago))["c"]
+        if sent >= 5: err(429, "Too many OTP requests for this email. Try again in an hour.")
+        code = f"{secrets.randbelow(1000000):06d}"
+        db.execute("UPDATE email_otps SET consumed_at=? WHERE email=? AND purpose='signup' AND consumed_at IS NULL", (iso(now()), email))
+        cur = db.execute("INSERT INTO email_otps(email,purpose,code_hash,expires_at,created_at) VALUES(?,?,?,?,?)",
+                         (email, "signup", hash_password(f"{email}:{code}"), iso(now()+timedelta(minutes=10)), iso(now())))
+        try:
+            status = email_svc.send(email, "Your Stratexa signup OTP",
+                f"Your Stratexa verification code is {code}.\n\nIt expires in 10 minutes. "
+                "If you did not request this, ignore this email.\n\n— Stratexa")
+        except Exception:
+            status = "send_failed"
+        if status != "sent":
+            db.execute("UPDATE email_otps SET consumed_at=? WHERE id=?", (iso(now()), cur.lastrowid))
+            audit(email, "auth.signup_otp_failed", "customer", "", status)
+            err(503, "We could not send the OTP email right now. Please try again in a few minutes or contact hello@stratexa.in.")
+        audit(email, "auth.signup_otp_request", "customer", "", "sent")
+        return {"status": "sent", "message": f"OTP sent to {email}. It expires in 10 minutes.",
+                "expires_in_seconds": 600, "resend_after_seconds": 60}
+    @app.post("/auth/signup/otp/verify")
+    def signup_otp_verify(body: SignupOtpVerifyIn, response: Response):
+        email = str(body.email).lower(); username = body.username.strip() or None
+        phone = _validate_signup(email, username, body.phone)
+        row = db.one("""SELECT * FROM email_otps WHERE email=? AND purpose='signup'
+                        AND consumed_at IS NULL ORDER BY id DESC""", (email,))
+        if not row: err(400, "No active OTP for this email. Please request a new code.")
+        if row["expires_at"] <= iso(now()): err(400, "OTP expired. Please request a new code.")
+        if row["attempts"] >= 5: err(429, "Too many incorrect attempts. Please request a new OTP.")
+        if not verify_password(f"{email}:{body.code}", row["code_hash"]):
+            db.execute("UPDATE email_otps SET attempts=attempts+1 WHERE id=?", (row["id"],))
+            left = 4 - row["attempts"]
+            err(400, f"Incorrect OTP. {left} attempt{'s' if left != 1 else ''} left." if left > 0 else "Incorrect OTP. Please request a new code.")
+        with db.tx() as c:
+            c.execute("UPDATE email_otps SET consumed_at=? WHERE id=? AND consumed_at IS NULL", (iso(now()), row["id"]))
+            cur = c.execute("INSERT INTO customers(name,email,username,phone,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                            (body.name.strip(), email, username, phone, hash_password(body.password), iso(now()), iso(now())))
+            cid = cur.lastrowid
+        start_session(response, cid); audit(username or email, "auth.register_otp", "customer", cid)
+        return {"customer": public_customer(db.one("SELECT * FROM customers WHERE id=?", (cid,)))}
+    @app.post("/auth/register")
+    def register(body: RegisterIn, response: Response):
+        # Direct password signup is closed in production: email OTP required.
+        if s.app_env == "production":
+            err(410, "Please use email OTP signup: request a code, verify it, then set your password.")
+        email = body.email.lower(); username = body.username.strip() or None
+        phone = _validate_signup(email, username, body.phone)
         cur = db.execute("INSERT INTO customers(name,email,username,phone,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
                          (body.name.strip(), email, username, phone, hash_password(body.password), iso(now()), iso(now())))
         start_session(response, cur.lastrowid); audit(username or email, "auth.register", "customer", cur.lastrowid)
