@@ -62,7 +62,7 @@ def test_webhook_signature_idempotency_and_grant(client, settings):
     s2 = settings.__class__(**{**settings.__dict__, "razorpay_webhook_secret": "whsec"})
     from fastapi.testclient import TestClient
     payload = {"event": "payment.captured", "payload": {"payment": {"entity": {
-        "id": "pay_hook123", "order_id": "order_1", "amount": 9900, "currency": "INR",
+        "id": "pay_hook123", "order_id": "order_1", "amount": 24900, "currency": "INR",
         "status": "captured", "notes": {"customer_id": "1", "strategy_id": "strat_2"}}}}}
     raw = json.dumps(payload).encode()
     sig = hmac.new(b"whsec", raw, hashlib.sha256).hexdigest()
@@ -368,13 +368,13 @@ def test_locked_statistics_no_detailed_leak_and_broker_sanitization(client):
     assert "Fyers" not in json.dumps(detail)
     assert detail["strategy"]["snapshot"]["source_label"] == "Rebuilt from historical market prices"
     st = detail["statistics"]
-    assert st["available"] is False and st["locked"] is True and st["unlock_price_inr"] == 99
+    assert st["available"] is False and st["locked"] is True and st["unlock_price_inr"] == 249
     assert st["sessions"] == 10 and st["period"] == {"from": "2020-01", "to": "2999-01"}
     assert st["current_month"] is None and st["monthly"] == []  # neither fixture month is current
     assert all(v is None for v in st["metrics"].values())  # no worst day/DD/streak leak
     assert st["daily"] == [] and st["calendar"] == [] and st["rolling_sharpe"] == []
     assert detail["reports"][-1]["locked"] is True
-    # ₹99 entitlement (admin grant stands in for payment) unlocks report statistics.
+    # ₹249 entitlement (admin grant stands in for payment) unlocks report statistics.
     h = {"X-Admin-Key": "test-admin-key"}
     email = client.get("/auth/me").json()["email"]
     assert client.post("/admin/entitlements", headers=h,

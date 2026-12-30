@@ -25,9 +25,9 @@ password hashing, and database backups with tested restore:
 - `POST /auth/logout`, `GET /auth/me`
 - `GET /customer/dashboard` — payments, unlocks/reports, live entitlements
 - `GET /customer/entitlements` — strategy IDs unlocked for the account
-- `POST /payments/unlock-order` `{strategy_id, amount_paise: 9900}`
+- `POST /payments/unlock-order` `{strategy_id, amount_paise: 24900}`
 - `POST /payments/unlock-verify` `{strategy_id, razorpay_payment_id}` —
-  verify with Razorpay server-side (captured, ₹99, account/strategy binding)
+  verify with Razorpay server-side (captured, ₹249, account/strategy binding)
   before granting entitlement. A payment ID alone must never unlock.
 - `POST /webhooks/razorpay` — verify webhook signature; handle
   `payment.captured`; idempotent entitlement/payment recording.
@@ -50,7 +50,7 @@ prevent duplicate orders.
   Let's Encrypt HTTPS, Cloudflare proxied, `noindex`.
 - [x] Google OAuth configured (origins: apex, `www`, and staging `app`);
   Google sign-in verified on staging.
-- [x] Razorpay **test mode** configured; test ₹99 checkout captured,
+- [x] Razorpay **test mode** configured; test ₹249 checkout captured,
   entitlement granted and entitled full report verified. Browser
   unlock-verify path works.
 - [ ] Razorpay webhook deliveries returned 400 invalid signature —
@@ -95,7 +95,7 @@ prevent duplicate orders.
 ## Backend implementation (this branch)
 The OVH API is implemented in `backend/` (FastAPI + SQLite; staging runbook
 in `backend/deploy/DEPLOY_OVH.md`): auth/sessions, Google verification when
-configured, Razorpay order/verify/webhook with idempotency, ₹99
+configured, Razorpay order/verify/webhook with idempotency, ₹249
 entitlements, gated monthly/full reports, entitled live proxy, leads and
 admin basics, with tests in `backend/tests/`. Staging decisions for the
 actual OVH host (Ubuntu 26.04, Python 3.14.4): separate `stratexa-api`

@@ -625,7 +625,7 @@
      Marketplace data: public /portal_summary.json (19 strategies, basic risk,
      current month only) + sx:live-data feed from live-ticker.js + recorded
      intraday sparklines for the visible top cards. Detailed risk stays in
-     the ₹99 unlock; subscription/setup pricing is computed by the backend. */
+     the ₹249 unlock; subscription/setup pricing is computed by the backend. */
   const market = { loaded: false, loading: false, strategies: [], lastSession: null,
     live: {}, liveSeen: false, liveDate: null, error: null, intraday: {},
     filters: { q: "", underlying: "all", style: "all", risk: "all", mode: "all",
@@ -861,7 +861,7 @@
           `<i class="${risk.level >= i ? "on lvl" + risk.level : ""}"></i>`).join("")}</span>
         ${unlocked
           ? `<span class="mkt-unlocked">Detailed risk unlocked</span>`
-          : `<a class="mkt-lock" href="/portal.html?strategy=${encodeURIComponent(s.id)}&intent=unlock#history">🔒 Detailed risk · ₹99 unlock</a>`}
+          : `<a class="mkt-lock" href="/portal.html?strategy=${encodeURIComponent(s.id)}&intent=unlock#history">🔒 Detailed risk · ₹249 unlock</a>`}
       </div>
       <div class="mkt-card-foot"><div class="mkt-price"><b>${inr(s.monthly_license)}</b><span>/month license</span></div>
         ${compareToggleHtml(s.id, s.code)}</div>
@@ -922,7 +922,7 @@
       <select id="${id}">${opts.map(([v, l]) =>
         `<option value="${esc(v)}" ${String(val) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
     return `<div class="mkt-head"><p class="sub">All ${market.strategies.length} subscribed marketplace strategies with
-        live / last-session P&amp;L. Current month is free; ${asArr((dashData || {}).unlocks).length ? "strategies marked unlocked show detailed risk and full history for your account; others stay in the ₹99 unlock." : "detailed risk and full history stay in the ₹99 unlock."}
+        live / last-session P&amp;L. Current month is free; ${asArr((dashData || {}).unlocks).length ? "strategies marked unlocked show detailed risk and full history for your account; others stay in the ₹249 unlock." : "detailed risk and full history stay in the ₹249 unlock."}
         Looking for a template or your own rules?
         <button type="button" class="mkt-crosslink" data-goto-create>Create / Custom →</button></p>
       <span class="mkt-asof" id="mktAsof">${marketOpenIST()
@@ -1346,12 +1346,11 @@
       ${items.length ? `<div class="web-table-wrap" style="margin-top:16px"><table class="web-table" style="min-width:720px">
         <thead><tr><th>Report</th><th>Generated</th><th class="num">Files</th></tr></thead>
         <tbody>${items.map(x => backtestRow(x, true)).join("")}</tbody></table></div>`
-        : `<div class="web-empty" style="margin-top:16px">No backtest reports are linked to your deployed strategies yet. Unlock full marketplace history for ₹99 from the Live Marketplace after sign-in and phone verification.</div>
+        : `<div class="web-empty" style="margin-top:16px">No backtest reports are linked to your deployed strategies yet. Unlock full marketplace history for ₹249 from the Live Marketplace after sign-in and phone verification.</div>
            <div class="sx-actions"><button type="button" class="sx-btn primary2" data-goto-marketplace>Browse Marketplace</button></div>`}
       ${unlocks.length ? `<h3 style="margin-top:26px">Unlocked marketplace history</h3>
-        <div class="web-table-wrap"><table class="web-table" style="min-width:560px"><thead><tr><th>Strategy</th><th>Unlocked</th></tr></thead>
-        <tbody>${unlocks.map(x => `<tr><td>${esc(pick(x, ["strategy_id", "title", "name"]) || "Report")}</td>
-          <td>${esc(fmtIST(pick(x, ["created_at", "unlocked_at"])))}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+        <div class="web-table-wrap"><table class="web-table" style="min-width:560px"><thead><tr><th>Strategy</th><th>Unlocked</th><th>Report pack</th></tr></thead>
+        <tbody>${unlocks.map(x => { const sid = pick(x, ["strategy_id", "id"]); return `<tr><td>${esc(sid || pick(x, ["title", "name"]) || "Report")}</td><td>${esc(fmtIST(pick(x, ["created_at", "unlocked_at"])))}</td><td><div class="web-row-actions">${sid ? ["pdf:PDF summary", "csv:Day-wise CSV", "trades:Full Trades CSV"].map(k => { const [kind, label] = k.split(":"); return `<button class="sx-btn" type="button" data-download="${esc(window.StratexaCustomer.reportFileUrl(sid, kind))}">${label}</button>`; }).join(" ") : ""}</div></td></tr>`; }).join("")}</tbody></table></div>` : ""}`;
   }
 
   /* ---------- charts (SVG, real data only) ---------- */
@@ -1634,10 +1633,10 @@
     if (s.locked) {
       const cm = s.current_month;
       return `<div class="web-locked"><h3>Full statistics are locked</h3>
-        <p>Detailed risk and history — worst day/month, max drawdown, consecutive losses, equity and drawdown curves — unlock for ₹99 after sign-in and phone verification. Basic summary stays free.</p>
+        <p>Detailed risk and history — worst day/month, max drawdown, consecutive losses, equity and drawdown curves — unlock for ₹249 after sign-in and phone verification. Basic summary stays free.</p>
         ${cm ? `<p><b>Current month ${esc(cm.ym || "")}:</b> <span class="${pnlCls(cm.pnl)}">${signed(cm.pnl)}</span>${cm.days ? ` · ${esc(cm.days)} sessions` : ""}</p>` : ""}
         ${s.basic ? `<p>${s.basic.sessions ? esc(s.basic.sessions) + " sessions" : ""}${s.basic.period ? ` · ${esc(s.basic.period.from || "")} to ${esc(s.basic.period.to || "")}` : ""}</p>` : ""}
-        <a class="sx-btn primary2" href="/portal.html${s.report_strategy_id ? "?strategy=" + encodeURIComponent(s.report_strategy_id) : ""}">Unlock full history · ₹99</a></div>`;
+        <a class="sx-btn primary2" href="/portal.html${s.report_strategy_id ? "?strategy=" + encodeURIComponent(s.report_strategy_id) : ""}">Unlock full history · ₹249</a></div>`;
     }
     if (!s.available) {
       return `<h3>Statistics</h3><p class="empty">${esc(s.reason || "Statistics need a recorded daily P&L series synced for this strategy, or an unlocked full-history report. No metrics are estimated.")}</p>
@@ -1938,12 +1937,11 @@
           ${items.map(x => backtestRow(x, true)).join("")}
           </tbody></table></div>
           <p class="fine">Downloads use your signed-in session and are never public links. Identical report packs shared by two strategies are listed under each strategy.</p>`
-          : `<p class="empty">No backtest reports are linked to your deployed strategies yet. Unlock marketplace history for ₹99 from the Live Marketplace.</p>
+          : `<p class="empty">No backtest reports are linked to your deployed strategies yet. Unlock marketplace history for ₹249 from the Live Marketplace.</p>
              <div class="sx-actions"><a class="sx-btn primary2" href="/portal.html">Browse Live Marketplace</a></div>`}
         ${unlocks.length ? `<h3 style="margin-top:26px">Unlocked marketplace history</h3>
-          <div class="web-table-wrap"><table class="web-table" style="min-width:560px"><thead><tr><th>Strategy</th><th>Unlocked</th></tr></thead>
-          <tbody>${unlocks.map(x => `<tr><td>${esc(pick(x, ["strategy_id", "title", "name"]) || "Report")}</td>
-            <td>${esc(fmtIST(pick(x, ["created_at", "unlocked_at"])))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+          <div class="web-table-wrap"><table class="web-table" style="min-width:560px"><thead><tr><th>Strategy</th><th>Unlocked</th><th>Report pack</th></tr></thead>
+          <tbody>${unlocks.map(x => { const sid = pick(x, ["strategy_id", "id"]); return `<tr><td>${esc(sid || pick(x, ["title", "name"]) || "Report")}</td><td>${esc(fmtIST(pick(x, ["created_at", "unlocked_at"])))}</td><td><div class="web-row-actions">${sid ? ["pdf:PDF summary", "csv:Day-wise CSV", "trades:Full Trades CSV"].map(k => { const [kind, label] = k.split(":"); return `<button class="sx-btn" type="button" data-download="${esc(window.StratexaCustomer.reportFileUrl(sid, kind))}">${label}</button>`; }).join(" ") : ""}</div></td></tr>`; }).join("")}</tbody></table></div>` : ""}
         <h3 style="margin-top:26px">Orders &amp; provisioning</h3>
         ${ordersTableHtml()}
         <h3 style="margin-top:26px">Custom strategy requests</h3>
@@ -1951,7 +1949,7 @@
         <h3 style="margin-top:26px">Payments</h3>
         ${payments.length ? `<div class="web-table-wrap"><table class="web-table" style="min-width:720px">
           <thead><tr><th>Item</th><th>Status</th><th class="num">Amount</th><th>Date</th><th class="num">Receipt</th></tr></thead><tbody>
-          ${payments.map(x => `<tr><td><div class="web-strat-name">${esc({ unlock: "History unlock · ₹99",
+          ${payments.map(x => `<tr><td><div class="web-strat-name">${esc({ unlock: "History unlock · ₹249",
             marketplace_subscription: "Marketplace subscription — first month",
             prebuilt_setup: "Pre-built setup — first month" }[x.purpose] ||
             pick(x, ["title", "description", "strategy_id", "purpose"]) || "Payment")}</div>
@@ -1961,7 +1959,7 @@
             <td>${esc(fmtIST(pick(x, ["created_at", "paid_at", "date"])))}</td>
             <td><div class="web-row-actions">${downloadBtn(x, "Download") || `<span class="sx-meta">On request</span>`}</div></td></tr>`).join("")}
           </tbody></table></div>`
-          : `<p class="empty">No payments tracked yet. ₹99 history unlocks and subscription payments verified by the backend will appear here.</p>`}
+          : `<p class="empty">No payments tracked yet. ₹249 history unlocks and subscription payments verified by the backend will appear here.</p>`}
         </div>`;
       bindButtons(reportsBox);
     }

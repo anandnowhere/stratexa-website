@@ -172,7 +172,7 @@ onboarding + ₹1,499 (₹7,498 for a new customer), recurring = ₹1,499.
 - `POST /customer/orders/verify` — signature + captured amount/currency/
   notes verified against the server order; status `paid -> provisioning`,
   entitlement kind `subscription` / `prebuilt_setup` (never
-  `history_unlock`, so the ₹99 detailed-risk gate is unchanged), desk
+  `history_unlock`, so the ₹249 detailed-risk gate is unchanged), desk
   email notification. Webhook `payment.captured` does the same via the
   local payment row (purpose/amount authoritative).
 - `GET /customer/orders` — own orders + onboarding/phone state. Dashboard

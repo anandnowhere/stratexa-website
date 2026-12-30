@@ -25,7 +25,7 @@ class Settings:
     razorpay_key_id: str = field(default_factory=lambda: os.getenv("RAZORPAY_KEY_ID", ""))
     razorpay_key_secret: str = field(default_factory=lambda: os.getenv("RAZORPAY_KEY_SECRET", ""))
     razorpay_webhook_secret: str = field(default_factory=lambda: os.getenv("RAZORPAY_WEBHOOK_SECRET", ""))
-    unlock_amount_paise: int = field(default_factory=lambda: int(os.getenv("UNLOCK_AMOUNT_PAISE", "9900")))
+    unlock_amount_paise: int = field(default_factory=lambda: int(os.getenv("UNLOCK_AMOUNT_PAISE", "24900")))
     live_feed_urls: tuple[str, ...] = field(default_factory=lambda: tuple(
         x.strip() for x in os.getenv("LIVE_FEED_URLS", "https://dashboard.stratexa.in/api/status").split(",") if x.strip()))
     live_feed_cache_seconds: int = field(default_factory=lambda: int(os.getenv("LIVE_FEED_CACHE_SECONDS", "5")))

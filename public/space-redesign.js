@@ -106,14 +106,14 @@
       <li><strong>4 · VPS + dashboard link</strong><span>Your server slot is queued after payment verification and linked to your dashboard; provisioning is desk-assisted until full automation is enabled.</span></li>
       <li><strong>5 · First session</strong><span>Forward-test first if you prefer, then deploy with square-off control in your dashboard.</span></li>
      </ol>
-     <div class="sx-risk"><strong>Risk, plainly:</strong> Past performance does not guarantee future returns. Live Running records use live-market tracking with simulated (paper) execution, combining gross backtest + forward tracking; published records are gross (0 brokerage, 0 slippage, 0 taxes) unless labelled otherwise; basic risk and overall returns are free, while worst day/month ₹ and exact history are in the ₹99 unlock. You keep square-off / kill-switch control. Stratexa provides software and automation tools, not investment advice, and is not a SEBI-registered investment advisor or research analyst.</div></section>`}
+     <div class="sx-risk"><strong>Risk, plainly:</strong> Past performance does not guarantee future returns. Live Running records use live-market tracking with simulated (paper) execution, combining gross backtest + forward tracking; published records are gross (0 brokerage, 0 slippage, 0 taxes) unless labelled otherwise; basic risk and overall returns are free, while worst day/month ₹ and exact history are in the ₹249 unlock. You keep square-off / kill-switch control. Stratexa provides software and automation tools, not investment advice, and is not a SEBI-registered investment advisor or research analyst.</div></section>`}
    if(location.pathname.endsWith('pricing.html')){
      const main=document.querySelector('main');
      if(main){const wrap=document.createElement('div');wrap.className='container';
        wrap.innerHTML=timelineHTML();main.appendChild(wrap);}
    }
   /* Entitlement state for unlock CTAs: never ask an entitled account to pay
-     again, and never flash the ₹99 ask before the check resolves. Signed-out
+     again, and never flash the ₹249 ask before the check resolves. Signed-out
      (401) resolves as unentitled. Refetched on focus/pageshow and whenever
      the portal reports a change, so account switches update in place. */
   const sxEnt={ready:false,ids:new Set(),loading:null};
@@ -148,8 +148,8 @@
     if(!sxEnt.ready)
       return `<div class="sx-risk-unlock sx-risk-unlock--checking" aria-busy="true"><div><strong>Full history &amp; detailed risk</strong><p>Checking your account's unlock status…</p></div></div>`;
     if(sxEnt.ids.has(st.id))
-      return `<div class="sx-risk-unlock sx-risk-unlock--done"><div><strong>✓ Full history unlocked</strong><p>${st.code} full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter are unlocked for your account — no further payment needed.</p></div><span class="sx-risk-actions"><a class="sx-risk-cta" href="#history">View full history</a><a class="sx-risk-cta sx-risk-cta--ghost" href="#deploy">Subscribe to ${st.code}</a></span></div>`;
-    return `<div class="sx-risk-unlock"><div><strong>🔓  ₹99 unlock adds the full picture</strong><p>Full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves and day-wise blotter — entitled accounts only.</p></div><a class="sx-risk-cta" href="/portal.html?strategy=${encodeURIComponent(st.id)}&intent=unlock#history">Unlock full history · ₹99</a></div>`;
+      return `<div class="sx-risk-unlock sx-risk-unlock--done"><div><strong>✓ Full history unlocked</strong><p>${st.code} full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves, day-wise blotter and full trade-by-trade CSV are unlocked for your account — no further payment needed.</p></div><span class="sx-risk-actions"><a class="sx-risk-cta" href="#history">View full history</a><a class="sx-risk-cta sx-risk-cta--ghost" href="#deploy">Subscribe to ${st.code}</a></span></div>`;
+    return `<div class="sx-risk-unlock"><div><strong>🔓  ₹249 unlock adds the full picture</strong><p>Full monthly history, worst day/month ₹, max drawdown ₹ + recovery, consecutive losses, full equity/drawdown curves, day-wise blotter and full trade-by-trade CSV — entitled accounts only.</p></div><a class="sx-risk-cta" href="/portal.html?strategy=${encodeURIComponent(st.id)}&intent=unlock#history">Unlock full history · ₹249</a></div>`;
   }
    fetch('/portal_summary.json',{cache:'no-store'}).then(r=>r.json()).then(data=>{
      const list=data.strategies||[];
@@ -203,7 +203,7 @@
    const quote=document.querySelector('.hero-quote');
    if(quote)quote.innerHTML='&ldquo;You define the strategy. We build the automation.&rdquo;';
    const actions=document.querySelector('.hero-actions');
-   if(actions)actions.innerHTML='<a href="/portal.html" class="btn btn-primary btn-lg">Run a proven strategy <span aria-hidden="true">→</span></a><a href="/strategies.html" class="btn btn-secondary btn-lg">Automate my strategy</a><div class="sx-hero-funnel"><a href="/portal.html">Watch live free</a><span>→</span><a href="/portal.html">₹99 full history</a><span>→</span><a href="/login.html">Create account &amp; watchlist</a><span>→</span><a href="/portal.html">Subscribe</a></div><div class="sx-proof-strip"><span>19 strategies</span><span>Live positions feed</span><span>100% code ownership · pre-built/custom</span><span>Mutual NDA</span></div>';
+   if(actions)actions.innerHTML='<a href="/portal.html" class="btn btn-primary btn-lg">Run a proven strategy <span aria-hidden="true">→</span></a><a href="/strategies.html" class="btn btn-secondary btn-lg">Automate my strategy</a><div class="sx-hero-funnel"><a href="/portal.html">Watch live free</a><span>→</span><a href="/portal.html">₹249 full history</a><span>→</span><a href="/login.html">Create account &amp; watchlist</a><span>→</span><a href="/portal.html">Subscribe</a></div><div class="sx-proof-strip"><span>19 strategies</span><span>Live positions feed</span><span>100% code ownership · pre-built/custom</span><span>Mutual NDA</span></div>';
    const heroContent=document.querySelector('.hero-content');
    if(heroContent&&!heroContent.querySelector('.sx-hero-stats')){
      const stats=document.createElement('div');stats.className='sx-hero-stats';
@@ -452,7 +452,7 @@
      <p class="sx-scenario-sub">Published prices only. Broker charges, taxes/GST (if applicable) and trading capital are excluded everywhere; marketplace capital required is published per strategy (see strategy cards). Exchange margin as applicable in your broker account; keep buffer for MTM/peak margin.</p>
      <div class="sx-scenario-grid">
      ${card('Monthly license','Marketplace subscription','from ₹3,498','from ₹2,499/mo',
-       ['Strategy subscription <b>₹1,000–₹2,500/mo</b> (per strategy)','Onboarding <b>₹999</b> one-time','Pro Care <b>₹1,499/mo</b> — VPS, static IP &amp; server maintenance included','<b>No separate VPS/static IP charge</b>','First month from ₹3,498 (₹1,000 + ₹999 + ₹1,499) · Recurring ₹2,499–₹3,999/mo (subscription + ₹1,499)','Licensed strategy — <b>no code ownership</b>','Included: live dashboard, square-off control, ₹99 history unlock credited per portal terms','Excluded: broker charges, capital, taxes/GST if applicable'],
+       ['Strategy subscription <b>₹1,000–₹2,500/mo</b> (per strategy)','Onboarding <b>₹999</b> one-time','Pro Care <b>₹1,499/mo</b> — VPS, static IP &amp; server maintenance included','<b>No separate VPS/static IP charge</b>','First month from ₹3,498 (₹1,000 + ₹999 + ₹1,499) · Recurring ₹2,499–₹3,999/mo (subscription + ₹1,499)','Licensed strategy — <b>no code ownership</b>','Included: live dashboard, square-off control, ₹249 history unlock credited per portal terms','Excluded: broker charges, capital, taxes/GST if applicable'],
        'Browse Live Marketplace →','/portal.html')}
      ${card('One-time setup','Pre-built template','₹7,498','₹1,499/mo',
        ['Template setup <b>₹5,000</b> flat, one-time','Onboarding <b>₹999</b> one-time','Pro Care <b>₹1,499/mo</b> — VPS, static IP &amp; server maintenance included (cancel anytime)','No monthly license · recurring is Pro Care only','<b>100% code ownership</b> · mutual NDA','Included: backtest validation, broker API setup, paper test','Excluded: broker charges, capital, taxes/GST if applicable'],

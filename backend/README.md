@@ -1,7 +1,7 @@
 # Stratexa OVH backend API
 
 FastAPI service for `api.stratexa.in`: customer accounts, Google sign-in,
-Razorpay-verified ₹99 history unlocks, entitlements, gated monthly/backtest
+Razorpay-verified ₹249 history unlocks, entitlements, gated monthly/backtest
 reports, entitled live-dashboard proxy, consultation leads and admin basics.
 The static GitHub Pages frontend calls this API; secrets live only in the OVH
 server environment.

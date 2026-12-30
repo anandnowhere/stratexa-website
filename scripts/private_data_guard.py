@@ -81,7 +81,7 @@ def redact_summary(data: dict, ym: str | None = None) -> dict:
         strat["locked_months_count"] = len(strat.get("locked_months") or [])
         strat["monthly_history_locked"] = strat["locked_months_count"] > 0
         # Basic risk/overall aggregate stays free (exact gross_pnl, max_dd_pct, roc, win rate, current month);
-        # detailed risk is ₹99-entitled only and must not leak publicly.
+        # detailed risk is ₹249-entitled only and must not leak publicly.
         stats = strat.get("stats") or {}
         for key in ("worst_day", "best_day", "max_dd", "max_consec_losses",
                     "max_consec_wins", "avg_day_pnl", "exit_reasons"):
