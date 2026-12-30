@@ -29,6 +29,10 @@ class Settings:
     live_feed_urls: tuple[str, ...] = field(default_factory=lambda: tuple(
         x.strip() for x in os.getenv("LIVE_FEED_URLS", "https://dashboard.stratexa.in/api/status").split(",") if x.strip()))
     live_feed_cache_seconds: int = field(default_factory=lambda: int(os.getenv("LIVE_FEED_CACHE_SECONDS", "5")))
+    # Loopback-only raw feed (leg detail). Never expose publicly; the
+    # current-trades endpoint reads it server-side only (allowlisted output).
+    internal_feed_url: str = field(default_factory=lambda: os.getenv(
+        "INTERNAL_FEED_URL", "http://127.0.0.1:8000/api/internal/status"))
     intraday_recorder_enabled: bool = field(default_factory=lambda: _bool("INTRADAY_RECORDER_ENABLED", True))
     intraday_recorder_interval_seconds: int = field(default_factory=lambda: int(os.getenv("INTRADAY_RECORDER_INTERVAL_SECONDS", "30")))
     # Entitlement-gated report data lives only in this OVH-private directory

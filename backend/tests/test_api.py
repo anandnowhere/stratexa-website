@@ -464,3 +464,30 @@ def test_report_files_generated_when_import_missing(settings, tmp_path):
         csv_r = c.get("/reports/APEX/files/csv")
         assert csv_r.status_code == 200 and "2020-01-01" in csv_r.text
         assert "111" in csv_r.text and "spot" not in csv_r.text.lower()
+
+def test_current_trades_public_and_parser_strips_private(client):
+    # Public current session; internal feed absent in tests -> 503, not 401.
+    assert client.get("/public/strategies/strat_2/current-trades").status_code == 503
+    assert client.get("/public/strategies/nope/current-trades").status_code == 404
+    from stratexa_api.services import parse_current_trades
+    data = {"session_date": "2026-12-30", "strategy_2": {
+        "session_date": "2026-12-30", "status": "ACTIVE",
+        "positions": [{"instrument": "BANKNIFTY26123148000CE", "expiry": "31-DEC-2026",
+                       "side": "SELL", "qty": 30, "entry_price": 100, "current_price": 80,
+                       "entry_time": "2026-12-30 09:20:00", "spot_at_entry": 48000,
+                       "order_id": "123", "broker": "X"}],
+        "closed_positions": [
+            {"instrument": "BANKNIFTY26123147500PE", "expiry": "31-DEC-2026",
+             "order_type": "SELL", "qty": 30, "entry_price": 120, "exit_price": 150,
+             "pnl": -900, "entry_time": "2026-12-30 09:20:00",
+             "exit_reason": "SL hit at 25% rule", "spot_at_exit": 47900},
+            {"instrument": "OLD", "qty": 1, "entry_price": 1, "exit_price": 2,
+             "pnl": 1, "entry_time": "2026-12-29 09:20:00"}]}}
+    out = parse_current_trades(data, "strat_2")
+    assert out["sessions"] == ["2026-12-30", "2026-12-29"]
+    assert out["open_count"] == 1 and out["closed_count"] == 2
+    assert out["session_totals"]["2026-12-30"]["gross_pnl"] == -300
+    assert out["legs"][1]["entry_date"] == "2026-12-30"
+    assert out["legs"][1]["exit_reason"] == "Stop Loss"
+    blob = json.dumps(out).lower()
+    assert "spot" not in blob and "order_id" not in blob and "25%" not in blob
